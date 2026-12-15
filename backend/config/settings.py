@@ -12,6 +12,7 @@ from datetime import timedelta
 from pathlib import Path
 
 import environ
+from django.core.exceptions import ImproperlyConfigured
 
 
 # ============================================================
@@ -25,20 +26,40 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 # 2. ENVIRONMENT VARIABLES
 # ============================================================
 
-env = environ.Env(
-    DEBUG=(bool, False),
-)
-
+env = environ.Env()
 environ.Env.read_env(BASE_DIR / ".env")
 
-SECRET_KEY = env("DJANGO_SECRET_KEY")
+
+def read_secret(name, *, default=None):
+    value = env(name, default=default)
+    if (
+        not value
+        or len(value) < 50
+        or len(set(value)) < 5
+        or value.startswith("django-insecure-")
+    ):
+        raise ImproperlyConfigured(f"{name} must contain a strong generated key.")
+    return value
+
 
 DEBUG = env.bool("DEBUG", default=False)
-
+SECRET_KEY = read_secret("DJANGO_SECRET_KEY")
 ALLOWED_HOSTS = env.list(
     "ALLOWED_HOSTS",
-    default=["localhost", "127.0.0.1"],
+    default=["localhost", "127.0.0.1", "[::1]"] if DEBUG else [],
 )
+if not ALLOWED_HOSTS or "*" in ALLOWED_HOSTS:
+    raise ImproperlyConfigured("Set ALLOWED_HOSTS to an explicit list of hosts.")
+
+SECURE_SSL_REDIRECT = not DEBUG
+SESSION_COOKIE_SECURE = not DEBUG
+CSRF_COOKIE_SECURE = not DEBUG
+SECURE_HSTS_SECONDS = 0 if DEBUG else 3600
+SECURE_HSTS_INCLUDE_SUBDOMAINS = not DEBUG
+
+# Enable only behind a trusted proxy that replaces X-Forwarded-Proto.
+if not DEBUG and env.bool("TRUST_PROXY_SSL_HEADER", default=False):
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 
 
 # ============================================================
@@ -111,9 +132,18 @@ WSGI_APPLICATION = "config.wsgi.application"
 # 7. DATABASE — POSTGRESQL
 # ============================================================
 
-DATABASES = {
-    "default": env.db("DATABASE_URL"),
-}
+database_url = env("DATABASE_URL")
+if not database_url.startswith(("postgres://", "postgresql://")):
+    raise ImproperlyConfigured("DATABASE_URL must be a PostgreSQL connection URL.")
+
+try:
+    database = env.db_url_config(database_url)
+except ValueError:
+    raise ImproperlyConfigured("DATABASE_URL is malformed.") from None
+if not database["NAME"]:
+    raise ImproperlyConfigured("DATABASE_URL must include a database name.")
+
+DATABASES = {"default": database}
 
 
 # ============================================================
@@ -166,6 +196,7 @@ USE_TZ = True
 # ============================================================
 
 STATIC_URL = "static/"
+STATIC_ROOT = BASE_DIR / "staticfiles"
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
@@ -177,7 +208,6 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 REST_FRAMEWORK = {
     "DEFAULT_RENDERER_CLASSES": [
         "rest_framework.renderers.JSONRenderer",
-        "rest_framework.renderers.BrowsableAPIRenderer",
     ],
 
     "DEFAULT_AUTHENTICATION_CLASSES": [
@@ -191,8 +221,20 @@ REST_FRAMEWORK = {
 }
 
 
+if DEBUG:
+    REST_FRAMEWORK["DEFAULT_RENDERER_CLASSES"].append(
+        "rest_framework.renderers.BrowsableAPIRenderer"
+    )
+
 SIMPLE_JWT = {
     "ACCESS_TOKEN_LIFETIME": timedelta(minutes=15),
     "REFRESH_TOKEN_LIFETIME": timedelta(days=1),
     "AUTH_HEADER_TYPES": ("Bearer",),
+    "SIGNING_KEY": read_secret(
+        "DJANGO_JWT_SIGNING_KEY", default=SECRET_KEY if DEBUG else None
+    ),
+    "ROTATE_REFRESH_TOKENS": False,
 }
+
+if not DEBUG and SIMPLE_JWT["SIGNING_KEY"] == SECRET_KEY:
+    raise ImproperlyConfigured("Use separate Django and JWT signing keys.")
