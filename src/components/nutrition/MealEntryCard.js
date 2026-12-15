@@ -1,7 +1,7 @@
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-export default function MealEntryCard({ entry, onEdit, onDelete }) {
+export default function MealEntryCard({ entry, onEdit, onDelete, disabled }) {
   return (
     <View style={styles.card}>
       <View style={styles.info}>
@@ -10,8 +10,8 @@ export default function MealEntryCard({ entry, onEdit, onDelete }) {
         <Text style={styles.sub}>P {entry.protein} g · C {entry.carbs} g · F {entry.fat} g</Text>
       </View>
       <View style={styles.actions}>
-        <Pressable onPress={() => onEdit(entry)}><Text style={styles.edit}>Edit</Text></Pressable>
-        <Pressable onPress={() => onDelete(entry)}><Text style={styles.delete}>Delete</Text></Pressable>
+        <Pressable disabled={disabled} onPress={() => onEdit(entry)}><Text style={styles.edit}>Edit</Text></Pressable>
+        <Pressable disabled={disabled} onPress={() => onDelete(entry)}><Text style={styles.delete}>Delete</Text></Pressable>
       </View>
     </View>
   );
