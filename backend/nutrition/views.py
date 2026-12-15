@@ -1,4 +1,4 @@
-from datetime import datetime, time, timedelta
+from datetime import date, datetime, time, timedelta
 from decimal import Decimal
 from django.utils import timezone
 from django.utils.dateparse import parse_date
@@ -11,10 +11,22 @@ from .serializers import FoodSerializer, MealEntrySerializer
 from .nutrition_calculations import nutrition_for_quantity
 
 
-def day_bounds(date_value):
+def requested_day(value):
+    try:
+        day = parse_date(value)
+    except ValueError:
+        day = None
+    if day is None:
+        raise ValidationError({"date": "Use a valid date in YYYY-MM-DD format."})
+    return day
+
+
+def entries_for_day(entries, day):
     tz = timezone.get_current_timezone()
-    start = timezone.make_aware(datetime.combine(date_value, time.min), tz)
-    return start, start + timedelta(days=1)
+    start = timezone.make_aware(datetime.combine(day, time.min), tz)
+    if day == date.max:
+        return entries.filter(consumed_at__range=(start, timezone.make_aware(datetime.max, tz)))
+    return entries.filter(consumed_at__gte=start, consumed_at__lt=start + timedelta(days=1))
 
 
 class FoodListView(generics.ListAPIView):
@@ -41,11 +53,7 @@ class MealEntryListCreateView(generics.ListCreateAPIView):
         entries = MealEntry.objects.filter(user=self.request.user).select_related("food")
         date_text = self.request.query_params.get("date")
         if date_text:
-            requested_date = parse_date(date_text)
-            if requested_date is None:
-                raise ValidationError({"date": "Use YYYY-MM-DD."})
-            start, end = day_bounds(requested_date)
-            entries = entries.filter(consumed_at__gte=start, consumed_at__lt=end)
+            entries = entries_for_day(entries, requested_day(date_text))
         return entries
 
     def perform_create(self, serializer):
@@ -68,13 +76,11 @@ class DailyNutritionSummaryView(APIView):
 
     def get(self, request):
         date_text = request.query_params.get("date")
-        date_value = parse_date(date_text) if date_text else timezone.localdate()
-        if date_value is None:
-            raise ValidationError({"date": "Use YYYY-MM-DD."})
-        start, end = day_bounds(date_value)
-        entries = MealEntry.objects.filter(
-            user=request.user, consumed_at__gte=start, consumed_at__lt=end
-        ).select_related("food")
+        date_value = requested_day(date_text) if date_text else timezone.localdate()
+        entries = entries_for_day(
+            MealEntry.objects.filter(user=request.user).select_related("food"),
+            date_value,
+        )
         totals = {key: Decimal("0.00") for key in ("calories", "protein", "carbs", "fat")}
         for entry in entries:
             for key in totals:
