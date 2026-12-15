@@ -55,6 +55,8 @@ python manage.py test
 python manage.py makemigrations --check --dry-run
 ```
 
+La migration `0003_reconcile_legacy_schema` suit `0002_alter_mealentry_quantity_grams`. Elle réconcilie les tables issues de la version préliminaire de `0001_initial`, conserve les données et les relations, et rétablit l’index du journal si nécessaire. Sur ces anciennes tables, les repas prennent `consumed_at` comme date de création approximative et les aliments reçoivent la date de migration. Une base déjà réparée par la version expérimentale de la PR #10 conserve ses données et peut suivre la chaîne de migrations de `develop`. Exécutez `python manage.py migrate` avec la base existante.
+
 La suite crée une base PostgreSQL temporaire, généralement `test_fitlife`. Le rôle de développement doit pouvoir créer cette base. La base de l’application reste disponible pour le travail local. Depuis la racine, `docker compose --env-file backend/.env ps` affiche l’état du service.
 
 | Symptôme | Vérification |

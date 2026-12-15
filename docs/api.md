@@ -28,8 +28,10 @@ Depuis la racine, lancez `npm ci`, copiez `.env.example` en `.env.local` et rens
 | --- | --- |
 | Simulateur iOS | `http://127.0.0.1:8000/api/` |
 | Émulateur Android Studio | `http://10.0.2.2:8000/api/` |
-| Téléphone sur le même Wi-Fi | `http://192.168.1.20:8000/api/`, avec l’IP réelle et Django accessible sur le réseau |
+| Téléphone sur le même Wi-Fi | `http://<IP_WIFI_DU_MAC>:8000/api/` |
 | Application distribuée | `https://api.fitlife.example/api/`, avec l’hôte déployé |
+
+Sur macOS, repérez l’interface Wi-Fi avec `networksetup -listallhardwareports`, puis lisez son adresse avec `ipconfig getifaddr en0` si l’interface est `en0`. Ajoutez cette adresse à `ALLOWED_HOSTS` dans `backend/.env`, lancez Django sur `0.0.0.0:8000` et utilisez la même IP dans `.env.local`. Si le port est occupé, utilisez le même port libre pour Django et dans `EXPO_PUBLIC_API_URL`. Depuis le téléphone, testez `/api/health/` avant de lancer Expo Go.
 
 Lancez `npx expo start` et rechargez l’application après une modification de l’URL. Si le téléphone ne peut pas joindre l’API, ouvrez le chemin `/api/health/` dans son navigateur pour vérifier le réseau et `ALLOWED_HOSTS`. Si une build native refuse le HTTP local, utilisez un endpoint HTTPS de développement. La version distribuée exige HTTPS. Un éventuel déploiement web doit servir l’API sous la même origine ou configurer CORS pour son origine.
 
@@ -48,10 +50,30 @@ Les requêtes expirent après 10 secondes. Le client partage un seul renouvellem
 Vérifications depuis la racine.
 
 ```bash
-node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test tests/apiClient.test.mjs
+node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test tests/apiClient.test.mjs tests/nutritionValues.test.mjs
 npx expo lint
 npx tsc --noEmit
 ```
+
+## Nutrition
+
+Toutes ces routes utilisent le JWT d’accès. Le client mobile appelle les chemins relatifs à `EXPO_PUBLIC_API_URL`.
+
+| Méthode et route | Résultat |
+| --- | --- |
+| `GET /api/nutrition/foods/?search=...` | Liste triée par nom, filtrable sur une partie du nom sans distinction de casse |
+| `GET /api/nutrition/foods/{id}/` | Détail de l’aliment, ou `404` |
+| `GET /api/nutrition/entries/?date=YYYY-MM-DD` | Repas du compte connecté pour le jour indiqué, ou tous ses repas si le paramètre est omis |
+| `POST /api/nutrition/entries/` | Crée un repas et le renvoie avec le statut `201` |
+| `GET /api/nutrition/entries/{id}/` | Repas et valeurs calculées, ou `404` |
+| `PATCH /api/nutrition/entries/{id}/` et `DELETE /api/nutrition/entries/{id}/` | Modification `200` ou suppression `204`. Les repas d’un autre compte renvoient `404`. |
+| `GET /api/nutrition/summary/?date=YYYY-MM-DD` | `date`, `entries_count` et `totals`. Sans date, utilise le jour courant. |
+
+Pour créer un repas, envoyez `food`, `meal_type` parmi `breakfast`, `lunch`, `dinner` et `snack`, puis `quantity_grams` de `0.01` à `100000.00`. `consumed_at` accepte un horodatage ISO 8601. Il prend l’heure courante à la création si omis. Le journal et le résumé utilisent le fuseau Django, configuré en UTC, avec une borne basse incluse et une borne haute exclue. Une date impossible renvoie `400`.
+
+Les quantités et les valeurs pour 100 g sont des chaînes JSON à deux décimales, comme `"150.00"`. Les champs calculés `calories`, `protein`, `carbs` et `fat` sont des **nombres JSON**, comme `180.0`, dans les repas et sous `totals`. Le backend calcule ces valeurs avec `Decimal`, arrondit chaque repas à deux décimales au demi supérieur, puis additionne les valeurs arrondies. Un jour vide retourne zéro repas et quatre totaux numériques à zéro. [Documentation DRF sur les décimaux](https://www.django-rest-framework.org/api-guide/fields/#decimalfield)
+
+Expo Go peut ouvrir le projet via le manifeste de Metro. L’émulateur iOS exige une installation Xcode avec un runtime de simulateur. Si `xcrun simctl` ne trouve pas Xcode alors que l’application est installée au chemin standard, vous pouvez vérifier les runtimes depuis le terminal avec `DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer xcrun simctl list runtimes`. [Simulateur iOS avec Expo](https://docs.expo.dev/workflow/ios-simulator/)
 
 ## Responsabilités de l’équipe
 
