@@ -26,10 +26,10 @@ class NutritionPermissionAndApiTests(APITestCase):
         )
         self.client.force_authenticate(self.user)
 
-    def make_entry(self, user):
+    def make_entry(self, user, consumed_at=None):
         return MealEntry.objects.create(
             user=user, food=self.food, meal_type="breakfast",
-            quantity_grams=100, consumed_at=timezone.now()
+            quantity_grams=100, consumed_at=consumed_at or timezone.now()
         )
 
     def test_create_entry_returns_calculated_macros(self):
@@ -37,8 +37,20 @@ class NutritionPermissionAndApiTests(APITestCase):
             "food": self.food.id, "meal_type": "lunch", "quantity_grams": "150"
         }, format="json")
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
-        self.assertEqual(response.data["calories"], "180.00")
-        self.assertEqual(response.data["protein"], "15.00")
+        self.assertEqual(response.headers["Content-Type"], "application/json")
+        expected = {
+            "calories": Decimal("180.00"),
+            "protein": Decimal("15.00"),
+            "carbs": Decimal("30.00"),
+            "fat": Decimal("4.50"),
+        }
+        rendered = response.json()
+        for key, value in expected.items():
+            with self.subTest(macro=key):
+                self.assertIsInstance(response.data[key], Decimal)
+                self.assertEqual(response.data[key], value)
+                self.assertEqual(rendered[key], float(value))
+        self.assertEqual(rendered["quantity_grams"], "150.00")
 
     def test_negative_quantity_rejected(self):
         response = self.client.post("/api/nutrition/entries/", {
@@ -69,9 +81,22 @@ class NutritionPermissionAndApiTests(APITestCase):
         self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
 
     def test_summary_counts_only_current_user(self):
-        self.make_entry(self.user)
-        self.make_entry(self.other)
-        response = self.client.get("/api/nutrition/summary/")
+        entry = self.make_entry(self.user)
+        self.make_entry(self.other, consumed_at=entry.consumed_at)
+        day = timezone.localdate(entry.consumed_at).isoformat()
+        response = self.client.get("/api/nutrition/summary/", {"date": day})
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertEqual(response.data["entries_count"], 1)
-        self.assertEqual(response.data["totals"]["calories"], "120.00")
+        expected = {
+            "calories": Decimal("120.00"),
+            "protein": Decimal("10.00"),
+            "carbs": Decimal("20.00"),
+            "fat": Decimal("3.00"),
+        }
+        self.assertEqual(response.data["totals"], expected)
+        self.assertTrue(all(isinstance(total, Decimal) for total in response.data["totals"].values()))
+        self.assertEqual(response.json(), {
+            "date": day,
+            "entries_count": 1,
+            "totals": {key: float(value) for key, value in expected.items()},
+        })
