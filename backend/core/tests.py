@@ -2,35 +2,43 @@ from django.contrib.auth import get_user_model
 from django.urls import reverse
 
 from rest_framework import status
-from rest_framework.test import APITestCase
+from rest_framework.test import APISimpleTestCase, APITestCase
 
 
 # ============================================================
 # 1. HEALTH API TESTS
 # ============================================================
 
-class HealthAPITests(APITestCase):
+class HealthAPITests(APISimpleTestCase):
 
     def test_health_endpoint(self):
-        response = self.client.get(reverse("health"))
+        response = self.client.get(reverse("health"), HTTP_ACCEPT="application/json")
 
-        self.assertEqual(response.status_code, 200)
-        self.assertEqual(
-            response.data["status"],
-            "success"
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.headers["Content-Type"], "application/json")
+        self.assertEqual(response.json(), {
+            "status": "success",
+            "application": "FitLife",
+            "service": "Backend API",
+            "message": "FitLife API is running",
+        })
+
+    def test_health_ignores_invalid_credentials(self):
+        response = self.client.get(
+            reverse("health"),
+            HTTP_AUTHORIZATION="Bearer invalid-token",
         )
-        self.assertEqual(
-            response.data["application"],
-            "FitLife"
-        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
 
     def test_post_not_allowed(self):
         response = self.client.post(reverse("health"))
 
         self.assertEqual(
             response.status_code,
-            status.HTTP_405_METHOD_NOT_ALLOWED
+            status.HTTP_405_METHOD_NOT_ALLOWED,
         )
+        self.assertSetEqual(set(response.headers["Allow"].split(", ")), {"GET", "OPTIONS"})
 
 
 # ============================================================
