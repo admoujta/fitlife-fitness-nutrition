@@ -1,0 +1,92 @@
+import os
+import runpy
+import secrets
+from pathlib import Path
+from unittest.mock import patch
+
+from django.conf import settings
+from django.core.exceptions import ImproperlyConfigured
+from django.test import SimpleTestCase
+
+
+class EnvironmentSettingsTests(SimpleTestCase):
+    def load_settings(self, missing=(), **overrides):
+        values = {
+            "ALLOWED_HOSTS": "api.fitlife.example",
+            "DATABASE_URL": "postgresql://fitlife@localhost:5433/fitlife",
+            "DJANGO_SECRET_KEY": secrets.token_urlsafe(48),
+            "DJANGO_JWT_SIGNING_KEY": secrets.token_urlsafe(48),
+            **overrides,
+        }
+        for name in missing:
+            values.pop(name)
+        with patch.dict(os.environ, values, clear=True), patch("environ.Env.read_env"):
+            return runpy.run_path(str(Path(settings.BASE_DIR) / "config" / "settings.py"))
+
+    def test_production_defaults(self):
+        config = self.load_settings()
+
+        self.assertFalse(config["DEBUG"])
+        self.assertTrue(config["SECURE_SSL_REDIRECT"])
+        self.assertTrue(config["SESSION_COOKIE_SECURE"])
+        self.assertTrue(config["CSRF_COOKIE_SECURE"])
+        self.assertGreater(config["SECURE_HSTS_SECONDS"], 0)
+        self.assertNotIn("SECURE_PROXY_SSL_HEADER", config)
+        self.assertEqual(config["ALLOWED_HOSTS"], ["api.fitlife.example"])
+        self.assertEqual(
+            config["DATABASES"]["default"]["ENGINE"],
+            "django.db.backends.postgresql",
+        )
+        self.assertEqual(config["REST_FRAMEWORK"]["DEFAULT_RENDERER_CLASSES"], [
+            "rest_framework.renderers.JSONRenderer",
+        ])
+        self.assertNotEqual(config["SIMPLE_JWT"]["SIGNING_KEY"], config["SECRET_KEY"])
+
+    def test_development_can_use_local_http_and_django_key(self):
+        config = self.load_settings(
+            ("DJANGO_JWT_SIGNING_KEY", "ALLOWED_HOSTS"),
+            DEBUG="True",
+        )
+
+        self.assertFalse(config["SECURE_SSL_REDIRECT"])
+        self.assertIn("localhost", config["ALLOWED_HOSTS"])
+        self.assertEqual(config["SIMPLE_JWT"]["SIGNING_KEY"], config["SECRET_KEY"])
+
+    def test_trusted_proxy_option_must_be_enabled_explicitly(self):
+        config = self.load_settings(TRUST_PROXY_SSL_HEADER="True")
+        self.assertEqual(
+            config["SECURE_PROXY_SSL_HEADER"], ("HTTP_X_FORWARDED_PROTO", "https")
+        )
+
+    def test_missing_required_values_fail_at_startup(self):
+        for name in (
+            "DJANGO_SECRET_KEY", "DJANGO_JWT_SIGNING_KEY", "DATABASE_URL", "ALLOWED_HOSTS"
+        ):
+            with self.subTest(variable=name), self.assertRaisesRegex(
+                ImproperlyConfigured, name
+            ):
+                self.load_settings((name,))
+
+    def test_unsafe_values_fail_at_startup(self):
+        shared_key = secrets.token_urlsafe(48)
+        for message, overrides in (
+            ("DJANGO_SECRET_KEY", {"DJANGO_SECRET_KEY": "weak"}),
+            ("separate Django and JWT", {
+                "DJANGO_JWT_SIGNING_KEY": shared_key, "DJANGO_SECRET_KEY": shared_key,
+            }),
+            ("ALLOWED_HOSTS", {"ALLOWED_HOSTS": "*"}),
+            ("DATABASE_URL", {"DATABASE_URL": "sqlite:///db.sqlite3"}),
+            ("DATABASE_URL", {"DATABASE_URL": "postgresql://fitlife@localhost:5433/"}),
+        ):
+            with self.subTest(case=message), self.assertRaisesRegex(
+                ImproperlyConfigured, message
+            ):
+                self.load_settings(**overrides)
+
+    def test_malformed_database_url_error_excludes_credentials(self):
+        marker = "placeholder-password"
+        with self.assertRaises(ImproperlyConfigured) as error:
+            self.load_settings(DATABASE_URL=f"postgresql://role:{marker}@localhost:bogus/fitlife")
+
+        self.assertIn("DATABASE_URL", str(error.exception))
+        self.assertNotIn(marker, str(error.exception))
