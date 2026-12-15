@@ -1,11 +1,38 @@
-
 from django.contrib import admin
 from django.urls import path
 
-from core.views import health
+from rest_framework_simplejwt.views import (
+    TokenObtainPairView,
+    TokenRefreshView,
+)
+
+from core.views import health, current_user
 
 
 urlpatterns = [
     path("admin/", admin.site.urls),
-    path("api/health/", health, name="health"),
+
+    path(
+        "api/health/",
+        health,
+        name="health",
+    ),
+
+    path(
+        "api/auth/token/",
+        TokenObtainPairView.as_view(),
+        name="token_obtain_pair",
+    ),
+
+    path(
+        "api/auth/token/refresh/",
+        TokenRefreshView.as_view(),
+        name="token_refresh",
+    ),
+
+    path(
+        "api/auth/me/",
+        current_user,
+        name="current_user",
+    ),
 ]
