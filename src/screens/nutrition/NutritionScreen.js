@@ -1,115 +1,173 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import FoodResult from '../../components/nutrition/FoodResult';
 import MealEntryCard from '../../components/nutrition/MealEntryCard';
-import { searchFoods, getFood, getMealEntries, getDailySummary, createMealEntry, updateMealEntry, deleteMealEntry } from '../../services/nutritionService';
+import {
+  searchFoods, getFood, getMealEntries, getDailySummary,
+  createMealEntry, updateMealEntry, deleteMealEntry,
+} from '../../services/nutritionService';
+import { isJournalDate, nutritionErrorMessage, parsePortion, previewMacros } from './nutritionValues';
 
 const TYPES = ['breakfast', 'lunch', 'dinner', 'snack'];
-const today = () => {
-  const d = new Date();
-  return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
-};
 
 export default function NutritionScreen() {
-  const [date, setDate] = useState(today());
-  const [foods, setFoods] = useState([]);
-  const [entries, setEntries] = useState([]);
-  const [summary, setSummary] = useState(null);
+  const [request, setRequest] = useState(() => ({ date: new Date().toISOString().slice(0, 10) }));
+  const [journal, setJournal] = useState(null);
+  const [catalogue, setCatalogue] = useState(null);
   const [search, setSearch] = useState('');
   const [food, setFood] = useState(null);
   const [grams, setGrams] = useState('100');
   const [mealType, setMealType] = useState('breakfast');
   const [editingId, setEditingId] = useState(null);
-  const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [error, setError] = useState('');
+  const [formError, setFormError] = useState('');
+  const editRequest = useRef(null);
+  const writePending = useRef(false);
+  const { date } = request;
+  const validDate = isJournalDate(date);
+  const activeJournal = journal?.request === request ? journal : null;
+  const activeCatalogue = catalogue?.search === search ? catalogue : null;
+  const entries = activeJournal?.entries ?? [];
+  const summary = activeJournal?.summary;
+  const loading = validDate && !activeJournal;
+  const portion = parsePortion(grams);
+  const preview = food && portion ? previewMacros(food, portion) : null;
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    setError('');
-    try {
-      const [list, totals] = await Promise.all([getMealEntries(date), getDailySummary(date)]);
-      setEntries(list);
-      setSummary(totals);
-    } catch (e) {
-      setError(e?.response?.data?.detail || 'Could not load the journal. Check your connection.');
-    } finally {
-      setLoading(false);
-    }
-  }, [date]);
-
-  useEffect(() => { load(); }, [load]);
   useEffect(() => {
-    let active = true;
+    if (!isJournalDate(request.date)) return undefined;
+    const controller = new AbortController();
+    const { signal } = controller;
+    Promise.all([getMealEntries(request.date, signal), getDailySummary(request.date, signal)])
+      .then(([entries, summary]) => {
+        if (!signal.aborted) setJournal({ request, entries, summary });
+      })
+      .catch((error) => {
+        if (signal.aborted) return;
+        controller.abort();
+        setJournal({ request, error: nutritionErrorMessage(error, 'Could not load the journal.') });
+      });
+    return () => controller.abort();
+  }, [request]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const { signal } = controller;
     const timer = setTimeout(async () => {
       try {
-        const list = await searchFoods(search);
-        if (active) setFoods(list);
-      } catch {
-        if (active) setFoods([]);
+        const foods = await searchFoods(search, signal);
+        if (!signal.aborted) setCatalogue({ search, foods });
+      } catch (error) {
+        if (!signal.aborted) {
+          setCatalogue({ search, error: nutritionErrorMessage(error, 'Could not load the catalogue.') });
+        }
       }
     }, 250);
-    return () => { active = false; clearTimeout(timer); };
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
   }, [search]);
 
-  const amount = Number(grams);
-  const validAmount = Number.isFinite(amount) && amount > 0 && amount <= 100000;
-  const preview = food && validAmount ? {
-    kcal: (Number(food.calories_per_100g) * amount / 100).toFixed(2),
-    protein: (Number(food.protein_per_100g) * amount / 100).toFixed(2),
-    carbs: (Number(food.carbs_per_100g) * amount / 100).toFixed(2),
-    fat: (Number(food.fat_per_100g) * amount / 100).toFixed(2),
-  } : null;
+  useEffect(() => () => editRequest.current?.abort(), []);
+
+  function refresh() {
+    setRequest((current) => ({ date: current.date }));
+  }
+
+  function chooseFood(value) {
+    editRequest.current?.abort();
+    setFood(value);
+  }
 
   function resetForm() {
-    setFood(null);
+    chooseFood(null);
     setGrams('100');
     setMealType('breakfast');
     setEditingId(null);
     setSearch('');
+    setFormError('');
   }
 
-  async function save() {
-    if (!food?.id) { setError('Choose a food from the catalogue.'); return; }
-    if (!validAmount) { setError('Enter a quantity greater than 0 grams.'); return; }
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) { setError('Date must use YYYY-MM-DD.'); return; }
+  function changeDate(value) {
+    if (value === date) return;
+    if (editingId) resetForm();
+    setRequest({ date: value });
+  }
+
+  async function mutate(write, fallback) {
+    if (writePending.current) return;
+    writePending.current = true;
     setSaving(true);
-    setError('');
+    setFormError('');
     try {
-      const consumedAt = new Date(`${date}T${new Date().toTimeString().slice(0, 8)}`).toISOString();
-      const payload = { food: food.id, meal_type: mealType, quantity_grams: amount.toFixed(2), consumed_at: consumedAt };
-      if (editingId) await updateMealEntry(editingId, payload);
-      else await createMealEntry(payload);
-      resetForm();
-      await load();
-    } catch (e) {
-      setError(e?.response?.data?.detail || 'Could not save the meal. Check the values.');
+      await write();
+      refresh();
+    } catch (error) {
+      setFormError(nutritionErrorMessage(error, fallback));
     } finally {
+      writePending.current = false;
       setSaving(false);
     }
   }
 
+  async function save() {
+    if (!food?.id) {
+      setFormError('Choose a food from the catalogue.');
+      return;
+    }
+    if (!portion) {
+      setFormError('Enter 0.01 to 100000 grams, with up to two decimal places.');
+      return;
+    }
+    if (!validDate) {
+      setFormError('Enter a valid date in YYYY-MM-DD format.');
+      return;
+    }
+
+    await mutate(async () => {
+      const payload = { food: food.id, meal_type: mealType, quantity_grams: portion.decimal };
+      if (editingId) {
+        await updateMealEntry(editingId, payload);
+      } else {
+        const utcTime = new Date().toISOString().slice(11);
+        await createMealEntry({ ...payload, consumed_at: `${date}T${utcTime}` });
+      }
+      resetForm();
+    }, 'Could not save the meal.');
+  }
+
   async function edit(entry) {
+    if (writePending.current) return;
+    chooseFood(null);
+    const controller = new AbortController();
+    editRequest.current = controller;
     setEditingId(entry.id);
     setGrams(String(entry.quantity_grams));
     setMealType(entry.meal_type);
     setSearch(entry.food_name);
-    setError('');
+    setFormError('');
     try {
-      setFood(await getFood(entry.food));
-    } catch {
-      setFood(null);
-      setError('Could not load this food. Select it again from the catalogue.');
+      const selected = await getFood(entry.food, controller.signal);
+      if (!controller.signal.aborted) setFood(selected);
+    } catch (error) {
+      if (!controller.signal.aborted) {
+        setFormError(nutritionErrorMessage(error, 'Could not load this food.'));
+      }
     }
   }
 
   function remove(entry) {
+    if (writePending.current) return;
     Alert.alert('Delete meal', `Delete ${entry.food_name}?`, [
       { text: 'Cancel', style: 'cancel' },
-      { text: 'Delete', style: 'destructive', onPress: async () => {
-        try { await deleteMealEntry(entry.id); await load(); }
-        catch { setError('Could not delete this meal.'); }
-      }},
+      {
+        text: 'Delete',
+        style: 'destructive',
+        onPress: () => mutate(async () => {
+          await deleteMealEntry(entry.id);
+          if (editingId === entry.id) resetForm();
+        }, 'Could not delete this meal.'),
+      },
     ]);
   }
 
@@ -118,8 +176,8 @@ export default function NutritionScreen() {
       <Text style={styles.title}>Nutrition & Calories</Text>
       <Text style={styles.muted}>Daily food journal</Text>
       <View style={styles.panel}>
-        <Text style={styles.label}>Date (YYYY-MM-DD)</Text>
-        <TextInput style={styles.input} value={date} onChangeText={setDate} placeholder="YYYY-MM-DD" />
+        <Text style={styles.label}>Date in UTC (YYYY-MM-DD)</Text>
+        <TextInput style={styles.input} value={date} onChangeText={changeDate} editable={!saving} placeholder="YYYY-MM-DD" />
         {summary && <View style={styles.summary}>
           <Text style={styles.kcal}>{summary.totals.calories} kcal</Text>
           <Text style={styles.macro}>Protein {summary.totals.protein} g</Text>
@@ -129,14 +187,24 @@ export default function NutritionScreen() {
       </View>
       <View style={styles.panel}>
         <Text style={styles.heading}>{editingId ? 'Edit meal' : 'Add meal'}</Text>
-        <TextInput style={styles.input} value={search} onChangeText={v => { setSearch(v); setFood(null); }} placeholder="Search foods..." />
-        {foods.slice(0, 8).map(item => <FoodResult key={item.id} food={item} onSelect={setFood} />)}
+        <TextInput
+          style={styles.input}
+          value={search}
+          onChangeText={(value) => { setSearch(value); chooseFood(null); }}
+          editable={!saving}
+          placeholder="Search foods..."
+        />
+        {activeCatalogue?.error && <Text style={styles.error}>{activeCatalogue.error}</Text>}
+        {activeCatalogue?.foods?.length === 0 && <Text style={styles.empty}>No foods found.</Text>}
+        {activeCatalogue?.foods?.slice(0, 8).map(item => (
+          <FoodResult key={item.id} food={item} onSelect={chooseFood} disabled={saving} />
+        ))}
         {food && <Text style={styles.selected}>Selected: {food.name}</Text>}
         <Text style={styles.label}>Portion in grams</Text>
-        <TextInput style={styles.input} value={grams} onChangeText={setGrams} keyboardType="decimal-pad" />
+        <TextInput style={styles.input} value={grams} onChangeText={setGrams} editable={!saving} keyboardType="decimal-pad" />
         <Text style={styles.label}>Meal type</Text>
         <View style={styles.types}>{TYPES.map(type =>
-          <Pressable key={type} onPress={() => setMealType(type)} style={[styles.chip, mealType === type && styles.active]}>
+          <Pressable key={type} disabled={saving} onPress={() => setMealType(type)} style={[styles.chip, mealType === type && styles.active]}>
             <Text style={[styles.chipText, mealType === type && styles.activeText]}>{type}</Text>
           </Pressable>
         )}</View>
@@ -144,16 +212,24 @@ export default function NutritionScreen() {
         <Pressable style={styles.button} onPress={save} disabled={saving}>
           <Text style={styles.buttonText}>{saving ? 'Saving...' : editingId ? 'Update meal' : 'Add meal'}</Text>
         </Pressable>
-        {editingId && <Pressable onPress={resetForm}><Text style={styles.cancel}>Cancel edit</Text></Pressable>}
+        {editingId && <Pressable disabled={saving} onPress={resetForm}><Text style={styles.cancel}>Cancel edit</Text></Pressable>}
       </View>
       <View style={styles.panel}>
         <Text style={styles.heading}>Your meals</Text>
-        {loading ? <ActivityIndicator size="large" color="#147D59" /> :
-          entries.length === 0 ? <Text style={styles.empty}>No meals recorded for this day.</Text> :
-          entries.map(entry => <MealEntryCard key={entry.id} entry={entry} onEdit={edit} onDelete={remove} />)}
+        {loading && <ActivityIndicator size="large" color="#147D59" />}
+        {!validDate && <Text style={styles.error}>Enter a valid date in YYYY-MM-DD format.</Text>}
+        {activeJournal?.error && <Text style={styles.error}>{activeJournal.error}</Text>}
+        {activeJournal?.entries?.length === 0 && (
+          <Text style={styles.empty}>No meals recorded for this day.</Text>
+        )}
+        {entries.map(entry => (
+          <MealEntryCard key={entry.id} entry={entry} onEdit={edit} onDelete={remove} disabled={saving} />
+        ))}
       </View>
-      {!!error && <Text style={styles.error}>{error}</Text>}
-      <Pressable onPress={load}><Text style={styles.refresh}>Refresh</Text></Pressable>
+      {!!formError && <Text style={styles.error}>{formError}</Text>}
+      <Pressable onPress={refresh} disabled={!validDate || saving}>
+        <Text style={styles.refresh}>Refresh</Text>
+      </Pressable>
     </ScrollView>
   );
 }

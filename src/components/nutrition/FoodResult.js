@@ -1,9 +1,9 @@
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-export default function FoodResult({ food, onSelect }) {
+export default function FoodResult({ food, onSelect, disabled }) {
   return (
-    <Pressable style={styles.card} onPress={() => onSelect(food)}>
+    <Pressable style={styles.card} disabled={disabled} onPress={() => onSelect(food)}>
       <View style={styles.row}>
         <Text style={styles.name}>{food.name}</Text>
         <Text style={styles.cal}>{food.calories_per_100g} kcal/100g</Text>

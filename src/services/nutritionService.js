@@ -1,37 +1,76 @@
-import { api } from './api';
+import { api } from './api.js';
+import { ApiError } from './apiErrors.js';
 
-export async function searchFoods(search = '') {
-  const { data } = await api.get('nutrition/foods/', {
-    params: search.trim() ? { search: search.trim() } : {},
-  });
-  return Array.isArray(data) ? data : (data.results || []);
+/**
+ * @typedef {number} NutritionId
+ * @typedef {'breakfast' | 'lunch' | 'dinner' | 'snack'} MealType
+ * @typedef {string} JournalDate Date in YYYY-MM-DD format.
+ * @typedef {string} DecimalText Decimal with two places in JSON.
+ * @typedef {{ id: NutritionId, name: string, calories_per_100g: DecimalText,
+ *   protein_per_100g: DecimalText, carbs_per_100g: DecimalText, fat_per_100g: DecimalText }} Food
+ * @typedef {{ food: NutritionId, meal_type: MealType, quantity_grams: DecimalText,
+ *   consumed_at?: string }} MealPayload
+ * @typedef {{ calories: DecimalText, protein: DecimalText, carbs: DecimalText,
+ *   fat: DecimalText }} Macros
+ * @typedef {Macros & MealPayload & { id: NutritionId, food_name: string,
+ *   consumed_at: string }} MealEntry
+ * @typedef {{ date: JournalDate, entries_count: number, totals: Macros }} DailySummary
+ */
+
+/**
+ * @template T
+ * @param {T[] | { results?: T[] } | null | undefined} data
+ * @returns {T[]}
+ */
+function readList(data) {
+  if (Array.isArray(data)) return data;
+  return Array.isArray(data?.results) ? data.results : [];
 }
 
-export async function getFood(id) {
-  const { data } = await api.get(`nutrition/foods/${id}/`);
+/** @param {string} [search] @param {AbortSignal} [signal] @returns {Promise<Food[]>} */
+export async function searchFoods(search = '', signal) {
+  const query = search.trim();
+  const { data } = await api.get('nutrition/foods/', {
+    params: query ? { search: query } : {},
+    signal,
+  });
+  return readList(data);
+}
+
+/** @param {NutritionId} id @param {AbortSignal} [signal] @returns {Promise<Food>} */
+export async function getFood(id, signal) {
+  const { data } = await api.get(`nutrition/foods/${id}/`, { signal });
   return data;
 }
 
-export async function getMealEntries(date) {
-  const { data } = await api.get('nutrition/entries/', { params: date ? { date } : {} });
-  return Array.isArray(data) ? data : (data.results || []);
+/** @param {JournalDate} [date] @param {AbortSignal} [signal] @returns {Promise<MealEntry[]>} */
+export async function getMealEntries(date, signal) {
+  const { data } = await api.get('nutrition/entries/', { params: date ? { date } : {}, signal });
+  return readList(data);
 }
 
+/** @param {MealPayload} payload @returns {Promise<MealEntry>} */
 export async function createMealEntry(payload) {
   const { data } = await api.post('nutrition/entries/', payload);
   return data;
 }
 
+/** @param {NutritionId} id @param {Partial<MealPayload>} payload @returns {Promise<MealEntry>} */
 export async function updateMealEntry(id, payload) {
   const { data } = await api.patch(`nutrition/entries/${id}/`, payload);
   return data;
 }
 
+/** @param {NutritionId} id */
 export async function deleteMealEntry(id) {
   await api.delete(`nutrition/entries/${id}/`);
 }
 
-export async function getDailySummary(date) {
-  const { data } = await api.get('nutrition/summary/', { params: date ? { date } : {} });
+/** @param {JournalDate} [date] @param {AbortSignal} [signal] @returns {Promise<DailySummary>} */
+export async function getDailySummary(date, signal) {
+  const { data } = await api.get('nutrition/summary/', { params: date ? { date } : {}, signal });
+  if (!data?.totals) {
+    throw new ApiError('invalid_response', 'The API did not return daily nutrition totals.');
+  }
   return data;
 }

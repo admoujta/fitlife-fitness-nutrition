@@ -30,7 +30,10 @@ class MealEntrySerializer(serializers.ModelSerializer):
         return value
 
     def _value(self, obj, field):
-        return nutrition_for_quantity(getattr(obj.food, field + "_per_100g"), obj.quantity_grams)
+        value = nutrition_for_quantity(
+            getattr(obj.food, field + "_per_100g"), obj.quantity_grams
+        )
+        return format(value, ".2f")
 
     def get_calories(self, obj):
         return self._value(obj, "calories")
