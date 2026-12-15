@@ -1,6 +1,7 @@
 
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import PlaceholderScreen from '../screens/PlaceholderScreen';
+import NutritionScreen from '../screens/nutrition/NutritionScreen';
 
 const Tab = createBottomTabNavigator();
 
@@ -23,7 +24,7 @@ export default function AppNavigator() {
       />
       <Tab.Screen
         name="Nutrition"
-        component={PlaceholderScreen}
+        component={NutritionScreen}
       />
       <Tab.Screen
         name="Progression"
