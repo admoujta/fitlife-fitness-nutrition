@@ -1,5 +1,5 @@
 from django.contrib import admin
-from django.urls import path
+from django.urls import include, path
 
 from rest_framework_simplejwt.views import (
     TokenObtainPairView,
@@ -11,6 +11,7 @@ from core.views import health, current_user
 
 urlpatterns = [
     path("admin/", admin.site.urls),
+    path("api/nutrition/", include("nutrition.urls")),
 
     path(
         "api/health/",
