@@ -1,0 +1,67 @@
+# Backend FitLife
+
+Le backend utilise Django 5.2, Django REST Framework et PostgreSQL 17. Docker Compose lance PostgreSQL. Django s’exécute dans un environnement virtuel Python sur la machine de développement.
+
+## Installation locale
+
+Depuis la racine du dépôt, avec Python 3.13 et Docker Compose v2.
+
+```bash
+python3 -m venv backend/.venv
+source backend/.venv/bin/activate
+python -m pip install -r backend/requirements.txt
+```
+
+Lors de la première installation, copiez `backend/.env.example` vers `backend/.env`. Générez la clé Django et, pour une nouvelle base, le mot de passe PostgreSQL avec la commande suivante. Conservez les valeurs dans le fichier local.
+
+```bash
+python -c "import secrets; print(secrets.token_urlsafe(48))"
+```
+
+Renseignez le même mot de passe dans `POSTGRES_PASSWORD` et dans `DATABASE_URL`. Pour un mot de passe existant qui contient des caractères réservés, encodez ces caractères uniquement dans l’URL. Une instance locale déjà initialisée utilise son mot de passe actuel. Modifier la variable Compose seule ne change pas le mot de passe du rôle en base.
+
+```bash
+docker compose --env-file backend/.env up -d --wait
+cd backend
+python manage.py migrate
+python manage.py runserver 127.0.0.1:8000
+```
+
+Depuis un autre terminal, vérifiez l’API avec `curl -fsS http://127.0.0.1:8000/api/health/`. Pour utiliser l’admin ou tester la connexion JWT, créez un utilisateur local avec `python manage.py createsuperuser`. Pour un téléphone sur le même réseau, ajoutez l’adresse IP de la machine dans `ALLOWED_HOSTS` et lancez Django avec `python manage.py runserver 0.0.0.0:8000`. Les URL Expo figurent dans le [contrat API](../docs/api.md).
+
+## Variables d’environnement
+
+| Variable | Développement | Production |
+| --- | --- | --- |
+| `DJANGO_SECRET_KEY` | Clé générée d’au moins 50 caractères | Clé distincte gérée avec les secrets du déploiement |
+| `DJANGO_JWT_SIGNING_KEY` | Facultative. Django utilise sa propre clé par défaut | Requise, générée indépendamment de la clé Django |
+| `DEBUG` | `True` dans le fichier d’exemple | `False` par défaut |
+| `ALLOWED_HOSTS` | Liste séparée par des virgules, avec l’IP de développement si nécessaire | Noms d’hôte explicites, sans schéma, port ni joker `*` |
+| `POSTGRES_PASSWORD` | Mot de passe interpolé par Compose | Géré par l’environnement PostgreSQL |
+| `DATABASE_URL` | URL PostgreSQL du rôle `fitlife`, hôte `127.0.0.1`, port `5433`, base `fitlife` | URL du serveur PostgreSQL de production avec la configuration TLS du fournisseur |
+| `TRUST_PROXY_SSL_HEADER` | Désactivé | Activez uniquement derrière un proxy de confiance qui remplace `X-Forwarded-Proto` |
+
+Django lit `backend/.env` en complément des variables de processus. La configuration de production redirige vers HTTPS, sécurise les cookies, active HSTS pendant une heure, sous-domaines inclus, et sert les réponses DRF en JSON. Utilisez un serveur WSGI ou ASGI de production et servez les fichiers statiques de l’admin depuis `STATIC_ROOT` après `python manage.py collectstatic`. Configurez la limitation des tentatives de connexion et de renouvellement au niveau du proxy. [Liste de contrôle de déploiement Django](https://docs.djangoproject.com/en/5.2/howto/deployment/checklist/)
+
+Toute instance ayant utilisé l’ancienne clé Django publiée doit recevoir une nouvelle clé et une clé JWT indépendante avant d’être exposée. Les sessions signées avec la clé retirée et les jetons signés avec l’ancienne clé de signature nécessitent une nouvelle connexion.
+
+## Vérifications
+
+Depuis `backend/`, dans l’environnement virtuel.
+
+```bash
+python manage.py check
+python manage.py test
+python manage.py makemigrations --check --dry-run
+```
+
+La suite crée une base PostgreSQL temporaire, généralement `test_fitlife`. Le rôle de développement doit pouvoir créer cette base. La base de l’application reste disponible pour le travail local. Depuis la racine, `docker compose --env-file backend/.env ps` affiche l’état du service.
+
+| Symptôme | Vérification |
+| --- | --- |
+| `POSTGRES_PASSWORD` manquant | Indiquez `--env-file backend/.env` à Compose et vérifiez la variable. |
+| `connection refused` | Vérifiez l’état de Compose et le port hôte `5433`. |
+| `password authentication failed` | Vérifiez le mot de passe associé au rôle du volume existant et l’encodage dans `DATABASE_URL`. |
+| `permission denied to create database` | Utilisez un rôle PostgreSQL de développement disposant de `CREATEDB`. |
+| `DisallowedHost` | Ajoutez l’hôte contacté à `ALLOWED_HOSTS`, puis redémarrez Django. |
+| Redirection HTTPS en boucle | Vérifiez la transmission contrôlée de `X-Forwarded-Proto` par le proxy. |
