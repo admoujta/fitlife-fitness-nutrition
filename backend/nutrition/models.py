@@ -1,0 +1,40 @@
+from django.conf import settings
+from django.core.validators import MinValueValidator
+from django.db import models
+
+
+class Food(models.Model):
+    name = models.CharField(max_length=150, unique=True)
+    calories_per_100g = models.DecimalField(max_digits=8, decimal_places=2, validators=[MinValueValidator(0)])
+    protein_per_100g = models.DecimalField(max_digits=8, decimal_places=2, default=0, validators=[MinValueValidator(0)])
+    carbs_per_100g = models.DecimalField(max_digits=8, decimal_places=2, default=0, validators=[MinValueValidator(0)])
+    fat_per_100g = models.DecimalField(max_digits=8, decimal_places=2, default=0, validators=[MinValueValidator(0)])
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["name"]
+
+    def __str__(self):
+        return self.name
+
+
+class MealEntry(models.Model):
+    class MealType(models.TextChoices):
+        BREAKFAST = "breakfast", "Breakfast"
+        LUNCH = "lunch", "Lunch"
+        DINNER = "dinner", "Dinner"
+        SNACK = "snack", "Snack"
+
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="nutrition_entries")
+    food = models.ForeignKey(Food, on_delete=models.PROTECT, related_name="meal_entries")
+    meal_type = models.CharField(max_length=12, choices=MealType.choices)
+    quantity_grams = models.DecimalField(max_digits=8, decimal_places=2, validators=[MinValueValidator(0.01)])
+    consumed_at = models.DateTimeField()
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-consumed_at", "-id"]
+        indexes = [models.Index(fields=["user", "consumed_at"])]
+
+    def __str__(self):
+        return f"{self.food.name} ({self.quantity_grams} g)"
