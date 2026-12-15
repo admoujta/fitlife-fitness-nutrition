@@ -30,8 +30,10 @@ yarn-error.*
 .DS_Store
 *.pem
 
-# local env files
-.env*.local
+# Local environment files and committed templates
+.env
+.env.*
+!.env.example
 
 # typescript
 *.tsbuildinfo
@@ -41,8 +43,9 @@ yarn-error.*
 /android
 
 # Django / Python
-backend/.venv/
-backend/.env
-backend/db.sqlite3
+.venv/
+*.sqlite3
+*.sqlite3-*
+/backend/staticfiles/
 __pycache__/
 *.py[cod]
