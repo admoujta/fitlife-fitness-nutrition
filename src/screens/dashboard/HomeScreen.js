@@ -1,50 +1,44 @@
-import React, { useEffect, useState } from 'react';
+import React from 'react';
 import {
   ScrollView,
   Text,
   ActivityIndicator,
+  Pressable,
+  RefreshControl,
   StyleSheet,
 } from 'react-native';
 
 import StatCard from '../../components/dashboard/StatCard';
+import { getGoals } from '../../services/dashboardService';
 import { getDailySummary } from '../../services/nutritionService';
+import { caloriesFromSummary, dashboardErrorMessage, isDashboardSessionError } from './dashboardValues';
+import useDashboardLoad from './useDashboardLoad';
 
-export default function HomeScreen() {
-  const [summary, setSummary] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
+async function loadHome(signal) {
+  const [nutrition, goals] = await Promise.allSettled([
+    getDailySummary(undefined, signal),
+    getGoals(signal),
+  ]);
+  const sessionFailure = [nutrition, goals].find(
+    result => result.status === 'rejected' && isDashboardSessionError(result.reason),
+  );
+  if (sessionFailure) throw sessionFailure.reason;
 
-  useEffect(() => {
-    let active = true;
+  return { nutrition, goals };
+}
 
-    getDailySummary()
-      .then((data) => {
-        if (active) {
-          setSummary(data);
-        }
-      })
-      .catch((err) => {
-        if (!active) return;
-
-        if (err?.status === 401 || err?.code === 'session_expired') {
-          setError('Connecte-toi pour voir tes statistiques.');
-        } else {
-          setError('Impossible de charger les statistiques Nutrition.');
-        }
-      })
-      .finally(() => {
-        if (active) {
-          setLoading(false);
-        }
-      });
-
-    return () => {
-      active = false;
-    };
-  }, []);
+export default function HomeScreen({ navigation }) {
+  const { data, loading, error, refresh } = useDashboardLoad(loadHome);
+  const summary = data?.nutrition.status === 'fulfilled' ? data.nutrition.value : null;
+  const consumed = summary ? caloriesFromSummary(summary) : null;
+  const goal = data?.goals.status === 'fulfilled' ? data.goals.value : null;
+  const calorieTarget = goal?.daily_calorie_target;
 
   return (
-    <ScrollView style={styles.container}>
+    <ScrollView
+      style={styles.container}
+      refreshControl={<RefreshControl refreshing={loading} onRefresh={refresh} />}
+    >
       <Text style={styles.title}>FitLife Dashboard</Text>
 
       <Text style={styles.subtitle}>
@@ -54,33 +48,49 @@ export default function HomeScreen() {
       {loading ? (
         <ActivityIndicator size="large" color="#147D59" />
       ) : error ? (
-        <Text style={styles.error}>{error}</Text>
+        <Text style={styles.error}>{dashboardErrorMessage(error, 'Impossible de charger le tableau de bord.')}</Text>
       ) : (
         <>
-          <StatCard
-            title="Calories consommées"
-            value={String(summary?.totals?.calories ?? 0)}
-            unit="kcal"
-          />
+          {data.nutrition.status === 'rejected' ? (
+            <Text style={styles.error}>
+              {dashboardErrorMessage(data.nutrition.reason, 'Impossible de charger les statistiques Nutrition.')}
+            </Text>
+          ) : consumed === null ? (
+            <Text style={styles.info}>Aucun repas enregistré aujourd’hui.</Text>
+          ) : (
+            <>
+              <StatCard title="Calories consommées" value={String(consumed)} unit="kcal" />
+              <StatCard title="Protéines" value={String(summary.totals.protein)} unit="g" />
+              <StatCard title="Glucides" value={String(summary.totals.carbs)} unit="g" />
+              <StatCard title="Lipides" value={String(summary.totals.fat)} unit="g" />
+            </>
+          )}
 
-          <StatCard
-            title="Protéines"
-            value={String(summary?.totals?.protein ?? 0)}
-            unit="g"
-          />
-
-          <StatCard
-            title="Glucides"
-            value={String(summary?.totals?.carbs ?? 0)}
-            unit="g"
-          />
-
-          <StatCard
-            title="Lipides"
-            value={String(summary?.totals?.fat ?? 0)}
-            unit="g"
-          />
+          {data.goals.status === 'rejected' ? (
+            <Text style={styles.error}>
+              {dashboardErrorMessage(data.goals.reason, 'Impossible de charger tes objectifs.')}
+            </Text>
+          ) : goal ? (
+            <>
+              <StatCard title="Objectif calorique quotidien" value={String(calorieTarget)} unit="kcal" />
+              {consumed !== null && (
+                <Text style={styles.info}>
+                  {consumed} kcal consommées sur {calorieTarget} kcal, soit {Math.round(consumed / calorieTarget * 100)} % de ton objectif.
+                </Text>
+              )}
+            </>
+          ) : (
+            <Pressable accessibilityRole="button" onPress={() => navigation.navigate('Objectifs')}>
+              <Text style={styles.action}>Définir mes objectifs</Text>
+            </Pressable>
+          )}
         </>
+      )}
+
+      {!loading && (error || data.nutrition.status === 'rejected' || data.goals.status === 'rejected') && (
+        <Pressable accessibilityRole="button" onPress={refresh}>
+          <Text style={styles.action}>Réessayer</Text>
+        </Pressable>
       )}
 
       <Text style={styles.sectionTitle}>
@@ -89,7 +99,7 @@ export default function HomeScreen() {
 
       <Text style={styles.info}>
         Les statistiques sportives seront disponibles
-       après l’intégration du module Fitness.
+        après l’intégration du module Fitness.
       </Text>
     </ScrollView>
   );
@@ -127,6 +137,12 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: '#64748B',
     marginBottom: 20,
+  },
+
+  action: {
+    color: '#147D59',
+    fontWeight: '600',
+    marginBottom: 16,
   },
 
   error: {
