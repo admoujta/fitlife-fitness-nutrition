@@ -75,51 +75,6 @@ Les quantités et les valeurs pour 100 g sont des chaînes JSON à deux décimal
 
 Expo Go peut ouvrir le projet via le manifeste de Metro. L’émulateur iOS exige une installation Xcode avec un runtime de simulateur. Si `xcrun simctl` ne trouve pas Xcode alors que l’application est installée au chemin standard, vous pouvez vérifier les runtimes depuis le terminal avec `DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer xcrun simctl list runtimes`. [Simulateur iOS avec Expo](https://docs.expo.dev/workflow/ios-simulator/)
 
-## Tableau de bord et objectifs
-
-`/api/progress/goals/` représente l’unique objectif personnel du compte associé au JWT d’accès. L’API exige un en-tête `Authorization: Bearer <access>` et renvoie `401` si le jeton est absent ou invalide. Elle utilise le compte authentifié et rejette les identifiants de compte et autres champs non modifiables dans le corps JSON.
-
-| Méthode et route | Résultat |
-| --- | --- |
-| `GET /api/progress/goals/` | `200` avec l’objectif enregistré ou `{"goal":null}` si le compte n’en a jamais défini. |
-| `PUT /api/progress/goals/` | Les deux valeurs sont obligatoires. Renvoie `201` à la création ou `200` après le remplacement des valeurs. |
-| `PATCH /api/progress/goals/` | Met à jour un ou les deux champs et renvoie `200`. Sans objectif existant, renvoie `404` avec un champ `detail`. |
-
-Envoyez des entiers JSON. `daily_calorie_target` accepte de 500 à 10 000 kcal par jour et `weekly_workout_target` de 0 à 21 séances par semaine, bornes incluses. Une valeur hors limites, `null`, une fraction, un booléen ou une chaîne numérique déclenche un `400`. Un `PATCH` vide renvoie également `400`.
-
-Exemple de corps pour `PUT`.
-
-```json
-{
-  "daily_calorie_target": 2200,
-  "weekly_workout_target": 4
-}
-```
-
-Exemple de réponse pour un objectif enregistré.
-
-```json
-{
-  "goal": {
-    "id": 1,
-    "daily_calorie_target": 2200,
-    "weekly_workout_target": 4,
-    "created_at": "2026-12-16T12:00:00Z",
-    "updated_at": "2026-12-16T12:00:00Z"
-  }
-}
-```
-
-La migration `progress.0001_personal_goals` crée `progress_personal_goal` avec une relation unique vers le compte et des contraintes PostgreSQL sur les deux bornes. Le nom de table permet de conserver une éventuelle ancienne table locale `progress_goal`.
-
-Dans Expo, le tableau de bord combine `getGoals()` avec le résumé quotidien Nutrition. Le formulaire appelle `saveGoals(payload)` via le client partagé. La progression utilise les résumés Nutrition des sept derniers jours UTC. Un jour sans repas enregistré apparaît avec un tiret dans le graphique. La mesure des séances effectuées dépend du module Fitness et l’ouverture de session depuis l’interface dépend du module Authentification.
-
-Les tests du Dashboard utilisent la simulation de modules de `node:test`.
-
-```bash
-node --experimental-test-module-mocks --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test tests/dashboard.test.mjs
-```
-
 ## Responsabilités de l’équipe
 
 | Membre | Intégration |
