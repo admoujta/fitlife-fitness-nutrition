@@ -1,78 +1,34 @@
-import React, { useEffect, useState } from 'react';
+import React from 'react';
 import {
   View,
   Text,
   ScrollView,
   ActivityIndicator,
+  Pressable,
+  RefreshControl,
   StyleSheet,
 } from 'react-native';
 
 import { getDailySummary } from '../../services/nutritionService';
+import { caloriesFromSummary, dashboardErrorMessage, utcWeek } from './dashboardValues';
+import useDashboardLoad from './useDashboardLoad';
+
+async function loadProgress(signal) {
+  return Promise.all(utcWeek().map(async date => {
+    const summary = await getDailySummary(date, signal);
+    return { date, calories: caloriesFromSummary(summary) };
+  }));
+}
 
 export default function ProgressScreen() {
-  const [days, setDays] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
-
-  useEffect(() => {
-    const controller = new AbortController();
-
-    async function loadProgress() {
-      try {
-        const today = new Date();
-        const dates = [];
-
-        for (let i = 6; i >= 0; i--) {
-          const date = new Date(Date.UTC(
-            today.getUTCFullYear(),
-            today.getUTCMonth(),
-            today.getUTCDate() - i
-          ));
-
-          dates.push(date.toISOString().slice(0, 10));
-        }
-
-        const results = await Promise.all(
-          dates.map(date =>
-            getDailySummary(date, controller.signal)
-          )
-        );
-
-        if (controller.signal.aborted) return;
-
-        const progress = results.map((result, index) => ({
-          date: dates[index],
-          calories: Number(result.totals.calories),
-        }));
-
-        setDays(progress);
-      } catch (err) {
-        if (controller.signal.aborted) return;
-
-        if (err?.status === 401 || err?.code === 'session_expired') {
-          setError('Connecte-toi pour consulter ta progression.');
-        } else {
-          setError('Impossible de charger la progression.');
-        }
-      } finally {
-        if (!controller.signal.aborted) {
-          setLoading(false);
-        }
-      }
-    }
-
-    loadProgress();
-
-    return () => controller.abort();
-  }, []);
-
-  const maxCalories = Math.max(
-    1,
-    ...days.map(day => day.calories)
-  );
+  const { data: days, loading, error, refresh } = useDashboardLoad(loadProgress);
+  const maxCalories = Math.max(1, ...(days ?? []).map(day => day.calories ?? 0));
 
   return (
-    <ScrollView style={styles.container}>
+    <ScrollView
+      style={styles.container}
+      refreshControl={<RefreshControl refreshing={loading} onRefresh={refresh} />}
+    >
       <Text style={styles.title}>
         Ma progression
       </Text>
@@ -84,28 +40,32 @@ export default function ProgressScreen() {
       {loading ? (
         <ActivityIndicator size="large" color="#147D59" />
       ) : error ? (
-        <Text style={styles.error}>{error}</Text>
+        <>
+          <Text style={styles.error}>{dashboardErrorMessage(error, 'Impossible de charger la progression.')}</Text>
+          <Pressable accessibilityRole="button" onPress={refresh}>
+            <Text style={styles.action}>Réessayer</Text>
+          </Pressable>
+        </>
       ) : (
         <View style={styles.card}>
           <Text style={styles.heading}>
             Calories consommées
           </Text>
 
-          {days.every(day => day.calories === 0) && (
+          {days.every(day => day.calories === null) && (
             <Text style={styles.empty}>
-              Aucun repas enregistré cette semaine.
+              Aucun repas enregistré sur ces sept jours.
             </Text>
           )}
 
           <View style={styles.chart}>
             {days.map(day => {
-              const height =
-                (day.calories / maxCalories) * 150;
+              const height = ((day.calories ?? 0) / maxCalories) * 150;
 
               return (
                 <View key={day.date} style={styles.column}>
                   <Text style={styles.value}>
-                    {Math.round(day.calories)}
+                    {day.calories === null ? '–' : Math.round(day.calories)}
                   </Text>
 
                   <View
@@ -122,8 +82,15 @@ export default function ProgressScreen() {
               );
             })}
           </View>
+          {days.some(day => day.calories === null) && days.some(day => day.calories !== null) && (
+            <Text style={styles.empty}>– Jour sans repas enregistré</Text>
+          )}
         </View>
       )}
+
+      <Text style={styles.fitness}>
+        Les statistiques sportives seront disponibles après l’intégration du module Fitness.
+      </Text>
     </ScrollView>
   );
 }
@@ -189,6 +156,18 @@ const styles = StyleSheet.create({
     fontSize: 11,
     color: '#64748B',
     marginTop: 8,
+  },
+
+  action: {
+    color: '#147D59',
+    fontWeight: '600',
+    marginTop: 12,
+  },
+
+  fitness: {
+    color: '#64748B',
+    marginTop: 24,
+    marginBottom: 20,
   },
 
   error: {
