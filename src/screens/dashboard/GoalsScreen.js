@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
+import React, { useCallback, useRef, useState } from 'react';
 import {
+  ActivityIndicator,
   View,
   Text,
   TextInput,
@@ -8,43 +9,98 @@ import {
   StyleSheet,
 } from 'react-native';
 
+import { getGoals, saveGoals } from '../../services/dashboardService';
+import { dashboardErrorMessage, goalRangeMessage, parseGoalFields } from './dashboardValues';
+import useDashboardLoad from './useDashboardLoad';
+
 export default function GoalsScreen() {
   const [calories, setCalories] = useState('');
   const [workouts, setWorkouts] = useState('');
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
+  const [saving, setSaving] = useState(false);
+  const pendingSave = useRef(null);
+  const currentRead = useRef(null);
 
-  const handleSave = () => {
+  const loadGoals = useCallback(async signal => {
+    currentRead.current = signal;
     setError('');
     setMessage('');
 
-    const calorieGoal = Number(calories);
-    const workoutGoal = Number(workouts);
+    // Read after any save already sent before leaving the screen.
+    await pendingSave.current?.catch(() => {});
+    if (signal.aborted) return null;
 
-    if (
-      !calories.trim() ||
-      !workouts.trim() ||
-      !Number.isInteger(calorieGoal) ||
-      !Number.isInteger(workoutGoal) ||
-      calorieGoal <= 0 ||
-      workoutGoal <= 0
-    ) {
-      setError('Entre des objectifs valides.');
+    const goal = await getGoals(signal);
+    if (!signal.aborted) {
+      setCalories(goal ? String(goal.daily_calorie_target) : '');
+      setWorkouts(goal ? String(goal.weekly_workout_target) : '');
+    }
+    return goal;
+  }, []);
+
+  const { loading, error: loadError, refresh } = useDashboardLoad(loadGoals);
+  const disabled = loading || Boolean(loadError) || saving;
+
+  function clearFeedback() {
+    setError('');
+    setMessage('');
+  }
+
+  async function handleSave() {
+    const signal = currentRead.current;
+    if (disabled || pendingSave.current || !signal || signal.aborted) return;
+    clearFeedback();
+
+    const payload = parseGoalFields(calories, workouts);
+    if (!payload) {
+      setError(goalRangeMessage);
       return;
     }
 
-    setMessage(
-      'Objectifs validés ! La sauvegarde dans Django sera ajoutée ensuite.'
-    );
-  };
+    setSaving(true);
+    const request = saveGoals(payload);
+    pendingSave.current = request;
+
+    try {
+      const goal = await request;
+      if (!signal.aborted) {
+        setCalories(String(goal.daily_calorie_target));
+        setWorkouts(String(goal.weekly_workout_target));
+        setMessage('Objectifs enregistrés !');
+      }
+    } catch (err) {
+      if (!signal.aborted) {
+        const fallback = err?.status === 400
+          ? goalRangeMessage
+          : 'Impossible d’enregistrer tes objectifs. Réessaie.';
+        setError(dashboardErrorMessage(err, fallback));
+      }
+    } finally {
+      pendingSave.current = null;
+      setSaving(false);
+    }
+  }
 
   return (
-    <ScrollView style={styles.container}>
+    <ScrollView style={styles.container} keyboardShouldPersistTaps="handled">
       <Text style={styles.title}>Mes objectifs 🎯</Text>
 
       <Text style={styles.subtitle}>
         Définis tes objectifs pour améliorer ta progression.
       </Text>
+
+      {loading && <ActivityIndicator size="large" color="#147D59" />}
+      {loadError && (
+        <>
+          <Text style={styles.error}>
+            {dashboardErrorMessage(loadError, 'Impossible de charger tes objectifs.')}
+          </Text>
+          <TouchableOpacity accessibilityRole="button" onPress={refresh}>
+            <Text style={styles.retry}>Réessayer</Text>
+          </TouchableOpacity>
+        </>
+      )}
 
       <View style={styles.card}>
         <Text style={styles.label}>
@@ -55,8 +111,13 @@ export default function GoalsScreen() {
           style={styles.input}
           placeholder="Exemple : 2000"
           keyboardType="numeric"
-          value={calories}
-          onChangeText={setCalories}
+          accessibilityLabel="Objectif calorique quotidien"
+          editable={!disabled}
+          value={loading || loadError ? '' : calories}
+          onChangeText={value => {
+            setCalories(value);
+            clearFeedback();
+          }}
         />
 
         <Text style={styles.unit}>kcal par jour</Text>
@@ -71,8 +132,13 @@ export default function GoalsScreen() {
           style={styles.input}
           placeholder="Exemple : 3"
           keyboardType="numeric"
-          value={workouts}
-          onChangeText={setWorkouts}
+          accessibilityLabel="Objectif sportif hebdomadaire"
+          editable={!disabled}
+          value={loading || loadError ? '' : workouts}
+          onChangeText={value => {
+            setWorkouts(value);
+            clearFeedback();
+          }}
         />
 
         <Text style={styles.unit}>
@@ -81,20 +147,23 @@ export default function GoalsScreen() {
       </View>
 
       <TouchableOpacity
-        style={styles.button}
+        accessibilityRole="button"
+        accessibilityState={{ disabled, busy: saving }}
+        style={[styles.button, disabled && styles.disabled]}
+        disabled={disabled}
         onPress={handleSave}
       >
         <Text style={styles.buttonText}>
-          Valider mes objectifs
+          {saving ? 'Enregistrement…' : 'Valider mes objectifs'}
         </Text>
       </TouchableOpacity>
 
       {error ? (
-        <Text style={styles.error}>{error}</Text>
+        <Text style={styles.error} accessibilityRole="alert">{error}</Text>
       ) : null}
 
       {message ? (
-        <Text style={styles.success}>{message}</Text>
+        <Text style={styles.success} accessibilityLiveRegion="polite">{message}</Text>
       ) : null}
     </ScrollView>
   );
@@ -158,6 +227,17 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     alignItems: 'center',
     marginTop: 10,
+  },
+
+  disabled: {
+    opacity: 0.6,
+  },
+
+  retry: {
+    color: '#147D59',
+    fontWeight: '600',
+    textAlign: 'center',
+    marginVertical: 12,
   },
 
   buttonText: {
