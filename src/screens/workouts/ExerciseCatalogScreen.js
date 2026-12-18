@@ -1,5 +1,6 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useRef, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, TextInput } from 'react-native';
+import { useFocusEffect } from '@react-navigation/native';
 import { getExercises } from '../../services/workoutService';
 
 export default function ExerciseCatalogScreen({ navigation, route }) {
@@ -8,15 +9,32 @@ export default function ExerciseCatalogScreen({ navigation, route }) {
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const request = useRef(null);
   const load = useCallback(async () => {
+    request.current?.abort();
+    const controller = new AbortController();
+    request.current = controller;
     setLoading(true);
-    try { const result = await getExercises(search, muscleGroup); setItems(Array.isArray(result) ? result : result.results || []); setError(''); }
-    catch (e) { setError(e?.status === 401 ? 'Votre session a expiré. Reconnectez-vous.' : 'Impossible de charger les exercices.'); }
-    finally { setLoading(false); }
+    setItems([]);
+    setError('');
+    try {
+      const result = await getExercises(search, muscleGroup, controller.signal);
+      if (!controller.signal.aborted) setItems(Array.isArray(result) ? result : result.results || []);
+    } catch (e) {
+      if (!controller.signal.aborted) setError(e?.status === 401 ? 'Votre session a expiré. Reconnectez-vous.' : 'Impossible de charger les exercices.');
+    } finally {
+      if (!controller.signal.aborted) setLoading(false);
+    }
   }, [search, muscleGroup]);
-  useEffect(() => { const timer = setTimeout(load, 250); return () => clearTimeout(timer); }, [load]);
+  useFocusEffect(useCallback(() => {
+    const timer = setTimeout(load, 250);
+    return () => {
+      clearTimeout(timer);
+      request.current?.abort();
+    };
+  }, [load]));
   function select(item) {
-    if (route.params?.selectForWorkout) navigation.navigate({ name: 'Nouvelle séance', params: { exercise: item }, merge: true });
+    if (route.params?.selectForWorkout) navigation.popTo('Nouvelle séance', { exercise: item }, { merge: true });
   }
   return <FlatList style={styles.page} contentContainerStyle={styles.content} data={items} keyExtractor={item => String(item.id)}
     renderItem={({ item }) => <Pressable style={styles.card} onPress={() => select(item)}><Text style={styles.name}>{item.name}</Text><Text style={styles.meta}>{item.muscle_group} · {item.equipment || 'Sans équipement'}</Text>{!!item.description && <Text style={styles.description}>{item.description}</Text>}{route.params?.selectForWorkout && <Text style={styles.choose}>Ajouter à la séance  ›</Text>}</Pressable>}

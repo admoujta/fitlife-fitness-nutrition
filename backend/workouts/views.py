@@ -1,5 +1,6 @@
 from datetime import datetime, time, timedelta, timezone as datetime_timezone
 
+from django.db import transaction
 from django.db.models import Count, DurationField, ExpressionWrapper, F, Sum
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
@@ -62,15 +63,27 @@ class SessionDetailView(WorkoutAPIViewMixin, generics.RetrieveUpdateDestroyAPIVi
     http_method_names = ["get", "patch", "delete", "head", "options"]
 
     def get_queryset(self):
-        return WorkoutSession.objects.filter(user=self.request.user).prefetch_related("sets__exercise")
+        queryset = WorkoutSession.objects.filter(user=self.request.user).prefetch_related("sets__exercise")
+        if self.request.method in ("PATCH", "DELETE"):
+            queryset = queryset.select_for_update()
+        return queryset
+
+    @transaction.atomic
+    def patch(self, request, *args, **kwargs):
+        return super().patch(request, *args, **kwargs)
+
+    @transaction.atomic
+    def delete(self, request, *args, **kwargs):
+        return super().delete(request, *args, **kwargs)
 
 
 class SessionSetCreateView(WorkoutAPIViewMixin, generics.CreateAPIView):
     serializer_class = WorkoutSetSerializer
 
+    @transaction.atomic
     def create(self, request, *args, **kwargs):
         session = get_object_or_404(
-            WorkoutSession.objects.filter(user=request.user), pk=kwargs["session_id"]
+            WorkoutSession.objects.select_for_update().filter(user=request.user), pk=kwargs["session_id"]
         )
         if session.status == WorkoutSession.Status.COMPLETED:
             raise ValidationError("Completed sessions are immutable.")
@@ -88,16 +101,36 @@ class WorkoutSetDetailView(WorkoutAPIViewMixin, generics.RetrieveUpdateDestroyAP
     def get_queryset(self):
         return WorkoutSet.objects.filter(workout_session__user=self.request.user).select_related("exercise", "workout_session")
 
+    def get_object(self):
+        # Serialize changes to a set with other edits, deletion and completion of
+        # its parent session, then read the current set under that lock.
+        session_id = get_object_or_404(
+            self.get_queryset().values_list("workout_session_id", flat=True),
+            pk=self.kwargs["pk"],
+        )
+        get_object_or_404(
+            WorkoutSession.objects.select_for_update().filter(user=self.request.user),
+            pk=session_id,
+        )
+        return super().get_object()
+
+    @transaction.atomic
+    def patch(self, request, *args, **kwargs):
+        return super().patch(request, *args, **kwargs)
+
+    @transaction.atomic
+    def delete(self, request, *args, **kwargs):
+        return super().delete(request, *args, **kwargs)
+
     def perform_update(self, serializer):
         if serializer.instance.workout_session.status == WorkoutSession.Status.COMPLETED:
             raise ValidationError("Completed sessions are immutable.")
         serializer.save()
 
-    def destroy(self, request, *args, **kwargs):
-        instance = self.get_object()
+    def perform_destroy(self, instance):
         if instance.workout_session.status == WorkoutSession.Status.COMPLETED:
             raise ValidationError("Completed sessions are immutable.")
-        return super().destroy(request, *args, **kwargs)
+        super().perform_destroy(instance)
 
 
 class WorkoutSummaryView(WorkoutAPIViewMixin, APIView):

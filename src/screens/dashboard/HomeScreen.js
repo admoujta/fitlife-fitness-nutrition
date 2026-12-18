@@ -98,8 +98,7 @@ export default function HomeScreen({ navigation }) {
       </Text>
 
       <Text style={styles.info}>
-        Les statistiques sportives seront disponibles
-        après l’intégration du module Fitness.
+        Consulte tes séances et leurs statistiques dans l’onglet Entraînements.
       </Text>
     </ScrollView>
   );

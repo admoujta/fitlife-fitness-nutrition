@@ -1,30 +1,32 @@
 import { api } from './api.js';
 
-/** @param {string} [search] @param {string} [muscleGroup] */
-export async function getExercises(search = '', muscleGroup = '') {
+/** @param {string} [search] @param {string} [muscleGroup] @param {AbortSignal} [signal] */
+export async function getExercises(search = '', muscleGroup = '', signal) {
   const params = {};
   if (search.trim()) params.search = search.trim();
   if (muscleGroup.trim()) params.muscle_group = muscleGroup.trim();
-  const { data } = await api.get('workouts/exercises/', { params });
+  const { data } = await api.get('workouts/exercises/', { params, signal });
   return data;
 }
 
-export async function getWorkoutSummary() {
-  const { data } = await api.get('workouts/summary/', { params: { period: 'week' } });
+/** @param {AbortSignal} [signal] */
+export async function getWorkoutSummary(signal) {
+  const { data } = await api.get('workouts/summary/', { params: { period: 'week' }, signal });
   return data;
 }
 
-export async function getWorkoutSessions(page = 1, status = '') {
+/** @param {number} [page] @param {string} [status] @param {AbortSignal} [signal] */
+export async function getWorkoutSessions(page = 1, status = '', signal) {
   /** @type {Record<string, number | string>} */
   const params = { page };
   if (status) params.status = status;
-  const { data } = await api.get('workouts/sessions/', { params });
+  const { data } = await api.get('workouts/sessions/', { params, signal });
   return data;
 }
 
-/** @param {number} id */
-export async function getWorkoutSession(id) {
-  const { data } = await api.get(`workouts/sessions/${id}/`);
+/** @param {number} id @param {AbortSignal} [signal] */
+export async function getWorkoutSession(id, signal) {
+  const { data } = await api.get(`workouts/sessions/${id}/`, { signal });
   return data;
 }
 
