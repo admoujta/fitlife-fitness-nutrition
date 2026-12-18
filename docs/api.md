@@ -20,6 +20,34 @@ Health vérifie que le processus Django sert l’API. L’état de PostgreSQL es
 
 Une réponse `401` JWT inclut `WWW-Authenticate: Bearer realm="api"`. Un client peut utiliser `status`, `code` et les clés de champs pour distinguer les erreurs. Les textes de `detail` sont destinés à l’affichage.
 
+## Fitness & workouts
+
+Toutes les routes ci-dessous exigent `Authorization: Bearer <access>` et acceptent les requêtes JSON. Les séances et séries ne sont visibles que par leur propriétaire; un identifiant appartenant à un autre compte répond `404`. Le catalogue d’exercices est partagé et en lecture seule via l’API.
+
+| Méthode et route | Résultat |
+| --- | --- |
+| `GET /api/workouts/exercises/?search=...&muscle_group=...` | Catalogue, recherche partielle insensible à la casse sur le nom et filtre exact (insensible à la casse) par groupe musculaire |
+| `GET /api/workouts/exercises/{id}/` | Détail d’un exercice, ou `404` |
+| `GET /api/workouts/sessions/?status=in_progress` | Historique du compte connecté, 20 par page (`count`, `next`, `previous`, `results`), ordre `started_at` puis `id` décroissant. `status` est facultatif (`in_progress` ou `completed`). |
+| `POST /api/workouts/sessions/` | Crée une séance (`title`, `notes` facultatif); le compte et l’heure de début sont imposés par le serveur. Réponse `201`. |
+| `GET /api/workouts/sessions/{id}/` | Séance et séries ordonnées par `set_number`, puis `id` |
+| `PATCH /api/workouts/sessions/{id}/` | Modifie `title` et `notes`; `status: "completed"` clôt la séance automatiquement à l’heure UTC du serveur. Réponse `200`. |
+| `DELETE /api/workouts/sessions/{id}/` | Supprime la séance et ses séries; réponse `204` |
+| `POST /api/workouts/sessions/{id}/sets/` | Ajoute une série avec `exercise`, `set_number` et au moins `reps` ou `duration_seconds`; `weight_kg` est facultatif. Réponse `201`. |
+| `PATCH /api/workouts/sets/{id}/` | Modifie `exercise`, `set_number`, `reps`, `weight_kg` ou `duration_seconds`; réponse `200` |
+| `DELETE /api/workouts/sets/{id}/` | Supprime une série; réponse `204` |
+| `GET /api/workouts/summary/?period=week` | Statistiques de la semaine ISO courante en UTC, fondées sur `ended_at` |
+
+Dans les réponses de séance, `id`, `started_at`, `ended_at`, `created_at`, `updated_at`, `duration_minutes` et `sets` sont en lecture seule. `user` et les dates gérées par le serveur sont rejetés si le client les envoie. Les séries exposent `id`, `exercise_name` et `created_at` en lecture seule. Une séance terminée et ses séries sont immuables; la séance complète peut néanmoins être supprimée. Une séance en cours doit avoir `ended_at: null`; une séance terminée a un `ended_at` non antérieur à `started_at`. Les répétitions, poids et durées ne peuvent pas être négatifs; une série doit renseigner répétitions ou durée. Le numéro d’une série est unique par exercice et séance.
+
+Le résumé a la forme `{"period":"week","week_start":"YYYY-MM-DD","week_end_exclusive":"YYYY-MM-DD","completed_sessions":0,"total_duration_minutes":0,"last_session":null}`. Les séances sont attribuées à la semaine selon leur date de fin UTC. Le total additionne les durées exactes des séances puis arrondit le nombre total de minutes à la minute la plus proche (30 secondes arrondies vers le haut). `last_session` contient `id`, `title`, `ended_at` pour la dernière séance de la période ou `null`. Le lundi est inclus et le lundi suivant exclu. Les autres valeurs de `period` répondent `400`.
+
+Les réponses de validation sont `400`, l’absence ou l’invalidité de JWT donne `401`, les objets absents ou appartenant à un autre compte donnent `404`. Les écritures réussies répondent `200` (PATCH), `201` (POST) ou `204` (DELETE).
+
+Le catalogue se peuple sans supprimer ni modifier les entrées existantes avec `python manage.py seed_exercises`. L’administration Django permet ensuite de maintenir les exercices. Les routes client n’autorisent aucune modification du catalogue.
+
+Le service mobile `src/services/workoutService.js` utilise le client Axios commun `api` pour toutes les routes. L’onglet Entraînements ouvre un navigateur React Navigation avec l’historique paginé, le catalogue, la création et le détail. Les données de session sont enregistrées dans PostgreSQL par Django; aucune séance n’est gardée uniquement en mémoire côté application.
+
 ## Connexion Expo
 
 Depuis la racine, lancez `npm ci`, copiez `.env.example` en `.env.local` et renseignez `EXPO_PUBLIC_API_URL`. Cette valeur est intégrée au bundle Expo. [Variables d’environnement Expo](https://docs.expo.dev/guides/environment-variables/)

@@ -12,6 +12,7 @@ from core.views import health, current_user
 urlpatterns = [
     path("admin/", admin.site.urls),
     path("api/nutrition/", include("nutrition.urls")),
+    path("api/workouts/", include("workouts.urls")),
     path("api/progress/", include("progress.urls")),
 
     path(
