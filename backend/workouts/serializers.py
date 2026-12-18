@@ -1,3 +1,5 @@
+from collections.abc import Mapping
+
 from django.utils import timezone
 from rest_framework import serializers
 
@@ -55,7 +57,9 @@ class WorkoutSessionSerializer(serializers.ModelSerializer):
         return int((seconds + 30) // 60)
 
     def to_internal_value(self, data):
-        reserved = {"user", "started_at", "ended_at", "created_at", "updated_at"}.intersection(data)
+        if not isinstance(data, Mapping):
+            return super().to_internal_value(data)
+        reserved = {"user", "user_id", "started_at", "ended_at", "created_at", "updated_at"}.intersection(data)
         if reserved:
             raise serializers.ValidationError({field: "This field is managed by the server." for field in sorted(reserved)})
         return super().to_internal_value(data)

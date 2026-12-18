@@ -2,7 +2,6 @@ import React from 'react';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 
 // Écrans existants
-import PlaceholderScreen from '../screens/PlaceholderScreen';
 import NutritionScreen from '../screens/nutrition/NutritionScreen';
 import WorkoutsNavigator from './WorkoutsNavigator';
 
@@ -55,7 +54,6 @@ export default function AppNavigator() {
       <Tab.Screen
         name="Entraînements"
         component={WorkoutsNavigator}
-        component={PlaceholderScreen}
         options={{
           title: 'Entraînements',
         }}

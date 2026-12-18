@@ -38,10 +38,6 @@ class WorkoutSession(models.Model):
         ordering = ["-started_at", "-id"]
         indexes = [models.Index(fields=["user", "-started_at", "-id"], name="workout_user_started_idx")]
         constraints = [
-            models.UniqueConstraint(
-                fields=["workout_session", "exercise", "set_number"],
-                name="workout_unique_exercise_set_number",
-            ),
             models.CheckConstraint(
                 condition=(Q(status="in_progress", ended_at__isnull=True)
                            | Q(status="completed", ended_at__isnull=False)),
@@ -72,6 +68,10 @@ class WorkoutSet(models.Model):
     class Meta:
         ordering = ["set_number", "id"]
         constraints = [
+            models.UniqueConstraint(
+                fields=["workout_session", "exercise", "set_number"],
+                name="workout_unique_exercise_set_number",
+            ),
             models.CheckConstraint(condition=Q(set_number__gte=1), name="workout_set_number_positive"),
             models.CheckConstraint(condition=Q(reps__isnull=True) | Q(reps__gte=0), name="workout_reps_nonnegative"),
             models.CheckConstraint(condition=Q(weight_kg__isnull=True) | Q(weight_kg__gte=0), name="workout_weight_nonnegative"),

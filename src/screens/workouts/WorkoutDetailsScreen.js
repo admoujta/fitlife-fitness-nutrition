@@ -1,13 +1,42 @@
-import React, { useCallback, useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import React, { useCallback, useRef, useState } from 'react';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { deleteWorkoutSession, getWorkoutSession } from '../../services/workoutService';
+import { confirmWorkoutAction } from './confirmWorkoutAction';
 
 export default function WorkoutDetailsScreen({ route, navigation }) {
   const [session, setSession] = useState(null); const [error, setError] = useState(''); const [loading, setLoading] = useState(true);
-  const load = useCallback(async () => { try { setSession(await getWorkoutSession(route.params.sessionId)); setError(''); } catch (e) { setError(e?.status === 401 ? 'Votre session a expiré. Reconnectez-vous.' : 'Séance introuvable ou indisponible.'); } finally { setLoading(false); } }, [route.params.sessionId]);
-  useFocusEffect(useCallback(() => { load(); }, [load]));
-  function remove() { Alert.alert('Supprimer cette séance ?', 'Toutes ses séries seront supprimées.', [{ text: 'Annuler', style: 'cancel' }, { text: 'Supprimer', style: 'destructive', onPress: async () => { try { await deleteWorkoutSession(session.id); navigation.goBack(); } catch (e) { setError(e?.message || 'Suppression impossible.'); } } }]); }
+  const request = useRef(null);
+  const load = useCallback(async () => {
+    request.current?.abort();
+    const controller = new AbortController();
+    request.current = controller;
+    setLoading(true);
+    setSession(null);
+    setError('');
+    try {
+      const result = await getWorkoutSession(route.params.sessionId, controller.signal);
+      if (!controller.signal.aborted) setSession(result);
+    } catch (e) {
+      if (!controller.signal.aborted) setError(e?.status === 401 ? 'Votre session a expiré. Reconnectez-vous.' : 'Séance introuvable ou indisponible.');
+    } finally {
+      if (!controller.signal.aborted) setLoading(false);
+    }
+  }, [route.params.sessionId]);
+  useFocusEffect(useCallback(() => {
+    load();
+    return () => request.current?.abort();
+  }, [load]));
+  function remove() {
+    confirmWorkoutAction('Supprimer cette séance ?', 'Toutes ses séries seront supprimées.', 'Supprimer', async () => {
+      try {
+        await deleteWorkoutSession(session.id);
+        navigation.goBack();
+      } catch (e) {
+        setError(e?.message || 'Suppression impossible.');
+      }
+    }, true);
+  }
   if (loading) return <View style={styles.center}><ActivityIndicator color="#147D59"/></View>;
   if (!session) return <View style={styles.center}><Text accessibilityRole="alert" style={styles.error}>{error}</Text><Pressable onPress={load}><Text style={styles.link}>Réessayer</Text></Pressable></View>;
   return <ScrollView style={styles.page} contentContainerStyle={styles.content}><View style={styles.card}><Text style={styles.title}>{session.title}</Text><Text style={styles.muted}>{session.status === 'completed' ? 'Terminée' : 'En cours'} · {session.duration_minutes == null ? 'Durée en cours' : `${session.duration_minutes} min`}</Text><Text style={styles.muted}>Début : {new Date(session.started_at).toLocaleString('fr-FR')}</Text>{session.ended_at && <Text style={styles.muted}>Fin : {new Date(session.ended_at).toLocaleString('fr-FR')}</Text>}{!!session.notes && <Text style={styles.notes}>{session.notes}</Text>}</View>{session.status === 'in_progress' && <Pressable style={styles.resumeButton} onPress={() => navigation.navigate('Nouvelle séance', { sessionId: session.id })}><Text style={styles.resumeText}>Reprendre la séance</Text></Pressable>}<Text style={styles.section}>Exercices et séries</Text>{session.sets.map(set => <View key={set.id} style={styles.set}><Text style={styles.exercise}>{set.exercise_name}</Text><Text style={styles.muted}>Série {set.set_number} · {set.reps == null ? `${set.duration_seconds} secondes` : `${set.reps} répétitions`}{set.weight_kg ? ` · ${set.weight_kg} kg` : ''}</Text></View>)}{session.sets.length === 0 && <Text style={styles.muted}>Aucune série enregistrée.</Text>}{!!error && <Text style={styles.error}>{error}</Text>}<Pressable style={styles.deleteButton} onPress={remove}><Text style={styles.deleteText}>Supprimer la séance</Text></Pressable></ScrollView>;

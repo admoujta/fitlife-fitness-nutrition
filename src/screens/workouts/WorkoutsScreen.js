@@ -1,4 +1,4 @@
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View, FlatList } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { getWorkoutSessions, getWorkoutSummary } from '../../services/workoutService';
@@ -10,11 +10,26 @@ export default function WorkoutsScreen({ navigation }) {
   const [hasMore, setHasMore] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const request = useRef(null);
 
   const load = useCallback(async (page = 1) => {
+    if (page > 1 && request.current) return;
+    request.current?.abort();
+    const controller = new AbortController();
+    request.current = controller;
+    if (page === 1) {
+      setSessions([]);
+      setSummary(null);
+      setHasMore(false);
+    }
     setLoading(true);
+    setError('');
     try {
-      const [result, weekly] = await Promise.all([getWorkoutSessions(page), getWorkoutSummary()]);
+      const [result, weekly] = await Promise.all([
+        getWorkoutSessions(page, '', controller.signal),
+        getWorkoutSummary(controller.signal),
+      ]);
+      if (controller.signal.aborted) return;
       const rows = result.results || [];
       setSessions(current => page === 1 ? rows : [...current, ...rows]);
       setHasMore(Boolean(result.next));
@@ -22,11 +37,23 @@ export default function WorkoutsScreen({ navigation }) {
       setSummary(weekly);
       setError('');
     } catch (requestError) {
+      if (controller.signal.aborted) return;
       setError(requestError?.status === 401 ? 'Votre session a expiré. Reconnectez-vous.' : 'Impossible de charger vos entraînements. Vérifiez votre connexion.');
-    } finally { setLoading(false); }
+    } finally {
+      if (request.current === controller) {
+        request.current = null;
+        setLoading(false);
+      }
+    }
   }, []);
 
-  useFocusEffect(useCallback(() => { load(); }, [load]));
+  useFocusEffect(useCallback(() => {
+    load();
+    return () => {
+      request.current?.abort();
+      request.current = null;
+    };
+  }, [load]));
 
   const renderSession = ({ item }) => <Pressable style={styles.session} onPress={() => navigation.navigate('Détail', { sessionId: item.id })}>
     <View style={styles.sessionHeader}><Text style={styles.sessionTitle}>{item.title}</Text><Text style={styles.status}>{item.status === 'completed' ? 'Terminée' : 'En cours'}</Text></View>

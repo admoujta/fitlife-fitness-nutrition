@@ -89,7 +89,7 @@ export default function ProgressScreen() {
       )}
 
       <Text style={styles.fitness}>
-        Les statistiques sportives seront disponibles après l’intégration du module Fitness.
+        Consulte tes statistiques sportives dans l’onglet Entraînements.
       </Text>
     </ScrollView>
   );
