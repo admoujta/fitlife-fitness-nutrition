@@ -40,6 +40,15 @@
           "color": "#8B5CF6",
           "enableRemoteNotifications": false
         }
+      ],
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Autoriser FitLife \u00e0 scanner les codes-barres alimentaires avec la cam\u00e9ra.",
+          "recordAudioAndroid": false,
+          "microphonePermission": false,
+          "barcodeScannerEnabled": true
+        }
       ]
     ]
   }
