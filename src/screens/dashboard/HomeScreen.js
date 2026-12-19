@@ -1,3 +1,5 @@
+import { router } from 'expo-router';
+import { useAuth } from '../../context/AuthContext';
 import { useFitTheme } from '../../context/ThemeContext';
 import { Reveal, Touch } from '../../components/ui/motion';
 import React from 'react';
@@ -38,7 +40,8 @@ async function loadHome(signal) {
 const valueOf = (result) => (result?.status === 'fulfilled' ? result.value : null);
 const failed = (result) => result?.status === 'rejected';
 
-export default function HomeScreen({ navigation }) {
+export default function HomeScreen() {
+  const { user } = useAuth();
   const { data, loading, error, refresh } = useDashboardLoad(loadHome);
   const nutrition = valueOf(data?.nutrition);
   const goal = valueOf(data?.goals);
@@ -76,23 +79,23 @@ export default function HomeScreen({ navigation }) {
       'Ajouter un repas',
       'restaurant',
       'energy',
-      () => navigation.navigate('Nutrition', { addRequest: Date.now() }),
+      () => router.navigate({ pathname: '/nutrition', params: { addRequest: Date.now() } }),
     ],
     [
       'Séance',
       'Démarrer une séance',
       'barbell',
       'fitness',
-      () => navigation.navigate('Entraînements', { screen: 'Nouvelle séance', initial: false }),
+      () => router.navigate('/fitness/seance', { withAnchor: true }),
     ],
     [
       'Eau',
       'Ajouter de l’eau',
       'water',
       'water',
-      () => navigation.navigate('Progression', { section: 'water' }),
+      () => router.navigate({ pathname: '/progression', params: { section: 'water' } }),
     ],
-    ['Objectifs', 'Modifier mes objectifs', 'flag', 'goals', () => navigation.navigate('Objectifs')],
+    ['Objectifs', 'Modifier mes objectifs', 'flag', 'goals', () => router.navigate('/objectifs')],
   ];
   return (
     <Screen refreshing={loading} onRefresh={refresh}>
@@ -102,7 +105,7 @@ export default function HomeScreen({ navigation }) {
         </T>
         <T kind="display">
           {greeting}
-          {analytics?.first_name ? ', ' + analytics.first_name : ''} !
+          {user?.first_name ? ', ' + user.first_name : ''} !
         </T>
       </View>
       {loading ? (
@@ -161,7 +164,7 @@ export default function HomeScreen({ navigation }) {
                 </View>
               </View>
               <Touch
-                onPress={() => navigation.navigate('Objectifs')}
+                onPress={() => router.navigate('/objectifs')}
                 style={[row, { borderTopWidth: 1, borderColor: theme.border, paddingTop: 12, gap: 8 }]}
               >
                 <Icon
@@ -268,7 +271,9 @@ export default function HomeScreen({ navigation }) {
                 <SectionHeader
                   title="Les 7 derniers jours"
                   action="Détails"
-                  onPress={() => navigation.navigate('Progression', { section: 'analytics' })}
+                  onPress={() =>
+                    router.navigate({ pathname: '/progression', params: { section: 'analytics' } })
+                  }
                 />
                 <View style={row}>
                   <T kind="label" color="energy">
@@ -294,7 +299,7 @@ export default function HomeScreen({ navigation }) {
                     title="Dernière séance"
                     detail={fitness.last_session?.title || 'Aucune séance terminée cette semaine'}
                     action="Historique"
-                    onPress={() => navigation.navigate('Entraînements', { screen: 'Mes entraînements' })}
+                    onPress={() => router.navigate('/fitness')}
                   />
                 </Card>
               )}

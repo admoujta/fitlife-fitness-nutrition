@@ -1,3 +1,4 @@
+import { router, useLocalSearchParams } from 'expo-router';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useFitTheme } from '../../context/ThemeContext';
 import { View } from 'react-native';
@@ -70,7 +71,8 @@ const MEALS = [
   { value: 'snack', label: 'Collation', icon: 'nutrition-outline' },
 ];
 
-export default function NutritionScreen({ route, navigation }) {
+export default function NutritionScreen() {
+  const params = useLocalSearchParams();
   const { theme } = useFitTheme();
   const confirmAction = useConfirm();
   const [date, setDate] = useState(todayUTC);
@@ -131,14 +133,14 @@ export default function NutritionScreen({ route, navigation }) {
   );
 
   useEffect(() => {
-    if (route.params?.addRequest) {
+    if (params.addRequest) {
       const timer = setTimeout(() => {
         startMeal('breakfast', todayUTC());
-        navigation.setParams({ addRequest: undefined });
+        router.setParams({ addRequest: undefined });
       }, 0);
       return () => clearTimeout(timer);
     }
-  }, [route.params?.addRequest, navigation, startMeal]);
+  }, [params.addRequest, startMeal]);
 
   useEffect(() => {
     if (!visible || food || browseMode !== 'all') return;

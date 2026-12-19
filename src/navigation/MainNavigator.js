@@ -1,35 +1,18 @@
-
 import React from 'react';
-import { createNativeStackNavigator } from '@react-navigation/native-stack';
-
-import AppNavigator from './AppNavigator';
-import ProfileScreen from '../screens/profile/ProfileScreen';
-
-const Stack = createNativeStackNavigator();
+import { Stack } from 'expo-router';
+import { useAuth } from '../context/AuthContext';
+import { useFitTheme } from '../context/ThemeContext';
+import { ConfirmProvider } from '../components/ui/Confirm';
 
 export default function MainNavigator() {
+  const { user } = useAuth();
+  const { reducedMotion } = useFitTheme();
   return (
-    <Stack.Navigator>
-      <Stack.Screen
-        name="MainTabs"
-        component={AppNavigator}
-        options={{
-          headerShown: false,
-        }}
-      />
-
-      <Stack.Screen
-        name="Profile"
-        component={ProfileScreen}
-        options={{
-          title: 'Mon profil',
-          headerStyle: {
-            backgroundColor: '#FFFFFF',
-          },
-          headerTintColor: '#12372B',
-          headerTitleAlign: 'center',
-        }}
-      />
-    </Stack.Navigator>
+    <ConfirmProvider key={user?.id}>
+      <Stack screenOptions={{ headerShown: false, animation: reducedMotion ? 'none' : 'default' }}>
+        <Stack.Screen name="(tabs)" />
+        <Stack.Screen name="profil" />
+      </Stack>
+    </ConfirmProvider>
   );
 }

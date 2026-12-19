@@ -202,6 +202,10 @@ export function createApiClient({ baseURL, allowHttp = false, tokenStore, adapte
     publicApi,
     login,
     clearSession,
+    async hasSession() {
+      await restoreSession();
+      return session !== null && session !== undefined;
+    },
     /** @param {() => void} listener */
     onSessionExpired(listener) {
       listeners.add(listener);

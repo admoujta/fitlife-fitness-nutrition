@@ -1,4 +1,4 @@
-import { useIsFocused } from '@react-navigation/native';
+import { useNavigation, useLocalSearchParams, useIsFocused } from 'expo-router';
 import { CircularProgress } from '../../components/charts';
 import React, { useEffect, useState } from 'react';
 import { View } from 'react-native';
@@ -8,6 +8,7 @@ import {
   deleteWorkoutSet,
   finishWorkoutSession,
   getWorkoutSession,
+  getExercise,
   updateWorkoutSet,
 } from '../../services/workoutService';
 import {
@@ -33,10 +34,12 @@ import { number } from '../../constants/format';
 import { useMutation, uiError } from '../../hooks/useMutation';
 import { clockLabel, elapsedSeconds, exerciseName, setName, workoutMetrics } from './workoutValues';
 
-export default function CreateWorkoutScreen({ navigation, route }) {
+export default function CreateWorkoutScreen() {
+  const navigation = useNavigation();
+  const params = useLocalSearchParams();
   const confirmAction = useConfirm();
   const focused = useIsFocused();
-  const sessionId = route.params?.sessionId;
+  const sessionId = Number(params.sessionId) || undefined;
   const [session, setSession] = useState(null);
   const [title, setTitle] = useState('');
   const [notes, setNotes] = useState('');
@@ -53,13 +56,19 @@ export default function CreateWorkoutScreen({ navigation, route }) {
   const { run, busy, error, setError } = useMutation();
 
   useEffect(() => {
-    if (!route.params?.exercise) return;
-    const timer = setTimeout(() => {
-      setExercise(route.params.exercise);
-      navigation.setParams({ exercise: undefined });
-    }, 0);
-    return () => clearTimeout(timer);
-  }, [route.params?.exercise, navigation]);
+    if (!params.exerciseId) return;
+    const controller = new AbortController();
+    getExercise(Number(params.exerciseId), controller.signal)
+      .then((item) => {
+        if (controller.signal.aborted) return;
+        setExercise(item);
+        navigation.setParams({ exerciseId: undefined });
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setError('Exercice indisponible. Sélectionne-le à nouveau.');
+      });
+    return () => controller.abort();
+  }, [params.exerciseId, navigation, setError]);
 
   useEffect(() => {
     if (!sessionId) return;
@@ -176,7 +185,7 @@ export default function CreateWorkoutScreen({ navigation, route }) {
       () =>
         run(async () => {
           await finishWorkoutSession(session.id);
-          navigation.replace('Détail', { sessionId: session.id, celebrate: true });
+          navigation.replace('detail', { sessionId: session.id, celebrate: true });
         }, 'Impossible de terminer la séance.'),
     );
   }
@@ -204,7 +213,7 @@ export default function CreateWorkoutScreen({ navigation, route }) {
           <T kind="title">Séance terminée</T>
           <Button
             label="Voir le résumé"
-            onPress={() => navigation.replace('Détail', { sessionId: session.id })}
+            onPress={() => navigation.replace('detail', { sessionId: session.id })}
           />
         </Card>
       </Screen>
@@ -321,7 +330,7 @@ export default function CreateWorkoutScreen({ navigation, route }) {
           secondary
           icon="add-outline"
           disabled={busy}
-          onPress={() => navigation.navigate('Exercices', { selectForWorkout: true })}
+          onPress={() => navigation.navigate('exercices', { selectForWorkout: true })}
         />
         {exercise && (
           <>

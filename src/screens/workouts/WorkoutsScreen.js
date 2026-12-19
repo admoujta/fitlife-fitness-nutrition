@@ -1,7 +1,7 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import React, { useCallback, useRef, useState } from 'react';
 import { FlatList, ImageBackground, Pressable, View, useWindowDimensions } from 'react-native';
-import { useFocusEffect } from '@react-navigation/native';
+import { useFocusEffect, useNavigation } from 'expo-router';
 import { getWorkoutSessions, getWorkoutSummary } from '../../services/workoutService';
 import { useFitTheme } from '../../context/ThemeContext';
 import {
@@ -26,7 +26,8 @@ const filters = [
   { value: 'completed', label: 'Terminées' },
 ];
 
-export default function WorkoutsScreen({ navigation }) {
+export default function WorkoutsScreen() {
+  const navigation = useNavigation();
   const { theme } = useFitTheme();
   const { width } = useWindowDimensions();
   const [sessions, setSessions] = useState([]);
@@ -95,7 +96,7 @@ export default function WorkoutsScreen({ navigation }) {
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={`Ouvrir ${item.title}`}
-        onPress={() => navigation.navigate('Détail', { sessionId: item.id })}
+        onPress={() => navigation.navigate('detail', { sessionId: item.id })}
       >
         {(index === 0 || sessions[index - 1].started_at.slice(0, 10) !== item.started_at.slice(0, 10)) && (
           <T kind="label" color="muted" style={{ marginVertical: 10 }}>
@@ -192,7 +193,7 @@ export default function WorkoutsScreen({ navigation }) {
                 label="Démarrer une séance"
                 accent="fitness"
                 icon="play"
-                onPress={() => navigation.navigate('Nouvelle séance')}
+                onPress={() => navigation.navigate('seance')}
                 style={{ alignSelf: 'flex-start' }}
               />
             </LinearGradient>
@@ -211,7 +212,7 @@ export default function WorkoutsScreen({ navigation }) {
               <Button
                 label="Reprendre la séance"
                 icon="play-outline"
-                onPress={() => navigation.navigate('Nouvelle séance', { sessionId: active.id })}
+                onPress={() => navigation.navigate('seance', { sessionId: active.id })}
               />
             </Card>
           )}
@@ -220,7 +221,7 @@ export default function WorkoutsScreen({ navigation }) {
             icon="grid-outline"
             secondary
             accent="fitness"
-            onPress={() => navigation.navigate('Exercices')}
+            onPress={() => navigation.navigate('exercices')}
           />
           <SectionHeader title="Historique" />
           <Chips values={filters} value={filter} onChange={setFilter} accent="fitness" />

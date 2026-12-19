@@ -1,22 +1,35 @@
-
-import React, {
-  useCallback,
-  useEffect,
-  useState,
-} from 'react';
-
+import React, { useState } from 'react';
+import { View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { router } from 'expo-router';
+import { Avatar, ThemeChoices } from '../../components/account/Identity';
+import { EmailField, NameFields } from '../../components/account/AccountUI';
 import {
-  View,
-  Text,
-  TextInput,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  ActivityIndicator,
-} from 'react-native';
-
-import { api } from '../../services/api';
+  Screen,
+  Card,
+  Button,
+  IconButton,
+  Chips,
+  Sheet,
+  Feedback,
+  SuccessToast,
+  Metric,
+  ErrorState,
+  Skeleton,
+  T,
+  row,
+} from '../../components/ui';
+import { number } from '../../constants/format';
+import { useConfirm } from '../../components/ui/Confirm';
+import { useFitTheme } from '../../context/ThemeContext';
 import { useAuth } from '../../context/AuthContext';
+import { useMutation } from '../../hooks/useMutation';
+import { getGoals } from '../../services/dashboardService';
+import { getWorkoutSummary } from '../../services/workoutService';
+import { getAnalytics, getTrackingTargets, getWeightEntries } from '../../services/trackingService';
+import { getDailySummary } from '../../services/nutritionService';
+import useDashboardLoad from '../dashboard/useDashboardLoad';
+import { validateIdentity, accountErrors } from '../auth/accountValues';
 
 const FITNESS_GOALS = [
   { value: 'weight_loss', label: 'Perte de poids' },
@@ -31,511 +44,227 @@ const ACTIVITY_LEVELS = [
   { value: 'advanced', label: 'Avancé' },
 ];
 
-export default function ProfileScreen() {
-  const { signOut, user } = useAuth();
-
-  const [form, setForm] = useState({
-    first_name: '',
-    last_name: '',
-    email: '',
-    fitness_goal: 'general_fitness',
-    activity_level: 'beginner',
-  });
-
-  const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
-  const [loggingOut, setLoggingOut] = useState(false);
-  const [error, setError] = useState('');
-  const [message, setMessage] = useState('');
-  const [showLogoutConfirmation, setShowLogoutConfirmation] =
-    useState(false);
-
-  const loadProfile = useCallback(async () => {
-    try {
-      setError('');
-
-      const { data } = await api.get('profile/');
-
-      setForm({
-        first_name: data.first_name || '',
-        last_name: data.last_name || '',
-        email: data.email || '',
-        fitness_goal: data.fitness_goal || 'general_fitness',
-        activity_level: data.activity_level || 'beginner',
-      });
-    } catch (err) {
-      setError(
-        err.message || 'Impossible de charger le profil.'
-      );
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    Promise.resolve().then(loadProfile);
-  }, [loadProfile]);
-
-  const updateField = (field, value) => {
-    setForm((previous) => ({
-      ...previous,
-      [field]: value,
-    }));
-
-    setMessage('');
-    setError('');
+async function loadActivity(signal) {
+  const [analytics, fitness, goals, targets, weights, nutrition] = await Promise.all([
+    getAnalytics(7, signal),
+    getWorkoutSummary(signal),
+    getGoals(signal),
+    getTrackingTargets(signal),
+    getWeightEntries(signal),
+    getDailySummary(undefined, signal),
+  ]);
+  return {
+    badges: Object.values(analytics.milestones).filter(Boolean).length,
+    sessions: fitness.completed_sessions,
+    goals,
+    targets,
+    weight: weights[0]?.weight_kg,
+    calories: nutrition.totals.calories,
   };
+}
 
-  const handleSave = async () => {
-    setMessage('');
-    setError('');
-
-    if (!form.email.trim()) {
-      setError('Veuillez saisir votre email.');
-      return;
-    }
-
-    try {
-      setSaving(true);
-
-      const { data } = await api.patch('profile/', {
-        ...form,
-        email: form.email.trim(),
-      });
-
-      setForm({
-        first_name: data.first_name || '',
-        last_name: data.last_name || '',
-        email: data.email || '',
-        fitness_goal: data.fitness_goal,
-        activity_level: data.activity_level,
-      });
-
-      setMessage('Votre profil a été mis à jour avec succès.');
-    } catch (err) {
-      const details = err.data || err.response?.data;
-
-      const text =
-        details && typeof details === 'object'
-          ? Object.entries(details)
-              .map(([field, messages]) => {
-                const description = Array.isArray(messages)
-                  ? messages.join(', ')
-                  : String(messages);
-
-                return `${field}: ${description}`;
-              })
-              .join('\n')
-          : err.message || 'Impossible de sauvegarder le profil.';
-
-      setError(text);
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const handleLogout = async () => {
-    try {
-      setLoggingOut(true);
-      setError('');
-      await signOut();
-    } catch (err) {
-      setError(
-        err.message || 'Impossible de se déconnecter.'
-      );
-      setLoggingOut(false);
-      setShowLogoutConfirmation(false);
-    }
-  };
-
-  if (loading) {
-    return (
-      <View style={styles.center}>
-        <ActivityIndicator size="large" color="#147D59" />
-        <Text style={styles.infoText}>
-          Chargement du profil...
-        </Text>
-      </View>
-    );
+function ProfileEditor({ user, onClose, onSaved }) {
+  const { saveProfile } = useAuth();
+  const { run, busy, error, setError } = useMutation();
+  const [form, setForm] = useState(() =>
+    Object.fromEntries(
+      ['first_name', 'last_name', 'email', 'fitness_goal', 'activity_level'].map((key) => [
+        key,
+        user[key] ?? '',
+      ]),
+    ),
+  );
+  const [issues, setIssues] = useState({});
+  const changes = Object.fromEntries(Object.entries(form).filter(([key, value]) => value !== user[key]));
+  function field(key) {
+    return {
+      value: form[key],
+      error: issues[key],
+      editable: !busy,
+      onChangeText: (value) => {
+        if (busy) return;
+        setForm((previous) => ({ ...previous, [key]: value }));
+        setIssues((previous) => ({ ...previous, [key]: undefined }));
+        setError('');
+      },
+    };
   }
-
-  if (error && !form.email) {
-    return (
-      <View style={styles.center}>
-        <Text style={styles.errorText}>{error}</Text>
-
-        <Pressable style={styles.button} onPress={loadProfile}>
-          <Text style={styles.buttonText}>Réessayer</Text>
-        </Pressable>
-      </View>
-    );
+  function submit() {
+    if ('email' in changes) {
+      const invalid = validateIdentity(form);
+      if (invalid.email) {
+        setIssues(invalid);
+        return;
+      }
+    }
+    run(async () => {
+      try {
+        await saveProfile(changes);
+        onSaved();
+      } catch (e) {
+        setIssues(accountErrors(e));
+        throw e;
+      }
+    });
   }
-
   return (
-    <ScrollView
-      style={styles.container}
-      contentContainerStyle={styles.content}
-      keyboardShouldPersistTaps="handled"
+    <Sheet
+      visible
+      title="Modifier mon profil"
+      onClose={() => {
+        if (!busy) onClose();
+      }}
     >
-      <View style={styles.header}>
-        <Text style={styles.title}>Mon profil</Text>
-        <Text style={styles.subtitle}>
-          Gérez vos informations personnelles et vos objectifs.
-        </Text>
-      </View>
-
-      {message ? (
-        <View style={styles.successBox}>
-          <Text style={styles.successText}>{message}</Text>
-        </View>
-      ) : null}
-
-      {error ? (
-        <View style={styles.errorBox}>
-          <Text style={styles.errorText}>{error}</Text>
-        </View>
-      ) : null}
-
-      <View style={styles.card}>
-        <Text style={styles.sectionTitle}>
-          Informations personnelles
-        </Text>
-
-        <Text style={styles.label}>Nom d&apo;utilisateur</Text>
-        <TextInput
-          style={[styles.input, styles.disabledInput]}
-          value={user?.username || ''}
-          editable={false}
-        />
-
-        <Text style={styles.label}>Prénom</Text>
-        <TextInput
-          style={styles.input}
-          value={form.first_name}
-          onChangeText={(value) =>
-            updateField('first_name', value)
-          }
-          placeholder="Votre prénom"
-        />
-
-        <Text style={styles.label}>Nom</Text>
-        <TextInput
-          style={styles.input}
-          value={form.last_name}
-          onChangeText={(value) =>
-            updateField('last_name', value)
-          }
-          placeholder="Votre nom"
-        />
-
-        <Text style={styles.label}>Email</Text>
-        <TextInput
-          style={styles.input}
-          value={form.email}
-          onChangeText={(value) =>
-            updateField('email', value)
-          }
-          placeholder="Votre email"
-          keyboardType="email-address"
-          autoCapitalize="none"
-          autoCorrect={false}
-        />
-      </View>
-
-      <View style={styles.card}>
-        <Text style={styles.sectionTitle}>Objectif fitness</Text>
-
-        {FITNESS_GOALS.map((goal) => (
-          <Pressable
-            key={goal.value}
-            style={[
-              styles.option,
-              form.fitness_goal === goal.value &&
-                styles.selectedOption,
-            ]}
-            onPress={() =>
-              updateField('fitness_goal', goal.value)
-            }
-          >
-            <Text
-              style={[
-                styles.optionText,
-                form.fitness_goal === goal.value &&
-                  styles.selectedOptionText,
-              ]}
-            >
-              {goal.label}
-            </Text>
-          </Pressable>
-        ))}
-      </View>
-
-      <View style={styles.card}>
-        <Text style={styles.sectionTitle}>Niveau d&apos;activité</Text>
-
-        {ACTIVITY_LEVELS.map((level) => (
-          <Pressable
-            key={level.value}
-            style={[
-              styles.option,
-              form.activity_level === level.value &&
-                styles.selectedOption,
-            ]}
-            onPress={() =>
-              updateField('activity_level', level.value)
-            }
-          >
-            <Text
-              style={[
-                styles.optionText,
-                form.activity_level === level.value &&
-                  styles.selectedOptionText,
-              ]}
-            >
-              {level.label}
-            </Text>
-          </Pressable>
-        ))}
-      </View>
-
-      <Pressable
-        style={[styles.button, saving && styles.disabledButton]}
-        onPress={handleSave}
-        disabled={saving}
-      >
-        {saving ? (
-          <ActivityIndicator color="#FFFFFF" />
-        ) : (
-          <Text style={styles.buttonText}>
-            Enregistrer les modifications
-          </Text>
-        )}
-      </Pressable>
-
-      {!showLogoutConfirmation ? (
-        <Pressable
-          style={styles.logoutButton}
-          onPress={() => setShowLogoutConfirmation(true)}
-          disabled={loggingOut}
-        >
-          <Text style={styles.logoutText}>
-            Se déconnecter
-          </Text>
-        </Pressable>
-      ) : (
-        <View style={styles.confirmBox}>
-          <Text style={styles.confirmText}>
-            Voulez-vous vraiment vous déconnecter ?
-          </Text>
-
-          <View style={styles.confirmActions}>
-            <Pressable
-              style={styles.cancelButton}
-              onPress={() => setShowLogoutConfirmation(false)}
-              disabled={loggingOut}
-            >
-              <Text style={styles.cancelText}>Annuler</Text>
-            </Pressable>
-
-            <Pressable
-              style={styles.confirmButton}
-              onPress={handleLogout}
-              disabled={loggingOut}
-            >
-              {loggingOut ? (
-                <ActivityIndicator color="#FFFFFF" />
-              ) : (
-                <Text style={styles.confirmButtonText}>
-                  Confirmer
-                </Text>
-              )}
-            </Pressable>
-          </View>
-        </View>
-      )}
-    </ScrollView>
+      <NameFields field={field} />
+      <EmailField field={field} />
+      <T kind="section">Motivation</T>
+      <Chips values={FITNESS_GOALS} value={form.fitness_goal} onChange={field('fitness_goal').onChangeText} />
+      <T kind="section">Niveau sportif</T>
+      <Chips
+        values={ACTIVITY_LEVELS}
+        value={form.activity_level}
+        onChange={field('activity_level').onChangeText}
+      />
+      <Feedback message={error} error />
+      <Button
+        busy={busy}
+        label="Enregistrer les modifications"
+        icon="checkmark"
+        onPress={submit}
+        disabled={!Object.keys(changes).length}
+      />
+    </Sheet>
   );
 }
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#F5F8F6',
-  },
-  content: {
-    padding: 20,
-    paddingBottom: 40,
-  },
-  center: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: 24,
-    backgroundColor: '#F5F8F6',
-  },
-  header: {
-    marginBottom: 24,
-  },
-  title: {
-    fontSize: 27,
-    fontWeight: 'bold',
-    color: '#12372B',
-    marginBottom: 8,
-  },
-  subtitle: {
-    fontSize: 14,
-    color: '#64748B',
-    lineHeight: 21,
-  },
-  card: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 14,
-    padding: 18,
-    marginBottom: 18,
-    borderWidth: 1,
-    borderColor: '#E2EBE5',
-  },
-  sectionTitle: {
-    fontSize: 18,
-    fontWeight: 'bold',
-    color: '#12372B',
-    marginBottom: 18,
-  },
-  label: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#12372B',
-    marginBottom: 7,
-  },
-  input: {
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: '#E2EBE5',
-    borderRadius: 10,
-    padding: 13,
-    fontSize: 15,
-    marginBottom: 17,
-    color: '#12372B',
-  },
-  disabledInput: {
-    backgroundColor: '#F1F5F3',
-    color: '#64748B',
-  },
-  option: {
-    padding: 14,
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: '#E2EBE5',
-    marginBottom: 10,
-  },
-  selectedOption: {
-    backgroundColor: '#E8F5EF',
-    borderColor: '#147D59',
-  },
-  optionText: {
-    color: '#334155',
-    fontSize: 14,
-  },
-  selectedOptionText: {
-    color: '#147D59',
-    fontWeight: 'bold',
-  },
-  button: {
-    backgroundColor: '#147D59',
-    padding: 16,
-    borderRadius: 12,
-    alignItems: 'center',
-    marginTop: 5,
-  },
-  disabledButton: {
-    opacity: 0.7,
-  },
-  buttonText: {
-    color: '#FFFFFF',
-    fontWeight: 'bold',
-    fontSize: 15,
-  },
-  logoutButton: {
-    borderWidth: 1,
-    borderColor: '#DC2626',
-    padding: 15,
-    borderRadius: 12,
-    alignItems: 'center',
-    marginTop: 15,
-  },
-  logoutText: {
-    color: '#DC2626',
-    fontWeight: 'bold',
-    fontSize: 15,
-  },
-  infoText: {
-    marginTop: 12,
-    color: '#64748B',
-  },
-  successBox: {
-    backgroundColor: '#DCFCE7',
-    borderWidth: 1,
-    borderColor: '#86EFAC',
-    borderRadius: 10,
-    padding: 14,
-    marginBottom: 18,
-  },
-  successText: {
-    color: '#166534',
-    fontSize: 14,
-    lineHeight: 21,
-  },
-  errorBox: {
-    backgroundColor: '#FEE2E2',
-    borderWidth: 1,
-    borderColor: '#FCA5A5',
-    borderRadius: 10,
-    padding: 14,
-    marginBottom: 18,
-  },
-  errorText: {
-    color: '#B91C1C',
-    fontSize: 14,
-    lineHeight: 21,
-    textAlign: 'center',
-  },
-  confirmBox: {
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: '#DC2626',
-    borderRadius: 12,
-    padding: 16,
-    marginTop: 15,
-  },
-  confirmText: {
-    color: '#12372B',
-    fontSize: 14,
-    marginBottom: 14,
-  },
-  confirmActions: {
-    flexDirection: 'row',
-    gap: 10,
-  },
-  cancelButton: {
-    flex: 1,
-    padding: 13,
-    borderRadius: 9,
-    backgroundColor: '#E2E8F0',
-    alignItems: 'center',
-  },
-  cancelText: {
-    color: '#334155',
-    fontWeight: 'bold',
-  },
-  confirmButton: {
-    flex: 1,
-    padding: 13,
-    borderRadius: 9,
-    backgroundColor: '#DC2626',
-    alignItems: 'center',
-  },
-  confirmButtonText: {
-    color: '#FFFFFF',
-    fontWeight: 'bold',
-  },
-});
+export default function ProfileScreen() {
+  const { user, signOut } = useAuth();
+  const { theme } = useFitTheme();
+  const confirm = useConfirm();
+  const [editing, setEditing] = useState(false);
+  const [message, setMessage] = useState('');
+  const { data, loading, error, refresh } = useDashboardLoad(loadActivity);
+  if (!user) return null;
+  const displayName = [user.first_name, user.last_name].filter(Boolean).join(' ') || user.username;
+  const motivation = FITNESS_GOALS.find((option) => option.value === user.fitness_goal)?.label;
+  const level = ACTIVITY_LEVELS.find((option) => option.value === user.activity_level)?.label;
+  return (
+    <SafeAreaView style={{ flex: 1, backgroundColor: theme.background }}>
+      <Screen compact refreshing={loading} onRefresh={refresh} style={{ paddingBottom: 30 }}>
+        <View style={row}>
+          <IconButton
+            label="Retour"
+            icon="arrow-back"
+            onPress={() => (router.canGoBack() ? router.back() : router.replace('/accueil'))}
+          />
+          <T kind="title">Mon profil</T>
+        </View>
+        <Card gradient={theme.hero}>
+          <View style={row}>
+            <Avatar user={user} size={72} />
+            <View style={{ flex: 1, gap: 3 }}>
+              <T kind="title">{displayName}</T>
+              <T kind="label" color="primary">
+                @{user.username}
+              </T>
+              <T color="muted" kind="label">
+                {user.email || 'Adresse e-mail non renseignée'}
+              </T>
+            </View>
+          </View>
+          <T kind="label" color="fitness">
+            {motivation} · {level}
+          </T>
+          <Button label="Modifier mon profil" icon="create-outline" onPress={() => setEditing(true)} />
+        </Card>
+        {loading ? (
+          <Skeleton height={190} />
+        ) : error ? (
+          <ErrorState message="Activité indisponible." retry={refresh} />
+        ) : (
+          data && (
+            <>
+              <Card>
+                <T kind="section">Mon activité</T>
+                <View style={row}>
+                  <Metric
+                    icon="barbell"
+                    color="fitness"
+                    label="Séances cette semaine"
+                    value={data.sessions}
+                  />
+                  <Metric icon="trophy" color="goals" label="Badges obtenus" value={data.badges} />
+                </View>
+                <View style={row}>
+                  <Metric icon="flame" color="energy" label="Aujourd’hui" value={data.calories} unit="kcal" />
+                  <Metric
+                    icon="scale-outline"
+                    color="water"
+                    label="Dernière pesée · 90 j"
+                    value={number(data.weight, 2)}
+                    unit={data.weight ? 'kg' : ''}
+                  />
+                </View>
+              </Card>
+              <Card>
+                <T kind="section">Mes objectifs</T>
+                {[
+                  ['Calories par jour', data.goals?.daily_calorie_target, 'kcal'],
+                  ['Séances par semaine', data.goals?.weekly_workout_target, ''],
+                  ['Eau par jour', data.targets.daily_water_target_ml, 'ml'],
+                  ['Poids cible', data.targets.target_weight_kg, 'kg'],
+                ].map(([label, value, unit]) => (
+                  <View key={label} style={[row, { justifyContent: 'space-between' }]}>
+                    <T color="muted">{label}</T>
+                    <T kind="label">
+                      {value == null
+                        ? 'À définir'
+                        : value === 0
+                          ? 'Désactivé'
+                          : [number(value, 2), unit].join(' ').trim()}
+                    </T>
+                  </View>
+                ))}
+                <Button
+                  secondary
+                  label="Gérer mes objectifs"
+                  icon="flag-outline"
+                  onPress={() => router.dismissTo('/objectifs')}
+                />
+              </Card>
+            </>
+          )
+        )}
+        <Card>
+          <T kind="section">Apparence</T>
+          <ThemeChoices />
+        </Card>
+        <Button
+          label="Déconnexion"
+          destructive
+          icon="log-out-outline"
+          onPress={() =>
+            confirm(
+              'Se déconnecter ?',
+              'Tes données resteront disponibles lors de ta prochaine connexion.',
+              'Se déconnecter',
+              signOut,
+              true,
+            )
+          }
+        />
+      </Screen>
+      {editing && (
+        <ProfileEditor
+          user={user}
+          onClose={() => setEditing(false)}
+          onSaved={() => {
+            setEditing(false);
+            setMessage('Profil mis à jour');
+          }}
+        />
+      )}
+      <SuccessToast message={message} clear={() => setMessage('')} />
+    </SafeAreaView>
+  );
+}

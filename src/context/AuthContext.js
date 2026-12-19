@@ -1,120 +1,74 @@
-
-import React, {
-  createContext,
-  useCallback,
-  useContext,
-  useEffect,
-  useState,
-} from 'react';
-
-import {
-  api,
-  login,
-  clearSession,
-  onSessionExpired,
-} from '../services/api';
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { clearSession, hasSession, login, onSessionExpired } from '../services/api';
+import { getAccount, updateProfile } from '../services/accountService';
+import { authErrorMessage } from '../screens/auth/authMessages';
 
 const AuthContext = createContext(null);
-
-function isAuthenticationError(error) {
-  return (
-    error.code === 'session_expired' ||
-    error.status === 401 ||
-    error.response?.status === 401
-  );
-}
+const guest = { status: 'guest', user: null, message: '' };
 
 export function AuthProvider({ children }) {
-  const [user, setUser] = useState(null);
-  const [status, setStatus] = useState('loading');
+  const [state, setState] = useState({ ...guest, status: 'loading' });
+  const revision = useRef(0);
 
-  // Fetch the currently authenticated user
-  const fetchCurrentUser = useCallback(async () => {
-    const { data } = await api.get('auth/me/');
-
-    setUser(data);
-    setStatus('authenticated');
-
-    return data;
-  }, []);
-
-  // Check the existing session when the app starts
+  // Only the current attempt may publish an identity, including after logout.
   const checkSession = useCallback(async () => {
-    setStatus('loading');
-
+    const attempt = ++revision.current;
+    setState((current) => (current.status === 'guest' ? current : { ...guest, status: 'loading' }));
     try {
-      await fetchCurrentUser();
+      const present = await hasSession();
+      if (attempt !== revision.current) return;
+      const user = present ? await getAccount() : null;
+      if (attempt === revision.current) setState(user ? { user, status: 'member', message: '' } : guest);
     } catch (error) {
-      setUser(null);
-
-      if (isAuthenticationError(error)) {
-        setStatus('unauthenticated');
-      } else {
-        setStatus('error');
-      }
+      if (attempt !== revision.current) return;
+      if (error.status === 401) {
+        await clearSession().catch(() => {});
+        if (attempt === revision.current)
+          setState({ ...guest, message: 'Ta session a expiré. Reconnecte-toi.' });
+      } else setState({ ...guest, status: 'error', message: authErrorMessage(error) });
     }
-  }, [fetchCurrentUser]);
+  }, []);
 
   useEffect(() => {
     const unsubscribe = onSessionExpired(() => {
-        setUser(null);
-        setStatus('unauthenticated');
+      revision.current++;
+      setState({ ...guest, message: 'Ta session a expiré. Reconnecte-toi.' });
     });
+    let active = true;
+    Promise.resolve().then(() => {
+      if (active) checkSession();
+    });
+    return () => {
+      active = false;
+      unsubscribe();
+    };
+  }, [checkSession]);
 
-    Promise.resolve().then(checkSession);
+  async function signIn(credentials) {
+    const attempt = ++revision.current;
+    await login(credentials);
+    if (attempt === revision.current) await checkSession();
+  }
 
-    return unsubscribe;
-    }, [checkSession]);
-
-  // Sign in
-  const signIn = useCallback(async (credentials) => {
-    setStatus('loading');
-
-    try {
-      await login(credentials);
-    } catch (error) {
-      setUser(null);
-      setStatus('unauthenticated');
-      throw error;
-    }
-
-    try {
-      await fetchCurrentUser();
-    } catch (error) {
-      setUser(null);
-
-      if (isAuthenticationError(error)) {
-        setStatus('unauthenticated');
-      } else {
-        setStatus('error');
-      }
-
-      throw error;
-    }
-  }, [fetchCurrentUser]);
-
-  // Sign out
-  const signOut = useCallback(async () => {
+  async function signOut() {
+    const attempt = ++revision.current;
     try {
       await clearSession();
-    } finally {
-      setUser(null);
-      setStatus('unauthenticated');
+      if (attempt === revision.current) setState(guest);
+    } catch (error) {
+      if (attempt === revision.current) setState({ ...guest, message: authErrorMessage(error) });
     }
-  }, []);
+  }
 
-  const value = {
-    user,
-    status,
-    isLoading: status === 'loading',
-    isAuthenticated: status === 'authenticated',
-    signIn,
-    signOut,
-    checkSession,
-  };
+  async function saveProfile(fields) {
+    const attempt = revision.current;
+    const profile = await updateProfile(fields);
+    if (attempt === revision.current)
+      setState((current) => ({ ...current, user: { ...current.user, ...profile } }));
+  }
 
   return (
-    <AuthContext.Provider value={value}>
+    <AuthContext.Provider value={{ ...state, signIn, signOut, saveProfile, checkSession }}>
       {children}
     </AuthContext.Provider>
   );
@@ -122,12 +76,6 @@ export function AuthProvider({ children }) {
 
 export function useAuth() {
   const context = useContext(AuthContext);
-
-  if (!context) {
-    throw new Error(
-      'useAuth must be used inside an AuthProvider'
-    );
-  }
-
+  if (!context) throw new Error('useAuth requires AuthProvider');
   return context;
 }

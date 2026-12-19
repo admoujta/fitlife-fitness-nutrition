@@ -1,6 +1,6 @@
+import { useNavigation, useLocalSearchParams, useFocusEffect } from 'expo-router';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { FlatList, Image, Pressable, View, useWindowDimensions } from 'react-native';
-import { useFocusEffect } from '@react-navigation/native';
 import { getExercises, getExerciseHistory } from '../../services/workoutService';
 import { useFitTheme } from '../../context/ThemeContext';
 import {
@@ -40,7 +40,9 @@ const exerciseImages = {
   Plank: require('../../../assets/fitness/plank.jpg'),
 };
 
-export default function ExerciseCatalogScreen({ navigation, route }) {
+export default function ExerciseCatalogScreen() {
+  const navigation = useNavigation();
+  const params = useLocalSearchParams();
   const { theme } = useFitTheme();
   const { width } = useWindowDimensions();
   const [search, setSearch] = useState('');
@@ -54,7 +56,7 @@ export default function ExerciseCatalogScreen({ navigation, route }) {
   const [history, setHistory] = useState(null);
   const [historyError, setHistoryError] = useState('');
   const request = useRef(null);
-  const selecting = route.params?.selectForWorkout;
+  const selecting = String(params.selectForWorkout) === 'true';
 
   useFocusEffect(
     useCallback(() => {
@@ -108,7 +110,7 @@ export default function ExerciseCatalogScreen({ navigation, route }) {
   }, [selected, selecting]);
 
   function open(item) {
-    if (selecting) navigation.popTo('Nouvelle séance', { exercise: item }, { merge: true });
+    if (selecting) navigation.popTo('seance', { exerciseId: item.id }, { merge: true });
     else {
       setSelected(item);
       setHistory(null);
@@ -308,7 +310,7 @@ export default function ExerciseCatalogScreen({ navigation, route }) {
               icon="add"
               onPress={() => {
                 setSelected(null);
-                navigation.push('Nouvelle séance', { exercise: selected });
+                navigation.push('seance', { exerciseId: selected.id });
               }}
             />
           </>

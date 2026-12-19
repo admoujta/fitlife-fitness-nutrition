@@ -1,3 +1,4 @@
+import { router, useLocalSearchParams } from 'expo-router';
 import React, { useCallback, useState } from 'react';
 import { View } from 'react-native';
 import { getAnalytics } from '../../services/trackingService';
@@ -133,8 +134,9 @@ function AnalyticsPanel({ period }) {
   );
 }
 
-export default function ProgressScreen({ route, navigation }) {
-  const section = route.params?.section || 'analytics';
+export default function ProgressScreen() {
+  const params = useLocalSearchParams();
+  const section = params.section || 'analytics';
   const [period, setPeriod] = useState(7);
   return (
     <Screen compact={section !== 'analytics'}>
@@ -146,7 +148,7 @@ export default function ProgressScreen({ route, navigation }) {
           { value: 'weight', label: 'Poids' },
         ]}
         value={section}
-        onChange={(value) => navigation.setParams({ section: value })}
+        onChange={(value) => router.setParams({ section: value })}
       />
       {section === 'analytics' ? (
         <>
