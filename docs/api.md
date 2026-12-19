@@ -203,3 +203,59 @@ Le client envoie le JWT dans `Authorization: Bearer <access>`. Les nouvelles rou
 Le catalogue sportif accepte aussi `equipment` et regroupe biceps et triceps avec `muscle_group=Arms`. Les deux catalogues cherchent dans les noms anglais et français. Les représentations ajoutent `display_name_fr`, `description_fr` pour les exercices et `source_reference` pour les aliments. Le journal et les séries ajoutent `food_name_fr` et `exercise_name_fr`.
 
 Les journées statistiques sont en UTC. Chaque ligne donne la date, les calories, les trois macros en grammes, le nombre de repas, les séances terminées, la durée en secondes et le volume d’eau en ml. Les calories sont nulles en JSON (`null`) si aucun repas n’a été saisi. Une saisie de zéro kcal entre dans la moyenne. La période précédente est adjacente et de même longueur. Une journée active comporte au moins un repas, une séance terminée ou une prise d’eau. Les objectifs sportifs utilisent la semaine ISO et les séances sont affectées à la date de fin.
+
+## FitLife V3
+
+Les quatre opérations exigent `Authorization: Bearer <access>`. Django détermine le propriétaire à partir du JWT. Un jeton absent ou expiré entraîne un code `401`. Une entrée invalide entraîne un code `400`. Voir aussi [le guide mobile et les licences des données](fitlife-v3.md).
+
+### Rappels
+
+`GET /api/profile/reminders/` renvoie les préférences enregistrées du compte, triées par type. Une liste vide signifie que le client doit présenter ses sept rappels désactivés.
+
+`PUT /api/profile/reminders/` remplace un seul rappel, le crée au besoin et renvoie la liste actualisée avec le statut `200`.
+
+```json
+{"kind":"water","enabled":true,"local_time":"09:15","weekdays":[1,3,7]}
+```
+
+- `kind` accepte `water`, `workout`, `breakfast`, `lunch`, `dinner`, `weight` ou `goals`.
+- `enabled` est un booléen. Pour désactiver un rappel, envoyer les quatre champs avec `enabled` à `false`.
+- `local_time` indique l’heure locale au format 24 h `HH:mm`. `weekdays` contient de un à sept entiers distincts, du lundi (1) au dimanche (7).
+- Le téléphone applique son fuseau horaire. Les permissions et les identifiants des notifications restent locaux.
+
+### Scanner alimentaire
+
+`GET /api/nutrition/scans/` renvoie les 50 dernières fiches du compte par ordre décroissant de lecture, avec une seule fiche par code.
+
+`POST /api/nutrition/scans/` recherche ou retrouve un produit et met à jour son rang dans l’historique. Conserver les zéros initiaux du code en utilisant une chaîne de 8, 12, 13 ou 14 chiffres. Les codes entièrement nuls sont refusés.
+
+```json
+{"barcode":"3017620422003"}
+```
+
+La réponse `200` contient `barcode`, `name`, `brand`, `image`, `nutriscore`, `source` (`off`, `manual` ou `off+manual`), `scanned_at`, `favorite` et `food`. Les valeurs par 100 g sont des chaînes décimales ou `null`. Les calories sont exprimées en kcal, les autres valeurs en grammes. Une valeur nulle au sens JSON est inconnue. La chaîne `"0.00"` indique un zéro mesuré.
+
+Lorsque le nom, les calories, les protéines, les glucides ou les lipides manquent, `food` vaut `null`. Pour compléter le produit ou saisir une étiquette sans recherche externe, envoyer au même endpoint un objet `manual`. Exemple de format de saisie personnelle à adapter aux valeurs de l’étiquette réelle.
+
+```json
+{
+  "barcode": "12345678",
+  "manual": {
+    "name": "Produit de démonstration",
+    "calories": "110",
+    "protein": "3",
+    "carbs": "20",
+    "fat": "2"
+  }
+}
+```
+
+Le nom et la marque facultative ont une limite de 120 caractères chacun. Les valeurs acceptent deux décimales, de 0 à 1 000 kcal ou de 0 à 100 g. Omettre les champs facultatifs `sugars`, `fiber` et `salt` lorsqu’ils sont inconnus. La saisie personnelle reste privée. Une fiche complète est conservée pour préserver les calculs des repas déjà enregistrés.
+
+Utiliser l’identifiant `food` avec `POST /api/nutrition/entries/` et `PUT` ou `DELETE /api/nutrition/foods/{id}/favorite/`. Le scan seul ne crée aucun repas.
+
+| Statut de la recherche | Comportement du client |
+| --- | --- |
+| `404` | Vérifier le code ou saisir l’étiquette |
+| `429` | Attendre le délai `Retry-After` ou saisir l’étiquette |
+| `503` | Service indisponible ou réponse inexploitable. Réessayer plus tard ou saisir l’étiquette |
