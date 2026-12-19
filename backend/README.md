@@ -57,7 +57,18 @@ python manage.py test
 python manage.py makemigrations --check --dry-run
 ```
 
-La migration `0003_reconcile_legacy_schema` suit `0002_alter_mealentry_quantity_grams`. Elle réconcilie les tables issues de la version préliminaire de `0001_initial`, conserve les données et les relations, et rétablit l’index du journal si nécessaire. Sur ces anciennes tables, les repas prennent `consumed_at` comme date de création approximative et les aliments reçoivent la date de migration. Une base déjà réparée par la version expérimentale de la PR #10 conserve ses données et peut suivre la chaîne de migrations de `develop`. Exécutez `python manage.py migrate` avec la base existante.
+La migration `0003_reconcile_legacy_schema` suit `0002_alter_mealentry_quantity_grams`. Elle réconcilie les tables issues de la version préliminaire de `0001_initial`, conserve les données et les relations, et rétablit l’index du journal si nécessaire. Sur ces anciennes tables, les repas prennent `consumed_at` comme date de création approximative et les aliments reçoivent la date de migration.
+
+La branche `main` a livré une autre migration, `0002_reconcile_legacy_schema`. Les deux migrations numérotées `0002` ont des noms distincts. La migration de jonction `0006_merge_nutrition_histories` dépend de cette version et de `0005_food_favorites`. Elle ne contient aucune opération de schéma ou de données. Sur une base déjà à jour des deux branches, seule la jonction est à enregistrer. Sur une base issue d’une seule branche, Django applique aussi les migrations manquantes.
+
+Depuis `backend/`, vérifiez les noms complets et le plan avant la mise à jour. Conservez les entrées de `django_migrations` et utilisez le plan normal, sans `--fake`.
+
+```bash
+python manage.py showmigrations nutrition
+python manage.py migrate --plan
+python manage.py migrate
+python manage.py migrate --check
+```
 
 La suite crée une base PostgreSQL temporaire, généralement `test_fitlife`. Le rôle de développement doit pouvoir créer cette base. La base de l’application reste disponible pour le travail local. Depuis la racine, `docker compose --env-file backend/.env ps` affiche l’état du service.
 

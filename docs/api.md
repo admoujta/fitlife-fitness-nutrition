@@ -111,7 +111,7 @@ Le catalogue initial facultatif se peuple depuis `backend/` avec `python manage.
 
 | Méthode et route | Résultat |
 | --- | --- |
-| `GET /api/nutrition/foods/?search=...` | Liste triée par nom, filtrable sur une partie du nom sans distinction de casse |
+| `GET /api/nutrition/foods/?search=...` | Liste triée par nom, filtrable sur une partie du nom ou du libellé français sans distinction de casse |
 | `GET /api/nutrition/foods/{id}/` | Détail de l’aliment, ou `404` |
 | `GET /api/nutrition/entries/?date=YYYY-MM-DD` | Repas du compte connecté pour le jour indiqué, ou tous ses repas si le paramètre est omis |
 | `POST /api/nutrition/entries/` | Crée un repas et le renvoie avec le statut `201` |
@@ -120,6 +120,8 @@ Le catalogue initial facultatif se peuple depuis `backend/` avec `python manage.
 | `GET /api/nutrition/summary/?date=YYYY-MM-DD` | `date`, `entries_count` et `totals`. Sans date, utilise le jour courant. |
 
 Pour créer un repas, envoyez `food`, `meal_type` parmi `breakfast`, `lunch`, `dinner` et `snack`, puis `quantity_grams` de `0.01` à `100000.00`. `consumed_at` accepte un horodatage ISO 8601. Il prend l’heure courante à la création si omis. Le journal et le résumé utilisent le fuseau Django, configuré en UTC, avec une borne basse incluse et une borne haute exclue. Une date impossible renvoie `400`.
+
+Pour les clients issus de `main`, le contrat V2 ci-dessous remplace les chaînes de caractères des macros calculées. Les applications peuvent additionner les calories des repas directement. Le format des quantités et des fiches alimentaires reste inchangé. Voir aussi la [jonction des migrations Nutrition](../backend/README.md).
 
 Les quantités et les valeurs pour 100 g sont des chaînes JSON à deux décimales, comme `"150.00"`. Les champs calculés `calories`, `protein`, `carbs` et `fat` sont des **nombres JSON**, comme `180.0`, dans les repas et sous `totals`. Le backend calcule ces valeurs avec `Decimal`, arrondit chaque repas à deux décimales au demi supérieur, puis additionne les valeurs arrondies. Un jour vide retourne zéro repas et quatre totaux numériques à zéro. [Documentation DRF sur les décimaux](https://www.django-rest-framework.org/api-guide/fields/#decimalfield)
 

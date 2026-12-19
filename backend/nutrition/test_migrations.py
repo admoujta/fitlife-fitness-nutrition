@@ -11,6 +11,24 @@ from .models import Food, MealEntry
 
 
 class LegacyNutritionMigrationTests(TestCase):
+    def test_merge_accepts_both_released_histories_without_rollback(self):
+        executor = MigrationExecutor(connection)
+        graph = executor.loader.graph
+        main = ("nutrition", "0002_reconcile_legacy_schema")
+        develop = ("nutrition", "0005_food_favorites")
+        target = ("nutrition", "0006_merge_nutrition_histories")
+        self.assertEqual(graph.nodes[target].operations, [])
+        for previous, missing in [(main, develop), (develop, main)]:
+            with self.subTest(previous=previous):
+                # Simulate each installation in memory, leaving django_migrations intact.
+                executor.loader.applied_migrations = dict.fromkeys(graph.forwards_plan(previous))
+                plan = executor.migration_plan([target])
+                self.assertFalse(any(backwards for _, backwards in plan))
+                steps = [(migration.app_label, migration.name) for migration, _ in plan]
+                self.assertIn(missing, steps)
+                self.assertNotIn(previous, steps)
+                self.assertEqual(steps[-1], target)
+
     def test_reconciles_legacy_columns_and_preserves_rows(self):
         user = get_user_model().objects.create_user(username="legacy_nutrition_test")
         food = Food.objects.create(
@@ -74,6 +92,10 @@ class LegacyNutritionMigrationTests(TestCase):
             indexes = connection.introspection.get_constraints(cursor, "nutrition_mealentry")
         self.assertEqual(indexes["nutrition_m_user_id_2e57f2_idx"]["columns"], ["user_id", "consumed_at"])
 
+        # A develop database can also be visited by main's older repair.
+        previous = import_module("nutrition.migrations.0002_reconcile_legacy_schema")
+        with connection.schema_editor(atomic=False) as editor:
+            previous.reconcile_legacy_schema(historical, editor)
         # Already reconciled databases retain their rows, timestamps and index.
         with connection.schema_editor(atomic=False) as editor:
             migration.reconcile_legacy_schema(historical, editor)

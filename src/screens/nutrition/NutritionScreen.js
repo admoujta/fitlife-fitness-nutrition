@@ -102,11 +102,13 @@ export default function NutritionScreen() {
         getDailySummary(date, signal),
         getGoals(signal),
       ]);
-      return { entries, nutrition, goals };
+      return { date, entries, nutrition, goals };
     },
     [date],
   );
-  const { data, loading, error, refresh } = useDashboardLoad(load);
+  const { data, loading: fetching, error, refresh } = useDashboardLoad(load);
+  // The heading can change one frame before the next journal request starts.
+  const loading = fetching || (data != null && data.date !== date);
   const entries = data?.entries.status === 'fulfilled' ? data.entries.value : null;
   const summary = data?.nutrition.status === 'fulfilled' ? data.nutrition.value : null;
   const goal = data?.goals.status === 'fulfilled' ? data.goals.value : null;
@@ -310,7 +312,12 @@ export default function NutritionScreen() {
             />
           </View>
           {date !== todayUTC() && (
-            <Button label="Revenir à aujourd’hui" secondary onPress={() => setDate(todayUTC())} />
+            <Button
+              label="Revenir à aujourd’hui"
+              secondary
+              disabled={action.busy}
+              onPress={() => setDate(todayUTC())}
+            />
           )}
         </View>
         {loading ? (
