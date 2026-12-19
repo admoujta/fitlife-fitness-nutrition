@@ -235,6 +235,12 @@ export default function ProfileScreen() {
             </>
           )
         )}
+        <Button
+          label="Notifications"
+          icon="notifications-outline"
+          secondary
+          onPress={() => router.push('/notifications')}
+        />
         <Card>
           <T kind="section">Apparence</T>
           <ThemeChoices />

@@ -32,6 +32,14 @@
           "image": "./assets/brand/splash.png",
           "imageWidth": 134
         }
+      ],
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/brand/notification.png",
+          "color": "#8B5CF6",
+          "enableRemoteNotifications": false
+        }
       ]
     ]
   }

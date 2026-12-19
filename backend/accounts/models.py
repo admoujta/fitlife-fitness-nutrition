@@ -41,3 +41,18 @@ class UserProfile(models.Model):
 
     def __str__(self):
         return f"Profile of {self.user.username}"
+
+
+class Reminder(models.Model):
+    KINDS = ("water", "workout", "breakfast", "lunch", "dinner", "weight", "goals")
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="reminders")
+    kind = models.CharField(max_length=12, choices=[(key, key) for key in KINDS])
+    enabled = models.BooleanField()
+    local_time = models.TimeField()
+    weekdays = models.JSONField()
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["user", "kind"], name="accounts_unique_reminder"),
+        ]
+        ordering = ["kind"]

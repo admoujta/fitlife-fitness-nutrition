@@ -1,3 +1,4 @@
+import useReminders from '../reminders/useReminders';
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { clearSession, hasSession, login, onSessionExpired } from '../services/api';
 import { getAccount, updateProfile } from '../services/accountService';
@@ -9,6 +10,7 @@ const guest = { status: 'guest', user: null, message: '' };
 export function AuthProvider({ children }) {
   const [state, setState] = useState({ ...guest, status: 'loading' });
   const revision = useRef(0);
+  useReminders(state.status, state.user?.id);
 
   // Only the current attempt may publish an identity, including after logout.
   const checkSession = useCallback(async () => {
