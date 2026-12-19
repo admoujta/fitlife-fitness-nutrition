@@ -1,7 +1,16 @@
-import React from 'react';
-import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 
-// Écrans existants
+import React from 'react';
+import {
+  createBottomTabNavigator,
+} from '@react-navigation/bottom-tabs';
+
+import {
+  Pressable,
+  Text,
+  StyleSheet,
+} from 'react-native';
+
+// Existing screens
 import PlaceholderScreen from '../screens/PlaceholderScreen';
 import NutritionScreen from '../screens/nutrition/NutritionScreen';
 
@@ -12,7 +21,11 @@ import GoalsScreen from '../screens/dashboard/GoalsScreen';
 
 const Tab = createBottomTabNavigator();
 
-export default function AppNavigator() {
+export default function AppNavigator({ navigation }) {
+  const openProfile = () => {
+    navigation.navigate('Profile');
+  };
+
   return (
     <Tab.Navigator
       initialRouteName="Accueil"
@@ -39,9 +52,19 @@ export default function AppNavigator() {
 
         headerTintColor: '#12372B',
         headerTitleAlign: 'center',
+
+        headerRight: () => (
+          <Pressable
+            onPress={openProfile}
+            style={styles.profileButton}
+          >
+            <Text style={styles.profileButtonText}>
+              Profil
+            </Text>
+          </Pressable>
+        ),
       }}
     >
-      {/* MODULE 4 — DASHBOARD */}
       <Tab.Screen
         name="Accueil"
         component={HomeScreen}
@@ -50,7 +73,6 @@ export default function AppNavigator() {
         }}
       />
 
-      {/* MODULE 2 — FITNESS */}
       <Tab.Screen
         name="Entraînements"
         component={PlaceholderScreen}
@@ -59,7 +81,6 @@ export default function AppNavigator() {
         }}
       />
 
-      {/* MODULE 3 — NUTRITION */}
       <Tab.Screen
         name="Nutrition"
         component={NutritionScreen}
@@ -68,7 +89,6 @@ export default function AppNavigator() {
         }}
       />
 
-      {/* MODULE 4 — PROGRESSION */}
       <Tab.Screen
         name="Progression"
         component={ProgressScreen}
@@ -77,7 +97,6 @@ export default function AppNavigator() {
         }}
       />
 
-      {/* MODULE 4 — OBJECTIFS */}
       <Tab.Screen
         name="Objectifs"
         component={GoalsScreen}
@@ -88,3 +107,19 @@ export default function AppNavigator() {
     </Tab.Navigator>
   );
 }
+
+const styles = StyleSheet.create({
+  profileButton: {
+    marginRight: 15,
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+    backgroundColor: '#E8F5EF',
+    borderRadius: 8,
+  },
+
+  profileButtonText: {
+    color: '#147D59',
+    fontWeight: 'bold',
+    fontSize: 14,
+  },
+});
