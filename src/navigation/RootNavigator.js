@@ -1,10 +1,11 @@
 import React from 'react';
-import { ActivityIndicator, View } from 'react-native';
+import { ActivityIndicator, View, Image } from 'react-native';
 import { Stack, ThemeProvider, DarkTheme, DefaultTheme } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useAuth } from '../context/AuthContext';
 import { useFitTheme } from '../context/ThemeContext';
-import { Button, ErrorState, Icon } from '../components/ui';
+import { Reveal } from '../components/ui/motion';
+import { Button, ErrorState } from '../components/ui';
 import { AppearanceFade } from './Chrome';
 
 export default function RootNavigator() {
@@ -36,7 +37,12 @@ export default function RootNavigator() {
             gap: 20,
           }}
         >
-          <Icon name="pulse" size={52} />
+          <Reveal zoom>
+            <Image
+              source={require('../../assets/brand/mark.png')}
+              style={{ width: 96, height: 96, borderRadius: 30 }}
+            />
+          </Reveal>
           {status === 'loading' ? (
             <ActivityIndicator accessibilityLabel="Vérification de la session" color={theme.primary} />
           ) : (
