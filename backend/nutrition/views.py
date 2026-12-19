@@ -1,12 +1,14 @@
 from datetime import date, datetime, time, timedelta
 from decimal import Decimal
+from django.db.models import Max, Q
+from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from django.utils.dateparse import parse_date
 from rest_framework import generics, permissions
 from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 from rest_framework.views import APIView
-from .models import Food, MealEntry
+from .models import Food, FoodFavorite, MealEntry
 from .serializers import FoodSerializer, MealEntrySerializer
 from .nutrition_calculations import nutrition_for_quantity
 
@@ -36,7 +38,17 @@ class FoodListView(generics.ListAPIView):
     def get_queryset(self):
         foods = Food.objects.all()
         search = self.request.query_params.get("search", "").strip()
-        return foods.filter(name__icontains=search) if search else foods
+        return foods.filter(Q(name__icontains=search) | Q(display_name_fr__icontains=search)) if search else foods
+
+
+class RecentFoodView(generics.ListAPIView):
+    permission_classes = [permissions.IsAuthenticated]
+    serializer_class = FoodSerializer
+
+    def get_queryset(self):
+        return Food.objects.filter(meal_entries__user=self.request.user).annotate(
+            last_used=Max("meal_entries__consumed_at", filter=Q(meal_entries__user=self.request.user))
+        ).order_by("-last_used", "id")[:8]
 
 
 class FoodDetailView(generics.RetrieveAPIView):
@@ -92,3 +104,24 @@ class DailyNutritionSummaryView(APIView):
             "entries_count": entries.count(),
             "totals": {key: value.quantize(Decimal("0.01")) for key, value in totals.items()},
         })
+
+
+class FavoriteFoodListView(generics.ListAPIView):
+    permission_classes = [permissions.IsAuthenticated]
+    serializer_class = FoodSerializer
+
+    def get_queryset(self):
+        return Food.objects.filter(favorited_by__user=self.request.user).order_by("display_name_fr", "name", "id")
+
+
+class FavoriteFoodView(APIView):
+    permission_classes = [permissions.IsAuthenticated]
+
+    def put(self, request, pk):
+        food = get_object_or_404(Food, pk=pk)
+        FoodFavorite.objects.get_or_create(user=request.user, food=food)
+        return Response({"favorite": True})
+
+    def delete(self, request, pk):
+        FoodFavorite.objects.filter(user=request.user, food_id=pk).delete()
+        return Response(status=204)

@@ -58,7 +58,8 @@ class LegacyNutritionMigrationTests(TestCase):
         with connection.schema_editor(atomic=False) as editor:
             migration.reconcile_legacy_schema(historical, editor)
 
-        restored_food = Food.objects.get(pk=food.pk)
+        historical_food = historical.get_model("nutrition", "Food")
+        restored_food = historical_food.objects.get(pk=food.pk)
         self.assertEqual(
             (restored_food.calories_per_100g, restored_food.protein_per_100g,
              restored_food.carbs_per_100g, restored_food.fat_per_100g),
@@ -76,5 +77,5 @@ class LegacyNutritionMigrationTests(TestCase):
         # Already reconciled databases retain their rows, timestamps and index.
         with connection.schema_editor(atomic=False) as editor:
             migration.reconcile_legacy_schema(historical, editor)
-        self.assertEqual(Food.objects.get(pk=food.pk).created_at, restored_food.created_at)
+        self.assertEqual(historical_food.objects.get(pk=food.pk).created_at, restored_food.created_at)
         self.assertEqual(MealEntry.objects.get(pk=entry.pk).created_at, stamp)

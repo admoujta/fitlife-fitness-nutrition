@@ -117,6 +117,7 @@ class NutritionPermissionAndApiTests(APITestCase):
         result = self.client.get(self.foods, {"search": " TEST "}).json()
         self.assertEqual(result, [{
             "id": self.food.pk, "name": "Test food", "calories_per_100g": "120.00",
+            "display_name_fr": "", "source_reference": "",
             "protein_per_100g": "10.00", "carbs_per_100g": "20.00", "fat_per_100g": "3.00",
         }])
         self.assertEqual(self.client.get(self.foods, {"search": "missing"}).json(), [])

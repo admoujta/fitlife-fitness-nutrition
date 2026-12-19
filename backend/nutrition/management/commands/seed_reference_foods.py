@@ -1,32 +1,25 @@
+import json
+from pathlib import Path
+
 from django.core.management.base import BaseCommand
 
 from nutrition.models import Food
 
 
-# USDA Standard Reference, edible portion per 100 g. Source reports are in docs/api.md.
-# name, kcal, protein, carbohydrate, fat
-REFERENCE_FOODS = (
-    ("Apple, raw, with skin", "52", "0.26", "13.81", "0.17"),
-    ("Banana, raw", "89", "1.09", "22.84", "0.33"),
-    ("Egg, whole, hard-boiled", "155", "12.58", "1.12", "10.61"),
-    ("Rice, white, long-grain, enriched, cooked", "130", "2.69", "28.17", "0.28"),
-)
-
-
 class Command(BaseCommand):
-    help = "Add a small USDA reference food catalogue while preserving existing foods."
+    help = "Import verified USDA SR Legacy foods, preserving existing nutritional values."
 
     def handle(self, *args, **options):
+        path = Path(__file__).resolve().parents[2] / "data" / "reference_foods.json"
+        foods = json.loads(path.read_text(encoding="utf-8"))
         created = 0
-        for name, calories, protein, carbs, fat in REFERENCE_FOODS:
-            _, new = Food.objects.get_or_create(
-                name=name,
-                defaults={
-                    "calories_per_100g": calories,
-                    "protein_per_100g": protein,
-                    "carbs_per_100g": carbs,
-                    "fat_per_100g": fat,
-                },
-            )
+        for record in foods:
+            name = record["name"]
+            defaults = {key: value for key, value in record.items() if key != "name"}
+            food, new = Food.objects.get_or_create(name=name, defaults=defaults)
             created += new
-        self.stdout.write(self.style.SUCCESS(f"Created {created} reference foods; existing foods preserved."))
+            if not food.display_name_fr:
+                Food.objects.filter(pk=food.pk, display_name_fr="").update(display_name_fr=record["display_name_fr"])
+            # Existing numeric values may come from an earlier reference or an
+            # administrator; do not relabel those values as the new source.
+        self.stdout.write(self.style.SUCCESS(f"Created {created} reference foods from {len(foods)} USDA records."))
