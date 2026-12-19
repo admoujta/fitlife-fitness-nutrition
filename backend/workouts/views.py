@@ -1,7 +1,7 @@
 from datetime import datetime, time, timedelta, timezone as datetime_timezone
 
 from django.db import transaction
-from django.db.models import Count, DurationField, ExpressionWrapper, F, Sum
+from django.db.models import Count, DurationField, ExpressionWrapper, F, Max, Sum
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework import filters, generics, permissions, status
@@ -28,17 +28,39 @@ class ExerciseListView(WorkoutAPIViewMixin, generics.ListAPIView):
     serializer_class = ExerciseSerializer
     queryset = Exercise.objects.all()
     filter_backends = [filters.SearchFilter]
-    search_fields = ["name"]
+    search_fields = ["name", "display_name_fr"]
 
     def get_queryset(self):
         queryset = super().get_queryset()
         muscle_group = self.request.query_params.get("muscle_group", "").strip()
-        return queryset.filter(muscle_group__iexact=muscle_group) if muscle_group else queryset
+        equipment = self.request.query_params.get("equipment", "").strip()
+        if muscle_group == "Arms":
+            queryset = queryset.filter(muscle_group__in=["Biceps", "Triceps", "Arms"])
+        elif muscle_group:
+            queryset = queryset.filter(muscle_group__iexact=muscle_group)
+        if equipment:
+            queryset = queryset.filter(equipment__iexact=equipment)
+        return queryset
 
 
 class ExerciseDetailView(WorkoutAPIViewMixin, generics.RetrieveAPIView):
     queryset = Exercise.objects.all()
     serializer_class = ExerciseSerializer
+
+
+class ExerciseHistoryView(WorkoutAPIViewMixin, APIView):
+    def get(self, request, pk):
+        get_object_or_404(Exercise, pk=pk)
+        rows = WorkoutSet.objects.filter(
+            exercise_id=pk, workout_session__user=request.user,
+            workout_session__status=WorkoutSession.Status.COMPLETED,
+        ).order_by().values(
+            "workout_session_id", "workout_session__title", "workout_session__ended_at",
+        ).annotate(
+            sets=Count("id"), total_reps=Sum("reps"), max_weight_kg=Max("weight_kg"),
+            volume_kg=Sum(F("weight_kg") * F("reps")),
+        ).order_by("-workout_session__ended_at", "-workout_session_id")[:30]
+        return Response(list(rows))
 
 
 class SessionListCreateView(WorkoutAPIViewMixin, generics.ListCreateAPIView):

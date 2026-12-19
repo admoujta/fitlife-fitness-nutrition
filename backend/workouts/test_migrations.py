@@ -7,7 +7,7 @@ from django.db import IntegrityError, connection, transaction
 from django.db.migrations.executor import MigrationExecutor
 from django.test import TestCase
 
-from .models import Exercise, WorkoutSession, WorkoutSet
+from .models import WorkoutSession, WorkoutSet
 
 
 class LegacyWorkoutMigrationTests(TestCase):
@@ -64,7 +64,7 @@ class LegacyWorkoutMigrationTests(TestCase):
             migration.reconcile_legacy_schema(historical, editor)
             editor.add_constraint(historical.get_model("workouts", "WorkoutSet"), migration.Migration.operations[1].constraint)
 
-        exercise = Exercise.objects.get(pk=11)
+        exercise = historical.get_model("workouts", "Exercise").objects.get(pk=11)
         session = WorkoutSession.objects.get(pk=21)
         workout_set = WorkoutSet.objects.get(pk=31)
         self.assertEqual((exercise.name, exercise.description, exercise.equipment), ("Legacy squat", "Description", ""))

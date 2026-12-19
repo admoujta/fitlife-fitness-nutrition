@@ -1,22 +1,43 @@
 import React from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, View } from 'react-native';
+import { useFitTheme } from '../../context/ThemeContext';
+import { Icon, T, row } from '../ui';
+import { number } from '../../constants/format';
 
 export default function FoodResult({ food, onSelect, disabled }) {
+  const { theme } = useFitTheme();
   return (
-    <Pressable style={styles.card} disabled={disabled} onPress={() => onSelect(food)}>
-      <View style={styles.row}>
-        <Text style={styles.name}>{food.name}</Text>
-        <Text style={styles.cal}>{food.calories_per_100g} kcal/100g</Text>
+    <Pressable
+      accessibilityRole="button"
+      disabled={disabled}
+      onPress={() => onSelect(food)}
+      style={({ pressed }) => [
+        {
+          ...row,
+          padding: 12,
+          borderRadius: 12,
+          backgroundColor: theme.surfaceAlt,
+          opacity: pressed ? 0.75 : 1,
+        },
+      ]}
+    >
+      <Icon name="nutrition-outline" />
+      <View style={{ flex: 1, gap: 3 }}>
+        <T kind="label">{food.display_name_fr || food.name}</T>
+        <T kind="small" color="muted">
+          P {number(food.protein_per_100g)} · G {number(food.carbs_per_100g)} · L {number(food.fat_per_100g)}{' '}
+          g
+        </T>
       </View>
-      <Text style={styles.macros}>P {food.protein_per_100g} g · C {food.carbs_per_100g} g · F {food.fat_per_100g} g</Text>
+      <View style={{ alignItems: 'flex-end' }}>
+        <T kind="label" color="primary">
+          {number(food.calories_per_100g, 0)}
+        </T>
+        <T kind="small" color="muted">
+          kcal/100 g
+        </T>
+      </View>
+      <Icon name="add-circle-outline" size={20} />
     </Pressable>
   );
 }
-
-const styles = StyleSheet.create({
-  card: { padding: 12, marginVertical: 5, borderRadius: 10, backgroundColor: '#F7FAF8' },
-  row: { flexDirection: 'row', justifyContent: 'space-between' },
-  name: { color: '#173B2F', fontWeight: '700', flex: 1 },
-  cal: { color: '#147D59', fontWeight: '700' },
-  macros: { color: '#64748B', fontSize: 12, marginTop: 5 },
-});

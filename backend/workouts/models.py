@@ -6,7 +6,9 @@ from django.db.models import F, Q
 
 class Exercise(models.Model):
     name = models.CharField(max_length=150, unique=True)
+    display_name_fr = models.CharField(max_length=150, blank=True, default="")
     description = models.TextField(blank=True)
+    description_fr = models.TextField(blank=True, default="")
     muscle_group = models.CharField(max_length=80, db_index=True)
     equipment = models.CharField(max_length=120, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)

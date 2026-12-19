@@ -7,6 +7,8 @@ from django.db import models
 
 class Food(models.Model):
     name = models.CharField(max_length=150, unique=True)
+    display_name_fr = models.CharField(max_length=150, blank=True, default="")
+    source_reference = models.CharField(max_length=120, blank=True, default="")
     calories_per_100g = models.DecimalField(max_digits=8, decimal_places=2, validators=[MinValueValidator(0)])
     protein_per_100g = models.DecimalField(max_digits=8, decimal_places=2, default=0, validators=[MinValueValidator(0)])
     carbs_per_100g = models.DecimalField(max_digits=8, decimal_places=2, default=0, validators=[MinValueValidator(0)])
@@ -44,3 +46,14 @@ class MealEntry(models.Model):
 
     def __str__(self):
         return f"{self.food.name} ({self.quantity_grams} g)"
+
+
+class FoodFavorite(models.Model):
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="food_favorites")
+    food = models.ForeignKey(Food, on_delete=models.CASCADE, related_name="favorited_by")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["user", "food"], name="nutrition_unique_food_favorite"),
+        ]

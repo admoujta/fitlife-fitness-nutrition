@@ -9,18 +9,19 @@ from .models import Exercise, WorkoutSession, WorkoutSet
 class ExerciseSerializer(serializers.ModelSerializer):
     class Meta:
         model = Exercise
-        fields = ("id", "name", "description", "muscle_group", "equipment", "created_at")
+        fields = ("id", "name", "display_name_fr", "description", "description_fr", "muscle_group", "equipment", "created_at")
         read_only_fields = fields
 
 
 class WorkoutSetSerializer(serializers.ModelSerializer):
     exercise_name = serializers.CharField(source="exercise.name", read_only=True)
+    exercise_name_fr = serializers.CharField(source="exercise.display_name_fr", read_only=True)
 
     class Meta:
         model = WorkoutSet
-        fields = ("id", "exercise", "exercise_name", "set_number", "reps", "weight_kg",
+        fields = ("id", "exercise", "exercise_name", "exercise_name_fr", "set_number", "reps", "weight_kg",
                   "duration_seconds", "created_at")
-        read_only_fields = ("id", "exercise_name", "created_at")
+        read_only_fields = ("id", "exercise_name", "exercise_name_fr", "created_at")
         extra_kwargs = {"reps": {"required": False, "allow_null": True},
                         "weight_kg": {"required": False, "allow_null": True},
                         "duration_seconds": {"required": False, "allow_null": True}}

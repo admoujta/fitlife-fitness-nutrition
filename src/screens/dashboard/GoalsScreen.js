@@ -1,260 +1,426 @@
+import { useFitTheme } from '../../context/ThemeContext';
+import { Reveal } from '../../components/ui/motion';
+import { Celebration } from '../../components/ui/Success';
 import React, { useCallback, useRef, useState } from 'react';
-import {
-  ActivityIndicator,
-  View,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  ScrollView,
-  StyleSheet,
-} from 'react-native';
-
+import { View } from 'react-native';
 import { getGoals, saveGoals } from '../../services/dashboardService';
-import { dashboardErrorMessage, goalRangeMessage, parseGoalFields } from './dashboardValues';
+import { getDailySummary } from '../../services/nutritionService';
+import { getWorkoutSummary } from '../../services/workoutService';
+import {
+  getAnalytics,
+  getWeightEntries,
+  getTrackingTargets,
+  saveTrackingTargets,
+} from '../../services/trackingService';
+import {
+  Button,
+  Card,
+  Columns,
+  ErrorState,
+  Feedback,
+  Icon,
+  IconButton,
+  Input,
+  PageIntro,
+  ProgressBar,
+  Screen,
+  SectionHeader,
+  Skeleton,
+  SuccessToast,
+  T,
+  row,
+} from '../../components/ui';
+import { goalRangeMessage, parseGoalFields } from './dashboardValues';
+import { number } from '../../constants/format';
+import { useMutation } from '../../hooks/useMutation';
 import useDashboardLoad from './useDashboardLoad';
+
+function GoalCounter({
+  title,
+  icon,
+  value,
+  setValue,
+  step,
+  min,
+  max,
+  unit,
+  disabled,
+  current,
+  accent,
+  optional = false,
+  initial,
+}) {
+  const { theme } = useFitTheme();
+  const [editing, edit] = useState(value === '');
+  const weight = unit === 'kg';
+  const target = Number(value.replace(',', '.'));
+  const change = (increment) =>
+    setValue(String(Number(Math.min(max, Math.max(min, (target || 0) + increment)).toFixed(2))));
+  const reached =
+    target > 0 && current != null && (weight ? Number(current) === target : Number(current) >= target);
+  const progress = weight
+    ? initial != null && Number(initial) !== target
+      ? (current - initial) / (target - initial)
+      : reached
+        ? 1
+        : 0
+    : current / target;
+  return (
+    <Card style={{ gap: 14, flexGrow: 1 }}>
+      <View style={[row, { gap: 10 }]}>
+        <View style={{ padding: 10, borderRadius: 15, backgroundColor: theme[accent] + '1C' }}>
+          <Icon name={icon} color={accent} />
+        </View>
+        <View style={{ flex: 1 }}>
+          <T kind="label" color="muted">
+            {title}
+          </T>
+          <T kind="metric">
+            {value === '' || !Number.isFinite(target) ? '—' : number(target, 2)}{' '}
+            <T kind="label" color="muted">
+              {unit}
+            </T>
+          </T>
+        </View>
+        <IconButton
+          icon={editing ? 'chevron-up' : 'pencil-outline'}
+          label={editing ? 'Réduire ' + title : 'Modifier ' + title}
+          color="goals"
+          onPress={() => edit(!editing)}
+        />
+      </View>
+      {editing && (
+        <>
+          <View style={row}>
+            <IconButton
+              color="goals"
+              icon="remove"
+              label={'Diminuer ' + title}
+              onPress={() => change(-step)}
+              disabled={disabled}
+            />
+            <Input
+              accessibilityLabel={title}
+              placeholder={optional ? 'Facultatif' : unit}
+              value={value}
+              onChangeText={setValue}
+              keyboardType={weight ? 'decimal-pad' : 'number-pad'}
+              editable={!disabled}
+              style={{ flex: 1 }}
+            />
+            <IconButton
+              color="goals"
+              icon="add"
+              label={'Augmenter ' + title}
+              onPress={() => change(step)}
+              disabled={disabled}
+            />
+          </View>
+          <T color="muted" kind="small">
+            {number(min)} à {number(max)} {unit}
+            {optional ? ' · Vide pour désactiver' : ''}
+          </T>
+        </>
+      )}
+      {target > 0 && current != null && (
+        <>
+          <ProgressBar value={progress} color={accent} />
+          <View style={row}>
+            <T kind="label" color="muted" style={{ flex: 1 }}>
+              {number(current, weight ? 2 : 0)} / {number(target, 2)} {unit}
+            </T>
+            <T kind="label" color={accent}>
+              {reached
+                ? '✓ Atteint'
+                : weight
+                  ? number(Math.abs(current - target), 2) + ' kg d’écart'
+                  : number(100 * progress, 0) + ' %'}
+            </T>
+          </View>
+        </>
+      )}
+      {unit === 'séances' && value === '0' && (
+        <T color="muted" kind="small">
+          Objectif sportif désactivé.
+        </T>
+      )}
+      {weight && current == null && (
+        <T color="muted" kind="small">
+          Ajoute une mesure dans Progression.
+        </T>
+      )}
+    </Card>
+  );
+}
+
+function Badges({ earned }) {
+  const { theme } = useFitTheme();
+  const badges = [
+    ['first_workout', 'Première séance', 'barbell'],
+    ['first_meal', 'Premier repas', 'restaurant'],
+    ['weekly_goal', 'Premier objectif sportif atteint', 'trophy'],
+    ['five_workouts', '5 séances', 'medal'],
+    ['ten_workouts', '10 séances', 'ribbon'],
+    ['active_week', 'Semaine active', 'flash'],
+  ];
+  return (
+    <Card>
+      <SectionHeader
+        title="Mes badges"
+        detail="Semaine active · trois jours d’entraînement sur les sept derniers jours"
+      />
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', rowGap: 16 }}>
+        {badges.map(([key, title, icon], i) => (
+          <Reveal
+            key={key}
+            zoom={earned[key]}
+            delay={i * 65}
+            style={{ width: '33.33%', alignItems: 'center', gap: 6 }}
+          >
+            <View
+              style={{
+                padding: 12,
+                borderRadius: 22,
+                backgroundColor: earned[key] ? theme.goals + '22' : theme.surfaceAlt,
+              }}
+            >
+              <Icon
+                name={earned[key] ? icon : 'lock-closed-outline'}
+                size={26}
+                color={earned[key] ? 'goals' : 'muted'}
+              />
+            </View>
+            <T kind="small" color={earned[key] ? 'text' : 'muted'} style={{ textAlign: 'center' }}>
+              {title}
+            </T>
+          </Reveal>
+        ))}
+      </View>
+    </Card>
+  );
+}
 
 export default function GoalsScreen() {
   const [calories, setCalories] = useState('');
   const [workouts, setWorkouts] = useState('');
+  const [water, setWater] = useState('');
+  const [weight, setWeight] = useState('');
+  const [weeklyBadge, setWeeklyBadge] = useState(false);
+  const [saved, setSaved] = useState(null);
   const [message, setMessage] = useState('');
-  const [error, setError] = useState('');
-  const [saving, setSaving] = useState(false);
-  const pendingSave = useRef(null);
-  const currentRead = useRef(null);
+  const [targetMessage, setTargetMessage] = useState('');
+  const { run, busy, error, setError } = useMutation();
+  const tracking = useMutation();
+  const signalRef = useRef(null);
+  const pending = useRef(null);
 
-  const loadGoals = useCallback(async signal => {
-    currentRead.current = signal;
-    setError('');
-    setMessage('');
-
-    // Read after any save already sent before leaving the screen.
-    await pendingSave.current?.catch(() => {});
-    if (signal.aborted) return null;
-
-    const goal = await getGoals(signal);
+  const load = useCallback(async (signal) => {
+    signalRef.current = signal;
+    await pending.current?.catch(() => {});
+    const [goals, nutrition, fitness, targets, analytics, measures] = await Promise.allSettled([
+      getGoals(signal),
+      getDailySummary(undefined, signal),
+      getWorkoutSummary(signal),
+      getTrackingTargets(signal),
+      getAnalytics(7, signal),
+      getWeightEntries(signal),
+    ]);
     if (!signal.aborted) {
-      setCalories(goal ? String(goal.daily_calorie_target) : '');
-      setWorkouts(goal ? String(goal.weekly_workout_target) : '');
+      setWeeklyBadge(analytics.status === 'fulfilled' && analytics.value.milestones.weekly_goal);
+      if (goals.status === 'fulfilled') {
+        setSaved(goals.value);
+        setCalories(goals.value ? String(goals.value.daily_calorie_target) : '');
+        setWorkouts(goals.value ? String(goals.value.weekly_workout_target) : '');
+      }
+      if (targets.status === 'fulfilled') {
+        setWater(
+          targets.value.daily_water_target_ml == null ? '' : String(targets.value.daily_water_target_ml),
+        );
+        setWeight(targets.value.target_weight_kg == null ? '' : String(targets.value.target_weight_kg));
+      }
+      setMessage('');
+      setTargetMessage('');
     }
-    return goal;
+    return { goals, nutrition, fitness, targets, analytics, measures };
   }, []);
+  const { data, loading, error: loadError, refresh } = useDashboardLoad(load);
 
-  const { loading, error: loadError, refresh } = useDashboardLoad(loadGoals);
-  const disabled = loading || Boolean(loadError) || saving;
-
-  function clearFeedback() {
-    setError('');
-    setMessage('');
-  }
-
-  async function handleSave() {
-    const signal = currentRead.current;
-    if (disabled || pendingSave.current || !signal || signal.aborted) return;
-    clearFeedback();
-
+  function save() {
     const payload = parseGoalFields(calories, workouts);
     if (!payload) {
       setError(goalRangeMessage);
       return;
     }
-
-    setSaving(true);
-    const request = saveGoals(payload);
-    pendingSave.current = request;
-
-    try {
-      const goal = await request;
-      if (!signal.aborted) {
-        setCalories(String(goal.daily_calorie_target));
-        setWorkouts(String(goal.weekly_workout_target));
-        setMessage('Objectifs enregistrés !');
+    setMessage('');
+    return run(async () => {
+      const request = saveGoals(payload);
+      pending.current = request;
+      try {
+        const result = await request;
+        if (!signalRef.current?.aborted) {
+          setSaved(result);
+          setWeeklyBadge(false);
+          setCalories(String(result.daily_calorie_target));
+          setWorkouts(String(result.weekly_workout_target));
+          setMessage('Objectifs enregistrés !');
+        }
+      } finally {
+        pending.current = null;
       }
-    } catch (err) {
-      if (!signal.aborted) {
-        const fallback = err?.status === 400
-          ? goalRangeMessage
-          : 'Impossible d’enregistrer tes objectifs. Réessaie.';
-        setError(dashboardErrorMessage(err, fallback));
-      }
-    } finally {
-      pendingSave.current = null;
-      setSaving(false);
-    }
+    });
   }
 
+  function saveTargets() {
+    const waterValue = water.trim() === '' ? null : Number(water);
+    const weightValue = weight.trim() === '' ? null : Number(weight.replace(',', '.'));
+    if (
+      (weightValue !== null && !/^\d+([.,]\d{1,2})?$/.test(weight.trim())) ||
+      (waterValue !== null && (!Number.isInteger(waterValue) || waterValue < 150 || waterValue > 10000)) ||
+      (weightValue !== null && (!Number.isFinite(weightValue) || weightValue < 1 || weightValue > 500))
+    ) {
+      tracking.setError('Eau : 150 à 10 000 ml. Poids : 1 à 500 kg.');
+      return;
+    }
+    setTargetMessage('');
+    return tracking.run(async () => {
+      const request = saveTrackingTargets({
+        daily_water_target_ml: waterValue,
+        target_weight_kg: weightValue === null ? null : String(weightValue),
+      });
+      pending.current = request;
+      try {
+        const result = await request;
+        if (!signalRef.current?.aborted) {
+          setWater(result.daily_water_target_ml == null ? '' : String(result.daily_water_target_ml));
+          setWeight(result.target_weight_kg == null ? '' : String(result.target_weight_kg));
+          setTargetMessage('Objectifs de suivi enregistrés.');
+        }
+      } finally {
+        pending.current = null;
+      }
+    });
+  }
+
+  const disabled = loading || busy || tracking.busy || data?.goals.status !== 'fulfilled';
+  const nutrition = data?.nutrition.status === 'fulfilled' ? data.nutrition.value : null;
+  const fitness = data?.fitness.status === 'fulfilled' ? data.fitness.value : null;
+
+  const analytics = data?.analytics.status === 'fulfilled' ? data.analytics.value : null;
+  const measures = data?.measures.status === 'fulfilled' ? data.measures.value : [];
+  const reached =
+    saved?.weekly_workout_target > 0 && fitness?.completed_sessions >= saved.weekly_workout_target;
   return (
-    <ScrollView style={styles.container} keyboardShouldPersistTaps="handled">
-      <Text style={styles.title}>Mes objectifs 🎯</Text>
-
-      <Text style={styles.subtitle}>
-        Définis tes objectifs pour améliorer ta progression.
-      </Text>
-
-      {loading && <ActivityIndicator size="large" color="#147D59" />}
-      {loadError && (
+    <Screen refreshing={loading} onRefresh={refresh}>
+      <PageIntro title="Mes objectifs" />
+      {loading ? (
         <>
-          <Text style={styles.error}>
-            {dashboardErrorMessage(loadError, 'Impossible de charger tes objectifs.')}
-          </Text>
-          <TouchableOpacity accessibilityRole="button" onPress={refresh}>
-            <Text style={styles.retry}>Réessayer</Text>
-          </TouchableOpacity>
+          <Skeleton height={190} />
+          <Skeleton height={190} />
+        </>
+      ) : loadError || data?.goals.status === 'rejected' ? (
+        <ErrorState message="Impossible de charger tes objectifs." retry={refresh} />
+      ) : (
+        <>
+          <Columns>
+            <GoalCounter
+              accent="energy"
+              title="Calories par jour"
+              icon="flame-outline"
+              value={calories}
+              setValue={setCalories}
+              step={100}
+              min={500}
+              max={10000}
+              unit="kcal"
+              disabled={disabled}
+              current={nutrition?.totals?.calories}
+            />
+            <GoalCounter
+              accent="fitness"
+              title="Séances par semaine"
+              icon="barbell-outline"
+              value={workouts}
+              setValue={setWorkouts}
+              step={1}
+              min={0}
+              max={21}
+              unit="séances"
+              disabled={disabled}
+              current={fitness?.completed_sessions}
+            />
+          </Columns>
+          <Button
+            accent="goals"
+            label="Valider mes objectifs"
+            icon="checkmark-outline"
+            onPress={save}
+            busy={busy}
+            disabled={disabled}
+          />
+          <Feedback message={error} error />
+          <SuccessToast message={message} clear={setMessage} />
+          {message && reached ? <Celebration title="Objectif sportif atteint !" /> : null}
+          <T kind="small" color="muted">
+            {saved
+              ? `Enregistré · ${number(saved.daily_calorie_target, 0)} kcal par jour · ${saved.weekly_workout_target} séance${saved.weekly_workout_target > 1 ? 's' : ''} par semaine`
+              : 'Aucun objectif enregistré.'}
+          </T>
         </>
       )}
-
-      <View style={styles.card}>
-        <Text style={styles.label}>
-          Objectif calorique quotidien
-        </Text>
-
-        <TextInput
-          style={styles.input}
-          placeholder="Exemple : 2000"
-          keyboardType="numeric"
-          accessibilityLabel="Objectif calorique quotidien"
-          editable={!disabled}
-          value={loading || loadError ? '' : calories}
-          onChangeText={value => {
-            setCalories(value);
-            clearFeedback();
-          }}
-        />
-
-        <Text style={styles.unit}>kcal par jour</Text>
-      </View>
-
-      <View style={styles.card}>
-        <Text style={styles.label}>
-          Objectif sportif hebdomadaire
-        </Text>
-
-        <TextInput
-          style={styles.input}
-          placeholder="Exemple : 3"
-          keyboardType="numeric"
-          accessibilityLabel="Objectif sportif hebdomadaire"
-          editable={!disabled}
-          value={loading || loadError ? '' : workouts}
-          onChangeText={value => {
-            setWorkouts(value);
-            clearFeedback();
-          }}
-        />
-
-        <Text style={styles.unit}>
-          séances par semaine
-        </Text>
-      </View>
-
-      <TouchableOpacity
-        accessibilityRole="button"
-        accessibilityState={{ disabled, busy: saving }}
-        style={[styles.button, disabled && styles.disabled]}
-        disabled={disabled}
-        onPress={handleSave}
-      >
-        <Text style={styles.buttonText}>
-          {saving ? 'Enregistrement…' : 'Valider mes objectifs'}
-        </Text>
-      </TouchableOpacity>
-
-      {error ? (
-        <Text style={styles.error} accessibilityRole="alert">{error}</Text>
-      ) : null}
-
-      {message ? (
-        <Text style={styles.success} accessibilityLiveRegion="polite">{message}</Text>
-      ) : null}
-    </ScrollView>
+      {!loading && data && (
+        <>
+          <SectionHeader title="Suivi facultatif" />
+          {data.targets.status === 'rejected' ? (
+            <ErrorState message="Objectifs de suivi indisponibles." retry={refresh} />
+          ) : (
+            <>
+              <Columns>
+                <GoalCounter
+                  title="Eau par jour"
+                  accent="water"
+                  icon="water"
+                  value={water}
+                  setValue={setWater}
+                  step={250}
+                  min={150}
+                  max={10000}
+                  unit="ml"
+                  disabled={tracking.busy || busy}
+                  current={analytics?.daily.at(-1)?.water_ml}
+                  optional
+                />
+                <GoalCounter
+                  title="Poids cible"
+                  accent="goals"
+                  icon="scale"
+                  value={weight}
+                  setValue={setWeight}
+                  step={0.5}
+                  min={1}
+                  max={500}
+                  unit="kg"
+                  disabled={tracking.busy || busy}
+                  current={measures[0]?.weight_kg}
+                  initial={measures.at(-1)?.weight_kg}
+                  optional
+                />
+              </Columns>
+              <Button
+                label="Enregistrer le suivi"
+                secondary
+                accent="goals"
+                icon="checkmark-outline"
+                onPress={saveTargets}
+                busy={tracking.busy}
+                disabled={busy}
+              />
+              <Feedback message={tracking.error} error />
+              <SuccessToast message={targetMessage} clear={setTargetMessage} />
+            </>
+          )}
+          {analytics && <Badges earned={{ ...analytics.milestones, weekly_goal: reached || weeklyBadge }} />}
+        </>
+      )}
+    </Screen>
   );
 }
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#F2F7F4',
-    padding: 20,
-  },
-
-  title: {
-    fontSize: 28,
-    fontWeight: 'bold',
-    color: '#12372B',
-    marginBottom: 10,
-  },
-
-  subtitle: {
-    fontSize: 15,
-    color: '#64748B',
-    marginBottom: 25,
-  },
-
-  card: {
-    backgroundColor: '#FFFFFF',
-    padding: 20,
-    borderRadius: 15,
-    marginBottom: 20,
-    borderWidth: 1,
-    borderColor: '#E2EBE5',
-  },
-
-  label: {
-    fontSize: 17,
-    fontWeight: '600',
-    color: '#12372B',
-    marginBottom: 12,
-  },
-
-  input: {
-    backgroundColor: '#F8FAFC',
-    borderWidth: 1,
-    borderColor: '#CBD5E1',
-    borderRadius: 10,
-    padding: 14,
-    fontSize: 16,
-    color: '#172B25',
-  },
-
-  unit: {
-    color: '#64748B',
-    marginTop: 10,
-    fontSize: 13,
-  },
-
-  button: {
-    backgroundColor: '#147D59',
-    padding: 17,
-    borderRadius: 12,
-    alignItems: 'center',
-    marginTop: 10,
-  },
-
-  disabled: {
-    opacity: 0.6,
-  },
-
-  retry: {
-    color: '#147D59',
-    fontWeight: '600',
-    textAlign: 'center',
-    marginVertical: 12,
-  },
-
-  buttonText: {
-    color: '#FFFFFF',
-    fontSize: 16,
-    fontWeight: 'bold',
-  },
-
-  error: {
-    color: '#B42318',
-    textAlign: 'center',
-    marginTop: 15,
-  },
-
-  success: {
-    color: '#147D59',
-    textAlign: 'center',
-    marginTop: 15,
-  },
-});

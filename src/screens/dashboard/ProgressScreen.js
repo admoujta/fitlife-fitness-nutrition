@@ -1,181 +1,167 @@
-import React from 'react';
+import React, { useCallback, useState } from 'react';
+import { View } from 'react-native';
+import { getAnalytics } from '../../services/trackingService';
+import { getGoals } from '../../services/dashboardService';
+import { getWorkoutSummary } from '../../services/workoutService';
 import {
-  View,
-  Text,
-  ScrollView,
-  ActivityIndicator,
-  Pressable,
-  RefreshControl,
-  StyleSheet,
-} from 'react-native';
-
-import { getDailySummary } from '../../services/nutritionService';
-import { caloriesFromSummary, dashboardErrorMessage, utcWeek } from './dashboardValues';
+  Card,
+  Chips,
+  Columns,
+  ErrorState,
+  Metric,
+  PageIntro,
+  ProgressBar,
+  Screen,
+  SectionHeader,
+  Skeleton,
+  T,
+  row,
+} from '../../components/ui';
+import { ActivityHeatmap, MacroChart, DailyChart } from '../../components/charts';
+import { durationLabel, number } from '../../constants/format';
+import { WaterPanel, WeightPanel } from '../progress/TrackingPanels';
 import useDashboardLoad from './useDashboardLoad';
 
-async function loadProgress(signal) {
-  return Promise.all(utcWeek().map(async date => {
-    const summary = await getDailySummary(date, signal);
-    return { date, calories: caloriesFromSummary(summary) };
-  }));
+function compare(current, previous, unit) {
+  if (current == null || previous == null) return 'Comparaison indisponible';
+  const diff = current - previous;
+  return `${diff > 0 ? '+' : ''}${number(diff, 1)} ${unit} vs période précédente`;
 }
 
-export default function ProgressScreen() {
-  const { data: days, loading, error, refresh } = useDashboardLoad(loadProgress);
-  const maxCalories = Math.max(1, ...(days ?? []).map(day => day.calories ?? 0));
-
+function AnalyticsPanel({ period }) {
+  const load = useCallback(
+    async (signal) => {
+      const [analytics, goals, weekly] = await Promise.allSettled([
+        getAnalytics(period, signal),
+        getGoals(signal),
+        getWorkoutSummary(signal),
+      ]);
+      return { analytics, goals, weekly };
+    },
+    [period],
+  );
+  const { data, loading, error, refresh } = useDashboardLoad(load);
+  const analytics = data?.analytics.status === 'fulfilled' ? data.analytics.value : null;
+  const goal = data?.goals.status === 'fulfilled' ? data.goals.value : null;
+  const weekly = data?.weekly.status === 'fulfilled' ? data.weekly.value : null;
+  if (loading)
+    return (
+      <>
+        <Skeleton height={180} />
+        <Skeleton height={230} />
+      </>
+    );
+  if (error || !analytics)
+    return <ErrorState message="Impossible de récupérer les statistiques." retry={refresh} />;
+  const { totals, previous, daily } = analytics;
+  const current = daily.at(-1)?.calories;
   return (
-    <ScrollView
-      style={styles.container}
-      refreshControl={<RefreshControl refreshing={loading} onRefresh={refresh} />}
-    >
-      <Text style={styles.title}>
-        Ma progression
-      </Text>
-
-      <Text style={styles.subtitle}>
-        Évolution des calories sur les 7 derniers jours
-      </Text>
-
-      {loading ? (
-        <ActivityIndicator size="large" color="#147D59" />
-      ) : error ? (
-        <>
-          <Text style={styles.error}>{dashboardErrorMessage(error, 'Impossible de charger la progression.')}</Text>
-          <Pressable accessibilityRole="button" onPress={refresh}>
-            <Text style={styles.action}>Réessayer</Text>
-          </Pressable>
-        </>
-      ) : (
-        <View style={styles.card}>
-          <Text style={styles.heading}>
-            Calories consommées
-          </Text>
-
-          {days.every(day => day.calories === null) && (
-            <Text style={styles.empty}>
-              Aucun repas enregistré sur ces sept jours.
-            </Text>
-          )}
-
-          <View style={styles.chart}>
-            {days.map(day => {
-              const height = ((day.calories ?? 0) / maxCalories) * 150;
-
-              return (
-                <View key={day.date} style={styles.column}>
-                  <Text style={styles.value}>
-                    {day.calories === null ? '–' : Math.round(day.calories)}
-                  </Text>
-
-                  <View
-                    style={[
-                      styles.bar,
-                      { height },
-                    ]}
-                  />
-
-                  <Text style={styles.date}>
-                    {day.date.slice(5)}
-                  </Text>
-                </View>
-              );
-            })}
+    <>
+      <Columns>
+        <Card tone="primarySoft">
+          <View style={row}>
+            <Metric label="Calories moyennes" value={totals.average_calories} unit="kcal/j" />
+            <Metric label="Jours renseignés" value={totals.recorded_days} unit={`/ ${period}`} />
           </View>
-          {days.some(day => day.calories === null) && days.some(day => day.calories !== null) && (
-            <Text style={styles.empty}>– Jour sans repas enregistré</Text>
-          )}
-        </View>
-      )}
-
-      <Text style={styles.fitness}>
-        Consulte tes statistiques sportives dans l’onglet Entraînements.
-      </Text>
-    </ScrollView>
+          <T kind="small" color="muted">
+            {compare(totals.average_calories, previous.average_calories, 'kcal/j')}
+          </T>
+        </Card>
+        <Card>
+          <View style={row}>
+            <Metric label="Séances terminées" value={totals.completed_sessions} />
+            <Metric label="Durée totale" value={durationLabel(totals.total_duration_minutes)} />
+          </View>
+          <T kind="small" color="muted">
+            {compare(totals.completed_sessions, previous.completed_sessions, 'séances')}
+          </T>
+        </Card>
+      </Columns>
+      <Columns>
+        <Card>
+          <SectionHeader
+            title="Évolution des calories"
+            detail="Journées UTC · moyenne calculée sur les jours renseignés"
+          />
+          <DailyChart days={daily} />
+          <T kind="label" color="muted">
+            {number(totals.total_calories, 0)} kcal enregistrées sur la période.
+          </T>
+        </Card>
+        <Card>
+          <SectionHeader title="Activité sportive" detail="Séances terminées par jour" />
+          <DailyChart days={daily} field="workouts" color="fitness" />
+        </Card>
+      </Columns>
+      <Columns>
+        <Card>
+          <SectionHeader title="Jours actifs" detail="Une nuance par type de suivi · repas, séance, eau" />
+          <ActivityHeatmap days={daily} />
+        </Card>
+        <Card>
+          <SectionHeader title="Macronutriments" detail="Grammes et part énergétique sur la période" />
+          <MacroChart totals={totals} />
+        </Card>
+      </Columns>
+      <Card>
+        <SectionHeader title="Progression vers tes objectifs" />
+        {goal ? (
+          <>
+            <T kind="label">
+              Calories aujourd’hui · {number(current, 0)} / {goal.daily_calorie_target} kcal
+            </T>
+            {current != null && <ProgressBar value={current / goal.daily_calorie_target} />}
+            <T kind="label">
+              Séances de la semaine · {weekly?.completed_sessions ?? '—'} /{' '}
+              {goal.weekly_workout_target || 'désactivé'}
+            </T>
+            {goal.weekly_workout_target > 0 && weekly && (
+              <ProgressBar value={weekly.completed_sessions / goal.weekly_workout_target} />
+            )}
+          </>
+        ) : (
+          <T color="muted">Aucun objectif disponible. Définis-le dans l’onglet Objectifs.</T>
+        )}
+        <T kind="small" color="muted">
+          Les objectifs sportifs sont comparés à la semaine ISO courante.
+        </T>
+      </Card>
+      {data.goals.status === 'rejected' || data.weekly.status === 'rejected' ? (
+        <ErrorState message="Certaines données d’objectifs sont indisponibles." retry={refresh} />
+      ) : null}
+    </>
   );
 }
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#F2F7F4',
-    padding: 20,
-  },
-
-  title: {
-    fontSize: 28,
-    fontWeight: 'bold',
-    color: '#12372B',
-    marginBottom: 10,
-  },
-
-  subtitle: {
-    fontSize: 15,
-    color: '#64748B',
-    marginBottom: 24,
-  },
-
-  card: {
-    backgroundColor: '#FFFFFF',
-    padding: 16,
-    borderRadius: 12,
-  },
-
-  heading: {
-    fontSize: 18,
-    fontWeight: 'bold',
-    color: '#12372B',
-    marginBottom: 20,
-  },
-
-  chart: {
-    height: 210,
-    flexDirection: 'row',
-    justifyContent: 'space-around',
-    alignItems: 'flex-end',
-  },
-
-  column: {
-    flex: 1,
-    alignItems: 'center',
-  },
-
-  bar: {
-    width: 24,
-    backgroundColor: '#147D59',
-    borderRadius: 5,
-  },
-
-  value: {
-    fontSize: 11,
-    color: '#12372B',
-    marginBottom: 8,
-  },
-
-  date: {
-    fontSize: 11,
-    color: '#64748B',
-    marginTop: 8,
-  },
-
-  action: {
-    color: '#147D59',
-    fontWeight: '600',
-    marginTop: 12,
-  },
-
-  fitness: {
-    color: '#64748B',
-    marginTop: 24,
-    marginBottom: 20,
-  },
-
-  error: {
-    color: '#B42318',
-  },
-
-  empty: {
-    color: '#64748B',
-    marginBottom: 16,
-  },
-});
+export default function ProgressScreen({ route, navigation }) {
+  const section = route.params?.section || 'analytics';
+  const [period, setPeriod] = useState(7);
+  return (
+    <Screen compact={section !== 'analytics'}>
+      <PageIntro title="Ma progression" />
+      <Chips
+        values={[
+          { value: 'analytics', label: 'Statistiques' },
+          { value: 'water', label: 'Hydratation' },
+          { value: 'weight', label: 'Poids' },
+        ]}
+        value={section}
+        onChange={(value) => navigation.setParams({ section: value })}
+      />
+      {section === 'analytics' ? (
+        <>
+          <Chips
+            values={[7, 30, 90].map((value) => ({ value, label: `${value} jours` }))}
+            value={period}
+            onChange={setPeriod}
+          />
+          <AnalyticsPanel key={period} period={period} />
+        </>
+      ) : section === 'water' ? (
+        <WaterPanel />
+      ) : (
+        <WeightPanel />
+      )}
+    </Screen>
+  );
+}
