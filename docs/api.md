@@ -54,14 +54,16 @@ Le service mobile `src/services/workoutService.js` utilise le client Axios commu
 
 Depuis la racine, lancez `npm ci`, copiez `.env.example` en `.env.local` et renseignez `EXPO_PUBLIC_API_URL`. Cette valeur est intégrée au bundle Expo. [Variables d’environnement Expo](https://docs.expo.dev/guides/environment-variables/)
 
+Pour Expo Web sur macOS, lancez `./scripts/start-dev.sh` depuis la racine. Le script vérifie Docker, les dépendances et les migrations, puis utilise une API locale sur le port 8001 et Metro sur le port 8081. Il peut choisir un port API libre entre 8002 et 8010, ou utiliser le port indiqué par `FITLIFE_API_PORT`. La variable Expo est définie pour le processus lancé. L'arrêt avec Ctrl+C libère les serveurs démarrés par le script et PostgreSQL conserve ses données.
+
 | Cible | Exemple d’URL |
 | --- | --- |
-| Simulateur iOS | `http://127.0.0.1:8000/api/` |
-| Émulateur Android Studio | `http://10.0.2.2:8000/api/` |
-| Téléphone sur le même Wi-Fi | `http://<IP_WIFI_DU_MAC>:8000/api/` |
+| Simulateur iOS | `http://127.0.0.1:8001/api/` |
+| Émulateur Android Studio | `http://10.0.2.2:8001/api/` |
+| Téléphone sur le même Wi-Fi | `http://<IP_WIFI_DU_MAC>:8001/api/` |
 | Application distribuée | `https://api.fitlife.example/api/`, avec l’hôte déployé |
 
-Sur macOS, repérez l’interface Wi-Fi avec `networksetup -listallhardwareports`, puis lisez son adresse avec `ipconfig getifaddr en0` si l’interface est `en0`. Ajoutez cette adresse à `ALLOWED_HOSTS` dans `backend/.env`, lancez Django sur `0.0.0.0:8000` et utilisez la même IP dans `.env.local`. Si le port est occupé, utilisez le même port libre pour Django et dans `EXPO_PUBLIC_API_URL`. Depuis le téléphone, testez `/api/health/` avant de lancer Expo Go.
+Sur macOS, repérez l’interface Wi-Fi avec `networksetup -listallhardwareports`, puis lisez son adresse avec `ipconfig getifaddr en0` si l’interface est `en0`. Ajoutez cette adresse à `ALLOWED_HOSTS` dans `backend/.env`, lancez Django sur `0.0.0.0:8001` et utilisez la même IP dans `.env.local`. Si le port est occupé, utilisez le même port libre pour Django et dans `EXPO_PUBLIC_API_URL`. Depuis le téléphone, testez `/api/health/` avant de lancer Expo Go.
 
 Lancez `npx expo start` et rechargez l’application après une modification de l’URL. Si le téléphone ne peut pas joindre l’API, ouvrez le chemin `/api/health/` dans son navigateur pour vérifier le réseau et `ALLOWED_HOSTS`. Si une build native refuse le HTTP local, utilisez un endpoint HTTPS de développement. La version distribuée exige HTTPS. Un éventuel déploiement web doit servir l’API sous la même origine ou configurer CORS pour son origine.
 
@@ -73,14 +75,16 @@ Importez depuis `src/services/api.js`.
 - `const { data } = await api.get('auth/me/')` appelle une route protégée. Au redémarrage, ce premier appel peut renouveler la session depuis SecureStore.
 - `const { data } = await publicApi.get('health/')` appelle une route publique. Fournissez un chemin relatif à l’URL de base, sans barre oblique initiale ni préfixe `api/`.
 - `await clearSession()` efface la session locale. Cette opération laisse les jetons déjà délivrés expirer côté serveur.
-- `const unsubscribe = onSessionExpired(handler)` permet au membre 1 de mettre à jour son état d’authentification quand le serveur refuse le jeton de renouvellement. Appelez `unsubscribe()` au démontage de l’abonnement.
+- `const unsubscribe = onSessionExpired(handler)` permet de revenir à l'écran de connexion quand le serveur refuse le jeton de renouvellement. Appelez `unsubscribe()` au démontage de l’abonnement.
+
+L'application vérifie `auth/me/` à l'ouverture avant d'afficher le navigateur des cinq modules. Le formulaire de connexion utilise `login` avec un compte Django existant. Le bouton Déconnexion appelle `clearSession`. Une session web vit en mémoire, donc un rechargement complet demande une nouvelle connexion. Sur Android et iOS, le refresh token est restauré depuis SecureStore.
 
 Les requêtes expirent après 10 secondes. Le client partage un seul renouvellement entre les requêtes concurrentes et rejoue chaque requête au plus une fois après un `401`. Une erreur réseau lors du renouvellement conserve la session pour un prochain essai. Les erreurs du client exposent `code`, `status`, `message` et `data`. Utilisez `session_expired` pour demander une reconnexion, `storage_error` pour signaler un échec de SecureStore, `network_error` ou `timeout` pour permettre une nouvelle tentative, et `http_error` pour traiter les réponses de validation ou de permission. Évitez de consigner les identifiants et les en-têtes d’authentification.
 
 Vérifications depuis la racine.
 
 ```bash
-node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test tests/apiClient.test.mjs tests/nutritionValues.test.mjs
+node --experimental-test-module-mocks --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test tests/*.test.mjs
 npx expo lint
 npx tsc --noEmit
 ```
@@ -88,6 +92,13 @@ npx tsc --noEmit
 ## Nutrition
 
 Toutes ces routes utilisent le JWT d’accès. Le client mobile appelle les chemins relatifs à `EXPO_PUBLIC_API_URL`.
+
+Le catalogue initial facultatif se peuple depuis `backend/` avec `python manage.py seed_reference_foods`. Les valeurs correspondent à 100 g de portion comestible, à partir des fiches USDA Standard Reference. Les aliments existants sont préservés.
+
+- Pomme crue avec peau, NDB 09003. [Rapport USDA](https://www.ars.usda.gov/ARSUserFiles/80400525/Data/SR27/reports/sr27fg09.pdf#page=60)
+- Banane crue, NDB 09040. [Rapport USDA](https://www.ars.usda.gov/ARSUserFiles/80400525/Data/SR27/reports/sr27fg09.pdf#page=146)
+- Œuf dur entier, NDB 01129. [Rapport USDA](https://www.ars.usda.gov/ARSUserFiles/80400525/Data/SR/SR28/reports/sr28fg01.pdf#page=384)
+- Riz blanc à grain long enrichi, cuit, NDB 20045. [Rapport USDA](https://www.ars.usda.gov/ARSUserFiles/80400535/Data/SR/SR28/reports/sr28fg20.pdf#page=325)
 
 | Méthode et route | Résultat |
 | --- | --- |
@@ -142,7 +153,7 @@ Exemple de réponse pour un objectif enregistré.
 
 La migration `progress.0001_personal_goals` crée `progress_personal_goal` avec une relation unique vers le compte et des contraintes PostgreSQL sur les deux bornes. Le nom de table permet de conserver une éventuelle ancienne table locale `progress_goal`.
 
-Dans Expo, le tableau de bord combine `getGoals()` avec le résumé quotidien Nutrition. Le formulaire appelle `saveGoals(payload)` via le client partagé. La progression utilise les résumés Nutrition des sept derniers jours UTC. Un jour sans repas enregistré apparaît avec un tiret dans le graphique. La mesure des séances effectuées dépend du module Fitness et l’ouverture de session depuis l’interface dépend du module Authentification.
+Dans Expo, le tableau de bord combine `getGoals()` avec le résumé quotidien Nutrition. Le formulaire appelle `saveGoals(payload)` via le client partagé. La progression utilise les résumés Nutrition des sept derniers jours UTC. Un jour sans repas enregistré apparaît avec un tiret dans le graphique. Les statistiques sportives sont accessibles dans l'onglet Entraînements.
 
 Les tests du Dashboard utilisent la simulation de modules de `node:test`.
 

@@ -24,10 +24,12 @@ Renseignez le même mot de passe dans `POSTGRES_PASSWORD` et dans `DATABASE_URL`
 docker compose --env-file backend/.env up -d --wait
 cd backend
 python manage.py migrate
-python manage.py runserver 127.0.0.1:8000
+python manage.py runserver 127.0.0.1:8001
 ```
 
-Depuis un autre terminal, vérifiez l’API avec `curl -fsS http://127.0.0.1:8000/api/health/`. Pour utiliser l’admin ou tester la connexion JWT, créez un utilisateur local avec `python manage.py createsuperuser`. Pour un téléphone sur le même réseau, ajoutez l’adresse IP de la machine dans `ALLOWED_HOSTS` et lancez Django avec `python manage.py runserver 0.0.0.0:8000`. Les URL Expo figurent dans le [contrat API](../docs/api.md).
+Depuis un autre terminal, vérifiez l’API avec `curl -fsS http://127.0.0.1:8001/api/health/`. Pour utiliser l’admin ou tester la connexion JWT, créez un utilisateur local avec `python manage.py createsuperuser`. Pour un téléphone sur le même réseau, ajoutez l’adresse IP de la machine dans `ALLOWED_HOSTS` et lancez Django avec `python manage.py runserver 0.0.0.0:8001`. Les URL Expo figurent dans le [contrat API](../docs/api.md).
+
+Le catalogue d’exercices peut être initialisé avec `python manage.py seed_exercises`, et le catalogue alimentaire avec `python manage.py seed_reference_foods`. Ces commandes préservent les entrées existantes. Après la configuration initiale, lancez `./scripts/start-dev.sh` depuis la racine pour démarrer l’environnement Expo Web.
 
 ## Variables d’environnement
 

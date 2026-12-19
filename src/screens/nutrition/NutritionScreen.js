@@ -1,7 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import FoodResult from '../../components/nutrition/FoodResult';
 import MealEntryCard from '../../components/nutrition/MealEntryCard';
+import { confirmAction } from '../../utils/confirmAction';
 import {
   searchFoods, getFood, getMealEntries, getDailySummary,
   createMealEntry, updateMealEntry, deleteMealEntry,
@@ -16,6 +17,7 @@ export default function NutritionScreen() {
   const [request, setRequest] = useState(() => ({ date: new Date().toISOString().slice(0, 10) }));
   const [journal, setJournal] = useState(null);
   const [catalogue, setCatalogue] = useState(null);
+  const [catalogueRevision, setCatalogueRevision] = useState(0);
   const [search, setSearch] = useState('');
   const [food, setFood] = useState(null);
   const [grams, setGrams] = useState('100');
@@ -29,7 +31,7 @@ export default function NutritionScreen() {
   const editingId = editingEntry?.id;
   const validDate = isJournalDate(date);
   const activeJournal = journal?.request === request ? journal : null;
-  const activeCatalogue = catalogue?.search === search ? catalogue : null;
+  const activeCatalogue = catalogue?.search === search && catalogue.revision === catalogueRevision ? catalogue : null;
   const entries = activeJournal?.entries ?? [];
   const summary = activeJournal?.summary;
   const loading = validDate && !activeJournal;
@@ -58,10 +60,10 @@ export default function NutritionScreen() {
     const timer = setTimeout(async () => {
       try {
         const foods = await searchFoods(search, signal);
-        if (!signal.aborted) setCatalogue({ search, foods });
+        if (!signal.aborted) setCatalogue({ search, revision: catalogueRevision, foods });
       } catch (error) {
         if (!signal.aborted) {
-          setCatalogue({ search, error: nutritionErrorMessage(error, 'Could not load the catalogue.') });
+          setCatalogue({ search, revision: catalogueRevision, error: nutritionErrorMessage(error, 'Could not load the catalogue.') });
         }
       }
     }, 250);
@@ -69,7 +71,7 @@ export default function NutritionScreen() {
       clearTimeout(timer);
       controller.abort();
     };
-  }, [search]);
+  }, [search, catalogueRevision]);
 
   useEffect(() => () => editRequest.current?.abort(), []);
 
@@ -163,17 +165,10 @@ export default function NutritionScreen() {
 
   function remove(entry) {
     if (writePending.current) return;
-    Alert.alert('Delete meal', `Delete ${entry.food_name}?`, [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Delete',
-        style: 'destructive',
-        onPress: () => mutate(async () => {
-          await deleteMealEntry(entry.id);
-          if (editingId === entry.id) resetForm();
-        }, 'Could not delete this meal.'),
-      },
-    ]);
+    confirmAction('Delete meal', `Delete ${entry.food_name}?`, 'Delete', () => mutate(async () => {
+      await deleteMealEntry(entry.id);
+      if (editingId === entry.id) resetForm();
+    }, 'Could not delete this meal.'), true, 'Cancel');
   }
 
   return (
@@ -182,7 +177,7 @@ export default function NutritionScreen() {
       <Text style={styles.muted}>Daily food journal</Text>
       <View style={styles.panel}>
         <Text style={styles.label}>Date in UTC (YYYY-MM-DD)</Text>
-        <TextInput style={styles.input} value={date} onChangeText={changeDate} editable={!saving} placeholder="YYYY-MM-DD" />
+        <TextInput style={styles.input} accessibilityLabel="Date in UTC" value={date} onChangeText={changeDate} editable={!saving} placeholder="YYYY-MM-DD" />
         {summary && <View style={styles.summary}>
           <Text style={styles.kcal}>{summary.totals.calories} kcal</Text>
           <Text style={styles.macro}>Protein {summary.totals.protein} g</Text>
@@ -206,7 +201,7 @@ export default function NutritionScreen() {
         ))}
         {food && <Text style={styles.selected}>Selected: {food.name}</Text>}
         <Text style={styles.label}>Portion in grams</Text>
-        <TextInput style={styles.input} value={grams} onChangeText={setGrams} editable={!saving} keyboardType="decimal-pad" />
+        <TextInput style={styles.input} accessibilityLabel="Portion in grams" value={grams} onChangeText={setGrams} editable={!saving} keyboardType="decimal-pad" />
         <Text style={styles.label}>Meal type</Text>
         <View style={styles.types}>{TYPES.map(type =>
           <Pressable key={type} disabled={saving} onPress={() => setMealType(type)} style={[styles.chip, mealType === type && styles.active]}>
@@ -232,7 +227,7 @@ export default function NutritionScreen() {
         ))}
       </View>
       {!!formError && <Text style={styles.error}>{formError}</Text>}
-      <Pressable onPress={refresh} disabled={!validDate || saving}>
+      <Pressable onPress={() => { refresh(); setCatalogueRevision(value => value + 1); }} disabled={!validDate || saving}>
         <Text style={styles.refresh}>Refresh</Text>
       </Pressable>
     </ScrollView>

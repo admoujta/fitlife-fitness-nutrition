@@ -4,7 +4,7 @@ import { AxiosError } from 'axios';
 
 import { createApiClient } from '../src/services/apiClient.js';
 import {
-  caloriesFromSummary, dashboardErrorMessage, parseGoalFields, utcWeek,
+  caloriesFromSummary, commonDashboardFailure, dashboardErrorMessage, parseGoalFields, utcWeek,
 } from '../src/screens/dashboard/dashboardValues.js';
 
 const payload = { daily_calorie_target: 2200, weekly_workout_target: 4 };
@@ -133,4 +133,29 @@ test('progress distinguishes an empty day from a recorded zero-calorie meal', ()
   assert.equal(caloriesFromSummary({ entries_count: 0, totals: { calories: 0 } }), null);
   assert.equal(caloriesFromSummary({ entries_count: 1, totals: { calories: 0 } }), 0);
   assert.equal(caloriesFromSummary({ entries_count: 2, totals: { calories: 360 } }), 360);
+});
+
+test('Home displays one shared connectivity failure when both API calls fail', () => {
+  const error = { code: 'network_error' };
+  const first = { status: 'rejected', reason: error };
+  const second = { status: 'rejected', reason: { code: 'network_error' } };
+  assert.equal(commonDashboardFailure(first, second), error);
+  assert.equal(commonDashboardFailure(first, { status: 'fulfilled', value: null }), null);
+  assert.equal(commonDashboardFailure({ status: 'fulfilled', value: {} }, second), null);
+  assert.equal(commonDashboardFailure(
+    { status: 'fulfilled', value: {} },
+    { status: 'fulfilled', value: null },
+  ), null);
+});
+
+test('Home reports authentication failures and preserves distinct endpoint errors', () => {
+  const failure = { code: 'session_expired', status: 401 };
+  assert.equal(commonDashboardFailure(
+    { status: 'fulfilled', value: {} },
+    { status: 'rejected', reason: failure },
+  ), failure);
+  assert.equal(commonDashboardFailure(
+    { status: 'rejected', reason: { code: 'network_error' } },
+    { status: 'rejected', reason: { code: 'http_error', status: 404 } },
+  ), null);
 });
