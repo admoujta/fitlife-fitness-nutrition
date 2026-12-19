@@ -1,8 +1,8 @@
 import { AndroidImportance, IosAuthorizationStatus } from 'expo-notifications';
 import * as Notifications from 'expo-notifications';
 import { Platform } from 'react-native';
-import { getReminders } from '../services/reminderService';
-import { channel, prefix, weekPlan, reconcile } from './plan';
+import { getReminders } from '../services/reminderService.js';
+import { channel, prefix, weekPlan, reconcile } from './plan.js';
 
 export const supported = true;
 Notifications.setNotificationHandler({
@@ -24,6 +24,7 @@ const driver = {
 };
 let account = null;
 let generation = 0;
+let refreshNumber = 0;
 let queue = Promise.resolve();
 
 function serial(task) {
@@ -64,12 +65,16 @@ export function switchAccount(id) {
 
 export async function syncReminders(id, rows, ask = false) {
   if (!id || account !== id) return false;
-  const ticket = ++generation;
+  // A permission dialog can itself cause a foreground refresh. Only a newer
+  // save or a session change can supersede the explicit action that opened it.
+  const ticket = rows ? ++generation : generation;
+  const refresh = ++refreshNumber;
+  const superseded = () => ticket !== generation || (!rows && refresh !== refreshNumber);
   const preferences = rows ?? (await getReminders());
   return serial(async () => {
-    if (ticket !== generation) return false;
+    if (superseded()) return false;
     const allowed = await permitted(ask);
-    if (ticket !== generation) return false;
+    if (superseded()) return false;
     const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
     await reconcile(driver, allowed ? weekPlan(id, preferences, zone) : new Map());
     return allowed;
