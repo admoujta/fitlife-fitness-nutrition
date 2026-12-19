@@ -1,96 +1,69 @@
-import React from 'react';
-import { Pressable, Text } from 'react-native';
+import { ConfirmProvider } from '../components/ui/Confirm';
+import React, { useState } from 'react';
+import { SmartHeader, CustomTabBar, AppearanceFade } from './Chrome';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
+import { StatusBar } from 'expo-status-bar';
 
-// Écrans existants
+import { ThemeProvider, useFitTheme } from '../context/ThemeContext';
+import { Button, Sheet } from '../components/ui';
 import NutritionScreen from '../screens/nutrition/NutritionScreen';
 import WorkoutsNavigator from './WorkoutsNavigator';
-
-// Module 4 — Dashboard & Progress
 import HomeScreen from '../screens/dashboard/HomeScreen';
 import ProgressScreen from '../screens/dashboard/ProgressScreen';
 import GoalsScreen from '../screens/dashboard/GoalsScreen';
 
 const Tab = createBottomTabNavigator();
 
+function Navigation({ onLogout }) {
+  const { theme, preference, selectTheme, reducedMotion } = useFitTheme();
+  const [appearanceOpen, setAppearanceOpen] = useState(false);
+  return (
+    <>
+      <StatusBar style={theme.dark ? 'light' : 'dark'} />
+      <Tab.Navigator
+        initialRouteName="Accueil"
+        tabBar={(props) => <CustomTabBar {...props} />}
+        screenOptions={{
+          sceneStyle: { backgroundColor: theme.background },
+          animation: reducedMotion ? 'none' : 'fade',
+          header: () => <SmartHeader onAppearance={() => setAppearanceOpen(true)} onLogout={onLogout} />,
+        }}
+      >
+        <Tab.Screen name="Accueil" component={HomeScreen} />
+        <Tab.Screen name="Entraînements" component={WorkoutsNavigator} />
+        <Tab.Screen name="Nutrition" component={NutritionScreen} />
+        <Tab.Screen name="Progression" component={ProgressScreen} />
+        <Tab.Screen name="Objectifs" component={GoalsScreen} />
+      </Tab.Navigator>
+      <AppearanceFade />
+      <Sheet visible={appearanceOpen} title="Apparence" onClose={() => setAppearanceOpen(false)}>
+        {[
+          ['light', 'Clair', 'sunny-outline'],
+          ['dark', 'Sombre', 'moon-outline'],
+          ['system', 'Automatique', 'contrast-outline'],
+        ].map(([value, label, icon]) => (
+          <Button
+            key={value}
+            label={label}
+            icon={preference === value ? 'checkmark' : icon}
+            secondary={preference !== value}
+            onPress={() => {
+              selectTheme(value);
+              setAppearanceOpen(false);
+            }}
+          />
+        ))}
+      </Sheet>
+    </>
+  );
+}
+
 export default function AppNavigator({ onLogout }) {
   return (
-    <Tab.Navigator
-      initialRouteName="Accueil"
-      screenOptions={{
-        tabBarActiveTintColor: '#147D59',
-        tabBarInactiveTintColor: '#64748B',
-
-        tabBarStyle: {
-          backgroundColor: '#FFFFFF',
-          borderTopColor: '#E2EBE5',
-          height: 65,
-          paddingBottom: 8,
-          paddingTop: 8,
-        },
-
-        tabBarLabelStyle: {
-          fontSize: 12,
-          fontWeight: '600',
-        },
-
-        headerStyle: {
-          backgroundColor: '#FFFFFF',
-        },
-
-        headerTintColor: '#12372B',
-        headerTitleAlign: 'center',
-        headerRight: () => (
-          <Pressable accessibilityRole="button" onPress={onLogout} style={{ paddingHorizontal: 12, paddingVertical: 10 }}>
-            <Text style={{ color: '#147D59', fontWeight: '600' }}>Déconnexion</Text>
-          </Pressable>
-        ),
-      }}
-    >
-      {/* MODULE 4 — DASHBOARD */}
-      <Tab.Screen
-        name="Accueil"
-        component={HomeScreen}
-        options={{
-          title: 'Accueil',
-        }}
-      />
-
-      {/* MODULE 2 — FITNESS */}
-      <Tab.Screen
-        name="Entraînements"
-        component={WorkoutsNavigator}
-        options={{
-          title: 'Entraînements',
-        }}
-      />
-
-      {/* MODULE 3 — NUTRITION */}
-      <Tab.Screen
-        name="Nutrition"
-        component={NutritionScreen}
-        options={{
-          title: 'Nutrition',
-        }}
-      />
-
-      {/* MODULE 4 — PROGRESSION */}
-      <Tab.Screen
-        name="Progression"
-        component={ProgressScreen}
-        options={{
-          title: 'Progression',
-        }}
-      />
-
-      {/* MODULE 4 — OBJECTIFS */}
-      <Tab.Screen
-        name="Objectifs"
-        component={GoalsScreen}
-        options={{
-          title: 'Mes objectifs',
-        }}
-      />
-    </Tab.Navigator>
+    <ThemeProvider>
+      <ConfirmProvider>
+        <Navigation onLogout={onLogout} />
+      </ConfirmProvider>
+    </ThemeProvider>
   );
 }
