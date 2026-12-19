@@ -1,0 +1,605 @@
+[
+  {
+    "name": "Apple, raw, with skin",
+    "display_name_fr": "Pomme crue avec peau",
+    "source_reference": "USDA FDC SR Legacy 171688",
+    "carbs_per_100g": "13.81",
+    "calories_per_100g": "52.00",
+    "fat_per_100g": "0.17",
+    "protein_per_100g": "0.26"
+  },
+  {
+    "name": "Banana, raw",
+    "display_name_fr": "Banane crue",
+    "source_reference": "USDA FDC SR Legacy 173944",
+    "carbs_per_100g": "22.84",
+    "calories_per_100g": "89.00",
+    "protein_per_100g": "1.09",
+    "fat_per_100g": "0.33"
+  },
+  {
+    "name": "Oranges, raw, all commercial varieties",
+    "display_name_fr": "Orange crue",
+    "source_reference": "USDA FDC SR Legacy 169097",
+    "fat_per_100g": "0.12",
+    "carbs_per_100g": "11.75",
+    "calories_per_100g": "47.00",
+    "protein_per_100g": "0.94"
+  },
+  {
+    "name": "Pears, raw, bartlett (Includes foods for USDA's Food Distribution Program)",
+    "display_name_fr": "Poire Bartlett",
+    "source_reference": "USDA FDC SR Legacy 167776",
+    "protein_per_100g": "0.39",
+    "fat_per_100g": "0.16",
+    "carbs_per_100g": "15.01",
+    "calories_per_100g": "63.00"
+  },
+  {
+    "name": "Strawberries, raw",
+    "display_name_fr": "Fraise crue",
+    "source_reference": "USDA FDC SR Legacy 167762",
+    "fat_per_100g": "0.30",
+    "protein_per_100g": "0.67",
+    "carbs_per_100g": "7.68",
+    "calories_per_100g": "32.00"
+  },
+  {
+    "name": "Blueberries, raw",
+    "display_name_fr": "Myrtille crue",
+    "source_reference": "USDA FDC SR Legacy 171711",
+    "carbs_per_100g": "14.49",
+    "calories_per_100g": "57.00",
+    "fat_per_100g": "0.33",
+    "protein_per_100g": "0.74"
+  },
+  {
+    "name": "Grapes, red or green (European type, such as Thompson seedless), raw",
+    "display_name_fr": "Raisin frais",
+    "source_reference": "USDA FDC SR Legacy 174683",
+    "fat_per_100g": "0.16",
+    "protein_per_100g": "0.72",
+    "carbs_per_100g": "18.10",
+    "calories_per_100g": "69.00"
+  },
+  {
+    "name": "Watermelon, raw",
+    "display_name_fr": "Pastèque",
+    "source_reference": "USDA FDC SR Legacy 167765",
+    "protein_per_100g": "0.61",
+    "fat_per_100g": "0.15",
+    "carbs_per_100g": "7.55",
+    "calories_per_100g": "30.00"
+  },
+  {
+    "name": "Avocados, raw, all commercial varieties",
+    "display_name_fr": "Avocat cru",
+    "source_reference": "USDA FDC SR Legacy 171705",
+    "protein_per_100g": "2.00",
+    "fat_per_100g": "14.66",
+    "carbs_per_100g": "8.53",
+    "calories_per_100g": "160.00"
+  },
+  {
+    "name": "Dates, medjool",
+    "display_name_fr": "Dattes Medjool",
+    "source_reference": "USDA FDC SR Legacy 168191",
+    "fat_per_100g": "0.15",
+    "protein_per_100g": "1.81",
+    "carbs_per_100g": "74.97",
+    "calories_per_100g": "277.00"
+  },
+  {
+    "name": "Figs, dried, uncooked",
+    "display_name_fr": "Figues séchées",
+    "source_reference": "USDA FDC SR Legacy 174665",
+    "carbs_per_100g": "63.87",
+    "calories_per_100g": "249.00",
+    "protein_per_100g": "3.30",
+    "fat_per_100g": "0.93"
+  },
+  {
+    "name": "Mangos, raw",
+    "display_name_fr": "Mangue crue",
+    "source_reference": "USDA FDC SR Legacy 169910",
+    "fat_per_100g": "0.38",
+    "protein_per_100g": "0.82",
+    "carbs_per_100g": "14.98",
+    "calories_per_100g": "60.00"
+  },
+  {
+    "name": "Peaches, yellow, raw",
+    "display_name_fr": "Pêche jaune",
+    "source_reference": "USDA FDC SR Legacy 169928",
+    "carbs_per_100g": "9.54",
+    "calories_per_100g": "39.00",
+    "protein_per_100g": "0.91",
+    "fat_per_100g": "0.25"
+  },
+  {
+    "name": "Kiwifruit, green, raw",
+    "display_name_fr": "Kiwi vert",
+    "source_reference": "USDA FDC SR Legacy 168153",
+    "protein_per_100g": "1.14",
+    "fat_per_100g": "0.52",
+    "carbs_per_100g": "14.66",
+    "calories_per_100g": "61.00"
+  },
+  {
+    "name": "Lemons, raw, without peel",
+    "display_name_fr": "Citron sans peau",
+    "source_reference": "USDA FDC SR Legacy 167746",
+    "protein_per_100g": "1.10",
+    "fat_per_100g": "0.30",
+    "carbs_per_100g": "9.32",
+    "calories_per_100g": "29.00"
+  },
+  {
+    "name": "Tomatoes, red, ripe, raw, year round average",
+    "display_name_fr": "Tomate crue",
+    "source_reference": "USDA FDC SR Legacy 170457",
+    "carbs_per_100g": "3.89",
+    "calories_per_100g": "18.00",
+    "fat_per_100g": "0.20",
+    "protein_per_100g": "0.88"
+  },
+  {
+    "name": "Cucumber, with peel, raw",
+    "display_name_fr": "Concombre avec peau",
+    "source_reference": "USDA FDC SR Legacy 168409",
+    "carbs_per_100g": "3.63",
+    "calories_per_100g": "15.00",
+    "fat_per_100g": "0.11",
+    "protein_per_100g": "0.65"
+  },
+  {
+    "name": "Carrots, raw",
+    "display_name_fr": "Carotte crue",
+    "source_reference": "USDA FDC SR Legacy 170393",
+    "protein_per_100g": "0.93",
+    "fat_per_100g": "0.24",
+    "carbs_per_100g": "9.58",
+    "calories_per_100g": "41.00"
+  },
+  {
+    "name": "Broccoli, raw",
+    "display_name_fr": "Brocoli cru",
+    "source_reference": "USDA FDC SR Legacy 170379",
+    "carbs_per_100g": "6.64",
+    "calories_per_100g": "34.00",
+    "fat_per_100g": "0.37",
+    "protein_per_100g": "2.82"
+  },
+  {
+    "name": "Spinach, raw",
+    "display_name_fr": "Épinards crus",
+    "source_reference": "USDA FDC SR Legacy 168462",
+    "protein_per_100g": "2.86",
+    "fat_per_100g": "0.39",
+    "carbs_per_100g": "3.63",
+    "calories_per_100g": "23.00"
+  },
+  {
+    "name": "Lettuce, green leaf, raw",
+    "display_name_fr": "Laitue verte",
+    "source_reference": "USDA FDC SR Legacy 169249",
+    "carbs_per_100g": "2.87",
+    "calories_per_100g": "15.00",
+    "protein_per_100g": "1.36",
+    "fat_per_100g": "0.15"
+  },
+  {
+    "name": "Onions, raw",
+    "display_name_fr": "Oignon cru",
+    "source_reference": "USDA FDC SR Legacy 170000",
+    "fat_per_100g": "0.10",
+    "carbs_per_100g": "9.34",
+    "calories_per_100g": "40.00",
+    "protein_per_100g": "1.10"
+  },
+  {
+    "name": "Sweet potato, cooked, boiled, without skin",
+    "display_name_fr": "Patate douce bouillie",
+    "source_reference": "USDA FDC SR Legacy 168484",
+    "carbs_per_100g": "17.72",
+    "calories_per_100g": "76.00",
+    "protein_per_100g": "1.37",
+    "fat_per_100g": "0.14"
+  },
+  {
+    "name": "Potatoes, boiled, cooked in skin, flesh, without salt",
+    "display_name_fr": "Pomme de terre bouillie sans sel",
+    "source_reference": "USDA FDC SR Legacy 170438",
+    "carbs_per_100g": "20.13",
+    "calories_per_100g": "87.00",
+    "fat_per_100g": "0.10",
+    "protein_per_100g": "1.87"
+  },
+  {
+    "name": "Peppers, sweet, red, raw",
+    "display_name_fr": "Poivron rouge cru",
+    "source_reference": "USDA FDC SR Legacy 170108",
+    "calories_per_100g": "26.00",
+    "carbs_per_100g": "6.03",
+    "protein_per_100g": "0.99",
+    "fat_per_100g": "0.30"
+  },
+  {
+    "name": "Squash, summer, zucchini, includes skin, raw",
+    "display_name_fr": "Courgette crue",
+    "source_reference": "USDA FDC SR Legacy 169291",
+    "fat_per_100g": "0.32",
+    "carbs_per_100g": "3.11",
+    "calories_per_100g": "17.00",
+    "protein_per_100g": "1.21"
+  },
+  {
+    "name": "Eggplant, raw",
+    "display_name_fr": "Aubergine crue",
+    "source_reference": "USDA FDC SR Legacy 169228",
+    "fat_per_100g": "0.18",
+    "carbs_per_100g": "5.88",
+    "calories_per_100g": "25.00",
+    "protein_per_100g": "0.98"
+  },
+  {
+    "name": "Cauliflower, raw",
+    "display_name_fr": "Chou-fleur cru",
+    "source_reference": "USDA FDC SR Legacy 169986",
+    "carbs_per_100g": "4.97",
+    "calories_per_100g": "25.00",
+    "protein_per_100g": "1.92",
+    "fat_per_100g": "0.28"
+  },
+  {
+    "name": "Mushrooms, white, raw",
+    "display_name_fr": "Champignons de Paris crus",
+    "source_reference": "USDA FDC SR Legacy 169251",
+    "fat_per_100g": "0.34",
+    "protein_per_100g": "3.09",
+    "carbs_per_100g": "3.26",
+    "calories_per_100g": "22.00"
+  },
+  {
+    "name": "Chicken, broilers or fryers, breast, meat only, cooked, roasted",
+    "display_name_fr": "Blanc de poulet rôti sans peau",
+    "source_reference": "USDA FDC SR Legacy 171477",
+    "fat_per_100g": "3.57",
+    "carbs_per_100g": "0.00",
+    "calories_per_100g": "165.00",
+    "protein_per_100g": "31.02"
+  },
+  {
+    "name": "Turkey, whole, breast, meat only, cooked, roasted",
+    "display_name_fr": "Blanc de dinde rôti",
+    "source_reference": "USDA FDC SR Legacy 171496",
+    "protein_per_100g": "30.13",
+    "fat_per_100g": "2.08",
+    "calories_per_100g": "147.00",
+    "carbs_per_100g": "0.00"
+  },
+  {
+    "name": "Beef, ground, 90% lean meat / 10% fat, patty, cooked, pan-broiled",
+    "display_name_fr": "Bœuf haché 10 % MG, grillé",
+    "source_reference": "USDA FDC SR Legacy 171793",
+    "calories_per_100g": "204.00",
+    "carbs_per_100g": "0.00",
+    "fat_per_100g": "10.68",
+    "protein_per_100g": "25.21"
+  },
+  {
+    "name": "Fish, salmon, Atlantic, farmed, cooked, dry heat",
+    "display_name_fr": "Saumon atlantique cuit",
+    "source_reference": "USDA FDC SR Legacy 175168",
+    "fat_per_100g": "12.35",
+    "carbs_per_100g": "0.00",
+    "protein_per_100g": "22.10",
+    "calories_per_100g": "206.00"
+  },
+  {
+    "name": "Fish, tuna, light, canned in water, without salt, drained solids",
+    "display_name_fr": "Thon au naturel égoutté sans sel",
+    "source_reference": "USDA FDC SR Legacy 171986",
+    "protein_per_100g": "25.51",
+    "fat_per_100g": "0.82",
+    "calories_per_100g": "116.00",
+    "carbs_per_100g": "0.00"
+  },
+  {
+    "name": "Fish, sardine, Atlantic, canned in oil, drained solids with bone",
+    "display_name_fr": "Sardines à l'huile égouttées",
+    "source_reference": "USDA FDC SR Legacy 175139",
+    "fat_per_100g": "11.45",
+    "carbs_per_100g": "0.00",
+    "calories_per_100g": "208.00",
+    "protein_per_100g": "24.62"
+  },
+  {
+    "name": "Egg, whole, hard-boiled",
+    "display_name_fr": "Œuf dur entier",
+    "source_reference": "USDA FDC SR Legacy 173424",
+    "calories_per_100g": "155.00",
+    "protein_per_100g": "12.58",
+    "fat_per_100g": "10.61",
+    "carbs_per_100g": "1.12"
+  },
+  {
+    "name": "Milk, whole, 3.25% milkfat, with added vitamin D",
+    "display_name_fr": "Lait entier 3,25 % MG",
+    "source_reference": "USDA FDC SR Legacy 171265",
+    "fat_per_100g": "3.25",
+    "carbs_per_100g": "4.80",
+    "calories_per_100g": "61.00",
+    "protein_per_100g": "3.15"
+  },
+  {
+    "name": "Yogurt, plain, whole milk",
+    "display_name_fr": "Yaourt nature entier",
+    "source_reference": "USDA FDC SR Legacy 171284",
+    "calories_per_100g": "61.00",
+    "protein_per_100g": "3.47",
+    "fat_per_100g": "3.25",
+    "carbs_per_100g": "4.66"
+  },
+  {
+    "name": "Cheese, cheddar, sharp, sliced",
+    "display_name_fr": "Cheddar affiné",
+    "source_reference": "USDA FDC SR Legacy 170899",
+    "protein_per_100g": "24.25",
+    "fat_per_100g": "33.82",
+    "carbs_per_100g": "2.13",
+    "calories_per_100g": "410.00"
+  },
+  {
+    "name": "Cheese, mozzarella, whole milk",
+    "display_name_fr": "Mozzarella au lait entier",
+    "source_reference": "USDA FDC SR Legacy 170845",
+    "protein_per_100g": "22.17",
+    "fat_per_100g": "22.14",
+    "carbs_per_100g": "2.40",
+    "calories_per_100g": "299.00"
+  },
+  {
+    "name": "Yogurt, Greek, plain, nonfat (Includes foods for USDA's Food Distribution Program)",
+    "display_name_fr": "Yaourt grec nature 0 %",
+    "source_reference": "USDA FDC SR Legacy 170894",
+    "protein_per_100g": "10.19",
+    "fat_per_100g": "0.39",
+    "carbs_per_100g": "3.60",
+    "calories_per_100g": "59.00"
+  },
+  {
+    "name": "Milk, buttermilk, fluid, cultured, lowfat",
+    "display_name_fr": "Babeurre fermenté pauvre en matières grasses",
+    "source_reference": "USDA FDC SR Legacy 170874",
+    "calories_per_100g": "40.00",
+    "fat_per_100g": "1.07",
+    "protein_per_100g": "3.31",
+    "carbs_per_100g": "4.79"
+  },
+  {
+    "name": "Rice, white, long-grain, enriched, cooked",
+    "display_name_fr": "Riz blanc long grain enrichi, cuit",
+    "source_reference": "USDA FDC SR Legacy 168878",
+    "protein_per_100g": "2.69",
+    "fat_per_100g": "0.28",
+    "carbs_per_100g": "28.17",
+    "calories_per_100g": "130.00"
+  },
+  {
+    "name": "Rice, brown, long-grain, cooked (Includes foods for USDA's Food Distribution Program)",
+    "display_name_fr": "Riz complet long grain cuit",
+    "source_reference": "USDA FDC SR Legacy 169704",
+    "protein_per_100g": "2.74",
+    "fat_per_100g": "0.97",
+    "carbs_per_100g": "25.58",
+    "calories_per_100g": "123.00"
+  },
+  {
+    "name": "Pasta, cooked, enriched, without added salt",
+    "display_name_fr": "Pâtes enrichies cuites sans sel",
+    "source_reference": "USDA FDC SR Legacy 169737",
+    "fat_per_100g": "0.93",
+    "protein_per_100g": "5.80",
+    "carbs_per_100g": "30.86",
+    "calories_per_100g": "158.00"
+  },
+  {
+    "name": "Couscous, cooked",
+    "display_name_fr": "Couscous cuit (semoule)",
+    "source_reference": "USDA FDC SR Legacy 169700",
+    "fat_per_100g": "0.16",
+    "carbs_per_100g": "23.22",
+    "calories_per_100g": "112.00",
+    "protein_per_100g": "3.79"
+  },
+  {
+    "name": "Oats (Includes foods for USDA's Food Distribution Program)",
+    "display_name_fr": "Avoine sèche",
+    "source_reference": "USDA FDC SR Legacy 169705",
+    "protein_per_100g": "16.89",
+    "fat_per_100g": "6.90",
+    "carbs_per_100g": "66.27",
+    "calories_per_100g": "389.00"
+  },
+  {
+    "name": "Bread, whole-wheat, commercially prepared",
+    "display_name_fr": "Pain complet",
+    "source_reference": "USDA FDC SR Legacy 172688",
+    "fat_per_100g": "3.50",
+    "carbs_per_100g": "42.71",
+    "calories_per_100g": "252.00",
+    "protein_per_100g": "12.45"
+  },
+  {
+    "name": "Bread, pita, white, unenriched",
+    "display_name_fr": "Pain pita blanc non enrichi",
+    "source_reference": "USDA FDC SR Legacy 172816",
+    "fat_per_100g": "1.20",
+    "carbs_per_100g": "55.70",
+    "calories_per_100g": "275.00",
+    "protein_per_100g": "9.10"
+  },
+  {
+    "name": "Quinoa, cooked",
+    "display_name_fr": "Quinoa cuit",
+    "source_reference": "USDA FDC SR Legacy 168917",
+    "protein_per_100g": "4.40",
+    "fat_per_100g": "1.92",
+    "carbs_per_100g": "21.30",
+    "calories_per_100g": "120.00"
+  },
+  {
+    "name": "Bulgur, cooked",
+    "display_name_fr": "Boulgour cuit",
+    "source_reference": "USDA FDC SR Legacy 170287",
+    "protein_per_100g": "3.08",
+    "fat_per_100g": "0.24",
+    "carbs_per_100g": "18.58",
+    "calories_per_100g": "83.00"
+  },
+  {
+    "name": "Lentils, mature seeds, cooked, boiled, without salt",
+    "display_name_fr": "Lentilles cuites sans sel",
+    "source_reference": "USDA FDC SR Legacy 172421",
+    "carbs_per_100g": "20.13",
+    "calories_per_100g": "116.00",
+    "protein_per_100g": "9.02",
+    "fat_per_100g": "0.38"
+  },
+  {
+    "name": "Chickpeas (garbanzo beans, bengal gram), mature seeds, cooked, boiled, without salt",
+    "display_name_fr": "Pois chiches cuits sans sel",
+    "source_reference": "USDA FDC SR Legacy 173757",
+    "carbs_per_100g": "27.42",
+    "calories_per_100g": "164.00",
+    "fat_per_100g": "2.59",
+    "protein_per_100g": "8.86"
+  },
+  {
+    "name": "Beans, kidney, red, mature seeds, cooked, boiled, without salt",
+    "display_name_fr": "Haricots rouges cuits sans sel",
+    "source_reference": "USDA FDC SR Legacy 175194",
+    "carbs_per_100g": "22.80",
+    "calories_per_100g": "127.00",
+    "fat_per_100g": "0.50",
+    "protein_per_100g": "8.67"
+  },
+  {
+    "name": "Beans, black, mature seeds, cooked, boiled, without salt",
+    "display_name_fr": "Haricots noirs cuits sans sel",
+    "source_reference": "USDA FDC SR Legacy 173735",
+    "fat_per_100g": "0.54",
+    "carbs_per_100g": "23.71",
+    "calories_per_100g": "132.00",
+    "protein_per_100g": "8.86"
+  },
+  {
+    "name": "Peas, green, cooked, boiled, drained, without salt",
+    "display_name_fr": "Petits pois cuits sans sel",
+    "source_reference": "USDA FDC SR Legacy 170420",
+    "carbs_per_100g": "15.63",
+    "calories_per_100g": "84.00",
+    "fat_per_100g": "0.22",
+    "protein_per_100g": "5.36"
+  },
+  {
+    "name": "Nuts, almonds",
+    "display_name_fr": "Amandes",
+    "source_reference": "USDA FDC SR Legacy 170567",
+    "protein_per_100g": "21.15",
+    "fat_per_100g": "49.93",
+    "carbs_per_100g": "21.55",
+    "calories_per_100g": "579.00"
+  },
+  {
+    "name": "Nuts, walnuts, english",
+    "display_name_fr": "Noix",
+    "source_reference": "USDA FDC SR Legacy 170187",
+    "carbs_per_100g": "13.71",
+    "calories_per_100g": "654.00",
+    "protein_per_100g": "15.23",
+    "fat_per_100g": "65.21"
+  },
+  {
+    "name": "Nuts, cashew nuts, raw",
+    "display_name_fr": "Noix de cajou crues",
+    "source_reference": "USDA FDC SR Legacy 170162",
+    "protein_per_100g": "18.22",
+    "fat_per_100g": "43.85",
+    "carbs_per_100g": "30.19",
+    "calories_per_100g": "553.00"
+  },
+  {
+    "name": "Peanuts, all types, raw",
+    "display_name_fr": "Cacahuètes crues",
+    "source_reference": "USDA FDC SR Legacy 172430",
+    "protein_per_100g": "25.80",
+    "fat_per_100g": "49.24",
+    "carbs_per_100g": "16.13",
+    "calories_per_100g": "567.00"
+  },
+  {
+    "name": "Seeds, chia seeds, dried",
+    "display_name_fr": "Graines de chia",
+    "source_reference": "USDA FDC SR Legacy 170554",
+    "protein_per_100g": "16.54",
+    "fat_per_100g": "30.74",
+    "carbs_per_100g": "42.12",
+    "calories_per_100g": "486.00"
+  },
+  {
+    "name": "Oil, olive, salad or cooking",
+    "display_name_fr": "Huile d'olive",
+    "source_reference": "USDA FDC SR Legacy 171413",
+    "fat_per_100g": "100.00",
+    "carbs_per_100g": "0.00",
+    "calories_per_100g": "884.00",
+    "protein_per_100g": "0.00"
+  },
+  {
+    "name": "Honey",
+    "display_name_fr": "Miel",
+    "source_reference": "USDA FDC SR Legacy 169640",
+    "protein_per_100g": "0.30",
+    "fat_per_100g": "0.00",
+    "carbs_per_100g": "82.40",
+    "calories_per_100g": "304.00"
+  },
+  {
+    "name": "Beverages, water, tap, drinking",
+    "display_name_fr": "Eau potable",
+    "source_reference": "USDA FDC SR Legacy 173647",
+    "fat_per_100g": "0.00",
+    "carbs_per_100g": "0.00",
+    "calories_per_100g": "0.00",
+    "protein_per_100g": "0.00"
+  },
+  {
+    "name": "Beverages, coffee, brewed, prepared with tap water",
+    "display_name_fr": "Café filtre sans sucre",
+    "source_reference": "USDA FDC SR Legacy 171890",
+    "calories_per_100g": "1.00",
+    "protein_per_100g": "0.12",
+    "fat_per_100g": "0.02",
+    "carbs_per_100g": "0.00"
+  },
+  {
+    "name": "Beverages, tea, black, brewed, prepared with tap water",
+    "display_name_fr": "Thé noir sans sucre",
+    "source_reference": "USDA FDC SR Legacy 173227",
+    "protein_per_100g": "0.00",
+    "fat_per_100g": "0.00",
+    "carbs_per_100g": "0.30",
+    "calories_per_100g": "1.00"
+  },
+  {
+    "name": "Orange juice, raw (Includes foods for USDA's Food Distribution Program)",
+    "display_name_fr": "Jus d'orange cru",
+    "source_reference": "USDA FDC SR Legacy 169098",
+    "protein_per_100g": "0.70",
+    "fat_per_100g": "0.20",
+    "carbs_per_100g": "10.40",
+    "calories_per_100g": "45.00"
+  }
+]

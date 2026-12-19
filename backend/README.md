@@ -24,10 +24,12 @@ Renseignez le même mot de passe dans `POSTGRES_PASSWORD` et dans `DATABASE_URL`
 docker compose --env-file backend/.env up -d --wait
 cd backend
 python manage.py migrate
-python manage.py runserver 127.0.0.1:8000
+python manage.py runserver 127.0.0.1:8001
 ```
 
-Depuis un autre terminal, vérifiez l’API avec `curl -fsS http://127.0.0.1:8000/api/health/`. Pour utiliser l’admin ou tester la connexion JWT, créez un utilisateur local avec `python manage.py createsuperuser`. Pour un téléphone sur le même réseau, ajoutez l’adresse IP de la machine dans `ALLOWED_HOSTS` et lancez Django avec `python manage.py runserver 0.0.0.0:8000`. Les URL Expo figurent dans le [contrat API](../docs/api.md).
+Depuis un autre terminal, vérifiez l’API avec `curl -fsS http://127.0.0.1:8001/api/health/`. Pour utiliser l’admin ou tester la connexion JWT, créez un utilisateur local avec `python manage.py createsuperuser`. Pour un téléphone sur le même réseau, ajoutez l’adresse IP de la machine dans `ALLOWED_HOSTS` et lancez Django avec `python manage.py runserver 0.0.0.0:8001`. Les URL Expo figurent dans le [contrat API](../docs/api.md).
+
+Le catalogue d’exercices peut être initialisé avec `python manage.py seed_exercises`, et le catalogue alimentaire avec `python manage.py seed_reference_foods`. Ces commandes préservent les entrées existantes. Après la configuration initiale, lancez `./scripts/start-dev.sh` depuis la racine pour démarrer l’environnement Expo Web.
 
 ## Variables d’environnement
 
@@ -55,7 +57,18 @@ python manage.py test
 python manage.py makemigrations --check --dry-run
 ```
 
-La migration Nutrition `0002_reconcile_legacy_schema` reconnaît les bases de développement où une version préliminaire de `0001_initial` avait déjà été enregistrée. Elle conserve les données et les relations, adapte les colonnes et rétablit l’index du journal. Les repas existants prennent `consumed_at` comme date de création approximative et les aliments concernés reçoivent la date de migration. Exécutez `python manage.py migrate` avec la base existante.
+La migration `0003_reconcile_legacy_schema` suit `0002_alter_mealentry_quantity_grams`. Elle réconcilie les tables issues de la version préliminaire de `0001_initial`, conserve les données et les relations, et rétablit l’index du journal si nécessaire. Sur ces anciennes tables, les repas prennent `consumed_at` comme date de création approximative et les aliments reçoivent la date de migration.
+
+La branche `main` a livré une autre migration, `0002_reconcile_legacy_schema`. Les deux migrations numérotées `0002` ont des noms distincts. La migration de jonction `0006_merge_nutrition_histories` dépend de cette version et de `0005_food_favorites`. Elle ne contient aucune opération de schéma ou de données. Sur une base déjà à jour des deux branches, seule la jonction est à enregistrer. Sur une base issue d’une seule branche, Django applique aussi les migrations manquantes.
+
+Depuis `backend/`, vérifiez les noms complets et le plan avant la mise à jour. Conservez les entrées de `django_migrations` et utilisez le plan normal, sans `--fake`.
+
+```bash
+python manage.py showmigrations nutrition
+python manage.py migrate --plan
+python manage.py migrate
+python manage.py migrate --check
+```
 
 La suite crée une base PostgreSQL temporaire, généralement `test_fitlife`. Le rôle de développement doit pouvoir créer cette base. La base de l’application reste disponible pour le travail local. Depuis la racine, `docker compose --env-file backend/.env ps` affiche l’état du service.
 

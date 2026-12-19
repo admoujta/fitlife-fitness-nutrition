@@ -4,6 +4,11 @@ export function isJournalDate(value) {
   return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
 }
 
+export function mealTimestampForDay(day, timestamp = new Date().toISOString()) {
+  const utcTime = new Date(timestamp).toISOString().slice(11);
+  return `${day}T${utcTime}`;
+}
+
 function fixedHundredths(value) {
   return `${Math.floor(value / 100)}.${String(value % 100).padStart(2, '0')}`;
 }

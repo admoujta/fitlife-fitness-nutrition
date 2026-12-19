@@ -254,3 +254,29 @@ test('invalid token responses and unavailable secure storage surface explicit er
     message: 'Secure session storage is unavailable.',
   });
 });
+
+test('session detection restores storage once without sending a private request', async () => {
+  const empty = buildClient(() => assert.fail('unexpected request'));
+  assert.equal(await empty.hasSession(), false);
+  const restored = buildClient(() => assert.fail('unexpected request'), { initialRefresh: tokens.refresh });
+  assert.deepEqual(await Promise.all([restored.hasSession(), restored.hasSession()]), [true, true]);
+  await restored.clearSession();
+  assert.equal(await restored.hasSession(), false);
+  assert.equal(restored.requests.length, 0);
+});
+
+test('a failed session restore can be retried without logging out', async () => {
+  let available = false;
+  const client = buildClient(() => assert.fail('unexpected request'), {
+    tokenStore: {
+      async read() {
+        if (!available) throw new Error('unavailable');
+        return tokens.refresh;
+      },
+      async clear() { assert.fail('unexpected logout'); },
+    },
+  });
+  await assert.rejects(client.hasSession(), { code: 'storage_error' });
+  available = true;
+  assert.equal(await client.hasSession(), true);
+});

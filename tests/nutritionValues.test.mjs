@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import {
-  isJournalDate, nutritionErrorMessage, parsePortion, previewMacros,
+  isJournalDate, mealTimestampForDay, nutritionErrorMessage, parsePortion, previewMacros,
 } from '../src/screens/nutrition/nutritionValues.js';
 
 test('validates calendar dates before loading or saving the journal', () => {
@@ -52,4 +52,11 @@ test('displays authentication, field and network errors from the shared Axios cl
   assert.equal(nutritionErrorMessage({ code: 'timeout', message: 'The API timed out.' }, fallback),
     'The API timed out.');
   assert.equal(nutritionErrorMessage(undefined, fallback), fallback);
+});
+
+test('moving a meal keeps its UTC time on the selected day', () => {
+  assert.equal(
+    mealTimestampForDay('2026-12-17', '2026-12-15T00:05:02.350Z'),
+    '2026-12-17T00:05:02.350Z',
+  );
 });

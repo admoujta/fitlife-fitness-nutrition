@@ -6,14 +6,13 @@ import { ApiError } from './apiErrors.js';
  * @typedef {'breakfast' | 'lunch' | 'dinner' | 'snack'} MealType
  * @typedef {string} JournalDate Date in YYYY-MM-DD format.
  * @typedef {string} DecimalText Decimal with two places in JSON.
- * @typedef {{ id: NutritionId, name: string, calories_per_100g: DecimalText,
+ * @typedef {{ id: NutritionId, name: string, display_name_fr?: string, source_reference?: string, calories_per_100g: DecimalText,
  *   protein_per_100g: DecimalText, carbs_per_100g: DecimalText, fat_per_100g: DecimalText }} Food
- * @typedef {{ food: NutritionId, meal_type: MealType, quantity_grams: DecimalText,
+ * @typedef {{ food: NutritionId, meal_type: MealType, quantity_grams: DecimalText | number,
  *   consumed_at?: string }} MealPayload
- * @typedef {{ calories: DecimalText, protein: DecimalText, carbs: DecimalText,
- *   fat: DecimalText }} Macros
- * @typedef {Macros & MealPayload & { id: NutritionId, food_name: string,
- *   consumed_at: string }} MealEntry
+ * @typedef {{ calories: number, protein: number, carbs: number, fat: number }} Macros
+ * @typedef {Macros & { id: NutritionId, food: NutritionId, food_name: string, food_name_fr?: string,
+ *   meal_type: MealType, quantity_grams: DecimalText, consumed_at: string }} MealEntry
  * @typedef {{ date: JournalDate, entries_count: number, totals: Macros }} DailySummary
  */
 
@@ -35,6 +34,24 @@ export async function searchFoods(search = '', signal) {
     signal,
   });
   return readList(data);
+}
+
+/** @param {AbortSignal} [signal] @returns {Promise<Food[]>} */
+export async function getRecentFoods(signal) {
+  const { data } = await api.get('nutrition/foods/recent/', { signal });
+  return readList(data);
+}
+
+/** @param {AbortSignal} [signal] @returns {Promise<Food[]>} */
+export async function getFavoriteFoods(signal) {
+  const { data } = await api.get('nutrition/foods/favorites/', { signal });
+  return readList(data);
+}
+
+/** @param {number} id @param {boolean} favorite */
+export async function setFoodFavorite(id, favorite) {
+  if (favorite) await api.put(`nutrition/foods/${id}/favorite/`, {});
+  else await api.delete(`nutrition/foods/${id}/favorite/`);
 }
 
 /** @param {NutritionId} id @param {AbortSignal} [signal] @returns {Promise<Food>} */

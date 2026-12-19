@@ -67,10 +67,17 @@ class NutritionPermissionAndApiTests(APITestCase):
         self.assertEqual(response.headers["Content-Type"], "application/json")
         data = response.json()
         self.assertEqual(data["quantity_grams"], "150.00")
-        self.assertEqual(
-            [data[key] for key in ("calories", "protein", "carbs", "fat")],
-            ["180.00", "15.00", "30.00", "4.50"],
-        )
+        expected = {
+            "calories": Decimal("180.00"),
+            "protein": Decimal("15.00"),
+            "carbs": Decimal("30.00"),
+            "fat": Decimal("4.50"),
+        }
+        for key, value in expected.items():
+            with self.subTest(macro=key):
+                self.assertIsInstance(response.data[key], Decimal)
+                self.assertEqual(response.data[key], value)
+                self.assertEqual(data[key], float(value))
         entry = MealEntry.objects.get(pk=data["id"])
         self.assertEqual(entry.quantity_grams, Decimal("150.00"))
         self.assertEqual(entry.user_id, self.user.pk)
@@ -110,6 +117,7 @@ class NutritionPermissionAndApiTests(APITestCase):
         result = self.client.get(self.foods, {"search": " TEST "}).json()
         self.assertEqual(result, [{
             "id": self.food.pk, "name": "Test food", "calories_per_100g": "120.00",
+            "display_name_fr": "", "source_reference": "",
             "protein_per_100g": "10.00", "carbs_per_100g": "20.00", "fat_per_100g": "3.00",
         }])
         self.assertEqual(self.client.get(self.foods, {"search": "missing"}).json(), [])
@@ -125,7 +133,7 @@ class NutritionPermissionAndApiTests(APITestCase):
         self.assertEqual(self.client.get(self.summary).json(), {
             "date": timezone.localdate().isoformat(),
             "entries_count": 0,
-            "totals": dict.fromkeys(("calories", "protein", "carbs", "fat"), "0.00"),
+            "totals": dict.fromkeys(("calories", "protein", "carbs", "fat"), 0.0),
         })
 
     def test_cannot_list_other_users_entries(self):
@@ -162,20 +170,31 @@ class NutritionPermissionAndApiTests(APITestCase):
         self.assertEqual(data["consumed_at"], timestamp)
         self.assertEqual(
             [data[key] for key in ("calories", "protein", "carbs", "fat")],
-            ["60.00", "5.00", "10.00", "1.50"],
+            [60.0, 5.0, 10.0, 1.5],
         )
         self.assertEqual(MealEntry.objects.get(pk=created["id"]).quantity_grams, Decimal("50"))
         self.assertEqual(self.client.delete(url).status_code, status.HTTP_204_NO_CONTENT)
         self.assertFalse(MealEntry.objects.filter(pk=created["id"]).exists())
 
     def test_summary_counts_only_current_user(self):
-        self.make_entry(self.user)
-        self.make_entry(self.other)
-        response = self.client.get(self.summary)
+        entry = self.make_entry(self.user)
+        self.make_entry(self.other, consumed_at=entry.consumed_at)
+        day = timezone.localdate(entry.consumed_at).isoformat()
+        response = self.client.get(self.summary, {"date": day})
         self.assertEqual(response.status_code, status.HTTP_200_OK)
-        self.assertEqual(response.json()["entries_count"], 1)
-        self.assertEqual(response.json()["totals"], {
-            "calories": "120.00", "protein": "10.00", "carbs": "20.00", "fat": "3.00",
+        self.assertEqual(response.data["entries_count"], 1)
+        expected = {
+            "calories": Decimal("120.00"),
+            "protein": Decimal("10.00"),
+            "carbs": Decimal("20.00"),
+            "fat": Decimal("3.00"),
+        }
+        self.assertEqual(response.data["totals"], expected)
+        self.assertTrue(all(isinstance(total, Decimal) for total in response.data["totals"].values()))
+        self.assertEqual(response.json(), {
+            "date": day,
+            "entries_count": 1,
+            "totals": {key: float(value) for key, value in expected.items()},
         })
 
     def test_day_boundaries_and_rounded_totals(self):
@@ -189,11 +208,11 @@ class NutritionPermissionAndApiTests(APITestCase):
         query = {"date": day.date().isoformat()}
         journal = self.client.get(self.entries, query).json()
         self.assertEqual([entry["id"] for entry in journal], [entry.pk for entry in reversed(entries)])
-        self.assertEqual(journal[1]["fat"], "0.05")
+        self.assertEqual(journal[1]["fat"], 0.05)
         summary = self.client.get(self.summary, query).json()
         self.assertEqual(summary["entries_count"], 2)
         self.assertEqual(summary["totals"], {
-            "calories": "2.04", "protein": "0.17", "carbs": "0.34", "fat": "0.06",
+            "calories": 2.04, "protein": 0.17, "carbs": 0.34, "fat": 0.06,
         })
 
     def test_invalid_and_impossible_query_dates_return_json_errors(self):

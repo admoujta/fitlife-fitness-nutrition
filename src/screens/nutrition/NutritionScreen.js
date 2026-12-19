@@ -1,262 +1,552 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { router, useLocalSearchParams } from 'expo-router';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { useFitTheme } from '../../context/ThemeContext';
+import { View } from 'react-native';
 import FoodResult from '../../components/nutrition/FoodResult';
 import MealEntryCard from '../../components/nutrition/MealEntryCard';
 import {
-  searchFoods, getFood, getMealEntries, getDailySummary,
-  createMealEntry, updateMealEntry, deleteMealEntry,
+  Button,
+  Card,
+  Chips,
+  Columns,
+  EmptyState,
+  ErrorState,
+  Feedback,
+  Icon,
+  IconButton,
+  Input,
+  Metric,
+  PageIntro,
+  Counter,
+  Screen,
+  SectionHeader,
+  Sheet,
+  Skeleton,
+  SuccessToast,
+  T,
+  row,
+} from '../../components/ui';
+import { CircularProgress, MacroChart } from '../../components/charts';
+import { useConfirm } from '../../components/ui/Confirm';
+import { dayLabel, number, shiftDay, todayUTC } from '../../constants/format';
+import { useMutation, uiError } from '../../hooks/useMutation';
+import { getGoals } from '../../services/dashboardService';
+import {
+  searchFoods,
+  getRecentFoods,
+  getFavoriteFoods,
+  setFoodFavorite,
+  getFood,
+  getMealEntries,
+  getDailySummary,
+  createMealEntry,
+  updateMealEntry,
+  deleteMealEntry,
 } from '../../services/nutritionService';
-import { isJournalDate, nutritionErrorMessage, parsePortion, previewMacros } from './nutritionValues';
+import { isJournalDate, mealTimestampForDay, parsePortion, previewMacros } from './nutritionValues';
+import useDashboardLoad from '../dashboard/useDashboardLoad';
 
-const TYPES = ['breakfast', 'lunch', 'dinner', 'snack'];
+const categories = [
+  ['Tous', null],
+  [
+    'Fruits',
+    /^(pomme crue|banane|orange|poire|fraise|myrtille|raisin|pastèque|avocat|dattes|figues|mangue|pêche|kiwi|citron)/i,
+  ],
+  [
+    'Légumes',
+    /^(tomate|concombre|carotte|brocoli|épinards|laitue|oignon|poivron|courgette|aubergine|chou|champignons)/i,
+  ],
+  [
+    'Féculents',
+    /^(riz|pâtes|couscous|avoine|pain|quinoa|boulgour|patate|pomme de terre|lentilles|pois|haricots)/i,
+  ],
+  ['Viandes et poissons', /^(blanc de|bœuf|saumon|thon|sardines)/i],
+  ['Œufs et laitages', /^(œuf|lait |yaourt|cheddar|mozzarella|babeurre)/i],
+  ['Boissons', /^(eau|café|thé|jus)/i],
+];
+const MEALS = [
+  { value: 'breakfast', label: 'Petit-déjeuner', icon: 'sunny-outline' },
+  { value: 'lunch', label: 'Déjeuner', icon: 'restaurant-outline' },
+  { value: 'dinner', label: 'Dîner', icon: 'moon-outline' },
+  { value: 'snack', label: 'Collation', icon: 'nutrition-outline' },
+];
 
 export default function NutritionScreen() {
-  const [request, setRequest] = useState(() => ({ date: new Date().toISOString().slice(0, 10) }));
-  const [journal, setJournal] = useState(null);
-  const [catalogue, setCatalogue] = useState(null);
-  const [search, setSearch] = useState('');
+  const params = useLocalSearchParams();
+  const { theme } = useFitTheme();
+  const confirmAction = useConfirm();
+  const [date, setDate] = useState(todayUTC);
+  const [visible, setVisible] = useState(false);
+  const [editing, setEditing] = useState(null);
   const [food, setFood] = useState(null);
+  const [category, setCategory] = useState(0);
+  const [limit, setLimit] = useState(12);
+  const [search, setSearch] = useState('');
   const [grams, setGrams] = useState('100');
+  const [mealDate, setMealDate] = useState(date);
   const [mealType, setMealType] = useState('breakfast');
-  const [editingId, setEditingId] = useState(null);
-  const [saving, setSaving] = useState(false);
-  const [formError, setFormError] = useState('');
+  const [catalogue, setCatalogue] = useState(null);
+  const [recent, setRecent] = useState([]);
+  const [favorites, setFavorites] = useState([]);
+  const [browseMode, setBrowseMode] = useState('all');
+  const [searchRevision, setSearchRevision] = useState(0);
   const editRequest = useRef(null);
-  const writePending = useRef(false);
-  const { date } = request;
-  const validDate = isJournalDate(date);
-  const activeJournal = journal?.request === request ? journal : null;
-  const activeCatalogue = catalogue?.search === search ? catalogue : null;
-  const entries = activeJournal?.entries ?? [];
-  const summary = activeJournal?.summary;
-  const loading = validDate && !activeJournal;
+  const action = useMutation();
+  const setActionError = action.setError;
+  const [success, setSuccess] = useState('');
+
+  const load = useCallback(
+    async (signal) => {
+      const [entries, nutrition, goals] = await Promise.allSettled([
+        getMealEntries(date, signal),
+        getDailySummary(date, signal),
+        getGoals(signal),
+      ]);
+      return { date, entries, nutrition, goals };
+    },
+    [date],
+  );
+  const { data, loading: fetching, error, refresh } = useDashboardLoad(load);
+  // The heading can change one frame before the next journal request starts.
+  const loading = fetching || (data != null && data.date !== date);
+  const entries = data?.entries.status === 'fulfilled' ? data.entries.value : null;
+  const summary = data?.nutrition.status === 'fulfilled' ? data.nutrition.value : null;
+  const goal = data?.goals.status === 'fulfilled' ? data.goals.value : null;
   const portion = parsePortion(grams);
   const preview = food && portion ? previewMacros(food, portion) : null;
 
-  useEffect(() => {
-    if (!isJournalDate(request.date)) return undefined;
-    const controller = new AbortController();
-    const { signal } = controller;
-    Promise.all([getMealEntries(request.date, signal), getDailySummary(request.date, signal)])
-      .then(([entries, summary]) => {
-        if (!signal.aborted) setJournal({ request, entries, summary });
-      })
-      .catch((error) => {
-        if (signal.aborted) return;
-        controller.abort();
-        setJournal({ request, error: nutritionErrorMessage(error, 'Could not load the journal.') });
-      });
-    return () => controller.abort();
-  }, [request]);
+  const startMeal = useCallback(
+    (type = 'breakfast', day = date) => {
+      editRequest.current?.abort();
+      setEditing(null);
+      setFood(null);
+      setSearch('');
+      setGrams('100');
+      setBrowseMode('all');
+      setCategory(0);
+      setLimit(12);
+      setSuccess('');
+      setMealDate(day);
+      setMealType(type);
+      setActionError('');
+      setVisible(true);
+    },
+    [date, setActionError],
+  );
 
   useEffect(() => {
+    if (params.addRequest) {
+      const timer = setTimeout(() => {
+        startMeal('breakfast', todayUTC());
+        router.setParams({ addRequest: undefined });
+      }, 0);
+      return () => clearTimeout(timer);
+    }
+  }, [params.addRequest, startMeal]);
+
+  useEffect(() => {
+    if (!visible || food || browseMode !== 'all') return;
     const controller = new AbortController();
-    const { signal } = controller;
     const timer = setTimeout(async () => {
       try {
-        const foods = await searchFoods(search, signal);
-        if (!signal.aborted) setCatalogue({ search, foods });
-      } catch (error) {
-        if (!signal.aborted) {
-          setCatalogue({ search, error: nutritionErrorMessage(error, 'Could not load the catalogue.') });
-        }
+        const result = await searchFoods(search, controller.signal);
+        if (!controller.signal.aborted) setCatalogue({ search, revision: searchRevision, items: result });
+      } catch (e) {
+        if (!controller.signal.aborted)
+          setCatalogue({ search, revision: searchRevision, error: uiError(e, 'Catalogue indisponible.') });
       }
-    }, 250);
+    }, 180);
     return () => {
       clearTimeout(timer);
       controller.abort();
     };
-  }, [search]);
+  }, [visible, food, search, searchRevision, browseMode]);
 
+  useEffect(() => {
+    if (!visible) return;
+    const controller = new AbortController();
+    getRecentFoods(controller.signal)
+      .then((items) => {
+        if (!controller.signal.aborted) setRecent(items);
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setRecent([]);
+      });
+    getFavoriteFoods(controller.signal)
+      .then((items) => {
+        if (!controller.signal.aborted) setFavorites(items);
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setFavorites([]);
+      });
+    return () => controller.abort();
+  }, [visible]);
   useEffect(() => () => editRequest.current?.abort(), []);
 
-  function refresh() {
-    setRequest((current) => ({ date: current.date }));
-  }
-
-  function chooseFood(value) {
+  function close() {
+    if (action.busy) return;
     editRequest.current?.abort();
-    setFood(value);
+    setVisible(false);
   }
 
-  function resetForm() {
-    chooseFood(null);
-    setGrams('100');
-    setMealType('breakfast');
-    setEditingId(null);
-    setSearch('');
-    setFormError('');
-  }
-
-  function changeDate(value) {
-    if (value === date) return;
-    if (editingId) resetForm();
-    setRequest({ date: value });
-  }
-
-  async function mutate(write, fallback) {
-    if (writePending.current) return;
-    writePending.current = true;
-    setSaving(true);
-    setFormError('');
-    try {
-      await write();
-      refresh();
-    } catch (error) {
-      setFormError(nutritionErrorMessage(error, fallback));
-    } finally {
-      writePending.current = false;
-      setSaving(false);
-    }
-  }
-
-  async function save() {
-    if (!food?.id) {
-      setFormError('Choose a food from the catalogue.');
-      return;
-    }
-    if (!portion) {
-      setFormError('Enter 0.01 to 100000 grams, with up to two decimal places.');
-      return;
-    }
-    if (!validDate) {
-      setFormError('Enter a valid date in YYYY-MM-DD format.');
-      return;
-    }
-
-    await mutate(async () => {
-      const payload = { food: food.id, meal_type: mealType, quantity_grams: portion.decimal };
-      if (editingId) {
-        await updateMealEntry(editingId, payload);
-      } else {
-        const utcTime = new Date().toISOString().slice(11);
-        await createMealEntry({ ...payload, consumed_at: `${date}T${utcTime}` });
-      }
-      resetForm();
-    }, 'Could not save the meal.');
-  }
-
-  async function edit(entry) {
-    if (writePending.current) return;
-    chooseFood(null);
+  function edit(entry) {
+    editRequest.current?.abort();
     const controller = new AbortController();
     editRequest.current = controller;
-    setEditingId(entry.id);
+    setSuccess('');
+    setCategory(0);
+    setBrowseMode('all');
+    setEditing(entry);
+    setFood(null);
+    setSearch(entry.food_name_fr || entry.food_name);
     setGrams(String(entry.quantity_grams));
+    setMealDate(entry.consumed_at.slice(0, 10));
     setMealType(entry.meal_type);
-    setSearch(entry.food_name);
-    setFormError('');
-    try {
-      const selected = await getFood(entry.food, controller.signal);
-      if (!controller.signal.aborted) setFood(selected);
-    } catch (error) {
-      if (!controller.signal.aborted) {
-        setFormError(nutritionErrorMessage(error, 'Could not load this food.'));
-      }
+    action.setError('');
+    setVisible(true);
+    getFood(entry.food, controller.signal)
+      .then((selected) => {
+        if (!controller.signal.aborted) setFood(selected);
+      })
+      .catch((e) => {
+        if (!controller.signal.aborted) action.setError(uiError(e, 'Aliment indisponible.'));
+      });
+  }
+
+  function chooseFood(selected) {
+    editRequest.current?.abort();
+    setFood(selected);
+    action.setError('');
+  }
+
+  function toggleFavorite() {
+    const exists = favorites.some((item) => item.id === food.id);
+    action.run(async () => {
+      await setFoodFavorite(food.id, !exists);
+      setFavorites((current) =>
+        exists ? current.filter((item) => item.id !== food.id) : [...current, food],
+      );
+    }, 'Impossible de modifier le favori.');
+  }
+
+  function save() {
+    if (!food || !portion || !isJournalDate(mealDate) || mealDate > todayUTC()) {
+      action.setError('Choisis un aliment, une quantité de 0,01 à 100 000 g et une date valide.');
+      return;
     }
+    action.run(async () => {
+      const payload = {
+        food: food.id,
+        meal_type: mealType,
+        quantity_grams: portion.decimal,
+        consumed_at: mealTimestampForDay(mealDate, editing?.consumed_at),
+      };
+      if (editing) await updateMealEntry(editing.id, payload);
+      else await createMealEntry(payload);
+      setVisible(false);
+      setSuccess(editing ? 'Repas modifié.' : 'Repas enregistré.');
+      if (mealDate === date) refresh();
+      else setDate(mealDate);
+    });
   }
 
   function remove(entry) {
-    if (writePending.current) return;
-    Alert.alert('Delete meal', `Delete ${entry.food_name}?`, [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Delete',
-        style: 'destructive',
-        onPress: () => mutate(async () => {
+    confirmAction(
+      'Supprimer cet aliment ?',
+      'Il sera retiré du journal alimentaire.',
+      'Supprimer',
+      () =>
+        action.run(async () => {
           await deleteMealEntry(entry.id);
-          if (editingId === entry.id) resetForm();
-        }, 'Could not delete this meal.'),
-      },
-    ]);
+          setSuccess('Repas supprimé.');
+          refresh();
+        }),
+      true,
+    );
   }
 
+  function changeDate(offset) {
+    setDate(shiftDay(date, offset));
+    setSuccess('');
+  }
+
+  const activeCatalogue =
+    catalogue?.search === search && catalogue.revision === searchRevision ? catalogue : null;
+  const matches =
+    browseMode === 'all'
+      ? activeCatalogue?.items || []
+      : (browseMode === 'recent' ? recent : favorites).filter((item) =>
+          (item.display_name_fr + ' ' + item.name).toLowerCase().includes(search.trim().toLowerCase()),
+        );
+  const suggested = category
+    ? matches.filter((item) => categories[category][1].test(item.display_name_fr || item.name))
+    : matches;
+  const calories = summary?.totals.calories;
+  const target = goal?.daily_calorie_target;
+
   return (
-    <ScrollView style={styles.page} contentContainerStyle={styles.content}>
-      <Text style={styles.title}>Nutrition & Calories</Text>
-      <Text style={styles.muted}>Daily food journal</Text>
-      <View style={styles.panel}>
-        <Text style={styles.label}>Date in UTC (YYYY-MM-DD)</Text>
-        <TextInput style={styles.input} value={date} onChangeText={changeDate} editable={!saving} placeholder="YYYY-MM-DD" />
-        {summary && <View style={styles.summary}>
-          <Text style={styles.kcal}>{summary.totals.calories} kcal</Text>
-          <Text style={styles.macro}>Protein {summary.totals.protein} g</Text>
-          <Text style={styles.macro}>Carbs {summary.totals.carbs} g</Text>
-          <Text style={styles.macro}>Fat {summary.totals.fat} g</Text>
-        </View>}
-      </View>
-      <View style={styles.panel}>
-        <Text style={styles.heading}>{editingId ? 'Edit meal' : 'Add meal'}</Text>
-        <TextInput
-          style={styles.input}
-          value={search}
-          onChangeText={(value) => { setSearch(value); chooseFood(null); }}
-          editable={!saving}
-          placeholder="Search foods..."
-        />
-        {activeCatalogue?.error && <Text style={styles.error}>{activeCatalogue.error}</Text>}
-        {activeCatalogue?.foods?.length === 0 && <Text style={styles.empty}>No foods found.</Text>}
-        {activeCatalogue?.foods?.slice(0, 8).map(item => (
-          <FoodResult key={item.id} food={item} onSelect={chooseFood} disabled={saving} />
-        ))}
-        {food && <Text style={styles.selected}>Selected: {food.name}</Text>}
-        <Text style={styles.label}>Portion in grams</Text>
-        <TextInput style={styles.input} value={grams} onChangeText={setGrams} editable={!saving} keyboardType="decimal-pad" />
-        <Text style={styles.label}>Meal type</Text>
-        <View style={styles.types}>{TYPES.map(type =>
-          <Pressable key={type} disabled={saving} onPress={() => setMealType(type)} style={[styles.chip, mealType === type && styles.active]}>
-            <Text style={[styles.chipText, mealType === type && styles.activeText]}>{type}</Text>
-          </Pressable>
-        )}</View>
-        {preview && <Text style={styles.preview}>Preview: {preview.kcal} kcal · P {preview.protein} g · C {preview.carbs} g · F {preview.fat} g</Text>}
-        <Pressable style={styles.button} onPress={save} disabled={saving}>
-          <Text style={styles.buttonText}>{saving ? 'Saving...' : editingId ? 'Update meal' : 'Add meal'}</Text>
-        </Pressable>
-        {editingId && <Pressable disabled={saving} onPress={resetForm}><Text style={styles.cancel}>Cancel edit</Text></Pressable>}
-      </View>
-      <View style={styles.panel}>
-        <Text style={styles.heading}>Your meals</Text>
-        {loading && <ActivityIndicator size="large" color="#147D59" />}
-        {!validDate && <Text style={styles.error}>Enter a valid date in YYYY-MM-DD format.</Text>}
-        {activeJournal?.error && <Text style={styles.error}>{activeJournal.error}</Text>}
-        {activeJournal?.entries?.length === 0 && (
-          <Text style={styles.empty}>No meals recorded for this day.</Text>
+    <>
+      <Screen refreshing={loading} onRefresh={refresh}>
+        <PageIntro title="Nutrition" />
+        <View>
+          <View style={row}>
+            <IconButton
+              icon="chevron-back"
+              label="Jour précédent"
+              onPress={() => changeDate(-1)}
+              disabled={action.busy}
+            />
+            <View style={{ flex: 1, alignItems: 'center' }}>
+              <T kind="label">{dayLabel(date)}</T>
+              {date === todayUTC() && (
+                <T kind="small" color="muted">
+                  Aujourd’hui · UTC
+                </T>
+              )}
+            </View>
+            <IconButton
+              icon="chevron-forward"
+              label="Jour suivant"
+              onPress={() => changeDate(1)}
+              disabled={date >= todayUTC() || action.busy}
+            />
+          </View>
+          {date !== todayUTC() && (
+            <Button
+              label="Revenir à aujourd’hui"
+              secondary
+              disabled={action.busy}
+              onPress={() => setDate(todayUTC())}
+            />
+          )}
+        </View>
+        {loading ? (
+          <Skeleton height={200} />
+        ) : (
+          <>
+            <Columns>
+              <Card gradient={[theme.energy + '24', theme.surface, theme.goals + '10']}>
+                <SectionHeader title="Résumé calorique" />
+                {summary ? (
+                  <View style={row}>
+                    <CircularProgress color="energy" size={132} value={calories} target={target}>
+                      <Counter value={calories} />
+                      <T color="energy" kind="label">
+                        kcal
+                      </T>
+                    </CircularProgress>
+                    <View style={{ flex: 1, gap: 12 }}>
+                      <Metric label="Objectif" value={number(target, 0)} unit="kcal" />
+                      <Metric
+                        label={target && calories > target ? 'Dépassement' : 'Restantes'}
+                        value={target ? number(Math.abs(target - calories), 0) : null}
+                        unit="kcal"
+                      />
+                    </View>
+                  </View>
+                ) : (
+                  <ErrorState message="Résumé indisponible." retry={refresh} />
+                )}
+                {summary?.entries_count === 0 && (
+                  <T color="muted" kind="small">
+                    Aucun repas enregistré ce jour.
+                  </T>
+                )}
+                {data?.goals.status === 'rejected' && (
+                  <T color="muted" kind="small">
+                    Objectif indisponible.
+                  </T>
+                )}
+              </Card>
+              <Card>
+                <SectionHeader title="Macronutriments" detail="Grammes et part énergétique des macros" />
+                {summary ? (
+                  <MacroChart totals={summary.totals} />
+                ) : (
+                  <ErrorState message="Données indisponibles." retry={refresh} />
+                )}
+              </Card>
+            </Columns>
+            <Button
+              label="Ajouter un aliment"
+              accent="energy"
+              icon="add-outline"
+              onPress={() => startMeal()}
+              disabled={action.busy}
+            />
+            <SuccessToast message={success} clear={setSuccess} />
+            <Feedback message={!visible ? action.error : ''} error />
+            {error || !entries ? (
+              <ErrorState message="Journal indisponible." retry={refresh} />
+            ) : (
+              <>
+                <SectionHeader
+                  title="Mes repas"
+                  detail={`${entries.length} aliment${entries.length > 1 ? 's enregistrés' : ' enregistré'}`}
+                />
+                {MEALS.map((meal) => {
+                  const items = entries.filter((entry) => entry.meal_type === meal.value);
+                  const total = items.reduce((sum, entry) => sum + entry.calories, 0);
+                  return (
+                    <Card key={meal.value}>
+                      <View style={row}>
+                        <Icon name={meal.icon} color="energy" />
+                        <View style={{ flex: 1 }}>
+                          <T kind="section">{meal.label}</T>
+                          <T color="muted" kind="small">
+                            {items.length ? `${number(total)} kcal` : 'Aucun aliment'}
+                          </T>
+                        </View>
+                        <IconButton
+                          icon="add-outline"
+                          label={`Ajouter à ${meal.label}`}
+                          onPress={() => startMeal(meal.value)}
+                          disabled={action.busy}
+                        />
+                      </View>
+                      {items.map((entry) => (
+                        <MealEntryCard
+                          key={entry.id}
+                          entry={entry}
+                          onEdit={edit}
+                          onDelete={remove}
+                          disabled={action.busy}
+                        />
+                      ))}
+                    </Card>
+                  );
+                })}
+              </>
+            )}
+          </>
         )}
-        {entries.map(entry => (
-          <MealEntryCard key={entry.id} entry={entry} onEdit={edit} onDelete={remove} disabled={saving} />
-        ))}
-      </View>
-      {!!formError && <Text style={styles.error}>{formError}</Text>}
-      <Pressable onPress={refresh} disabled={!validDate || saving}>
-        <Text style={styles.refresh}>Refresh</Text>
-      </Pressable>
-    </ScrollView>
+      </Screen>
+      <Sheet title={editing ? 'Modifier le repas' : 'Ajouter un aliment'} visible={visible} onClose={close}>
+        {food ? (
+          <Card tone="surfaceAlt">
+            <View style={row}>
+              <View style={{ flex: 1 }}>
+                <T kind="section">{food.display_name_fr || food.name}</T>
+              </View>
+              <IconButton
+                icon={favorites.some((item) => item.id === food.id) ? 'heart' : 'heart-outline'}
+                label="Modifier le favori"
+                onPress={toggleFavorite}
+                disabled={action.busy}
+              />
+            </View>
+            <Button
+              label="Changer d’aliment"
+              secondary
+              onPress={() => {
+                setFood(null);
+                setSearch('');
+              }}
+              disabled={action.busy}
+            />
+            <T color="muted" kind="small">
+              {number(food.calories_per_100g)} kcal / 100 g{' '}
+              {food.source_reference ? `· ${food.source_reference}` : ''}
+            </T>
+          </Card>
+        ) : (
+          <>
+            <Input
+              label="Rechercher un aliment"
+              placeholder="Pomme, couscous, poulet…"
+              value={search}
+              onChangeText={setSearch}
+              editable={!action.busy}
+            />
+            <Chips
+              values={[
+                { value: 'all', label: 'Catalogue' },
+                { value: 'recent', label: 'Récents' },
+                { value: 'favorites', label: 'Favoris' },
+              ]}
+              value={browseMode}
+              onChange={setBrowseMode}
+            />
+            <Chips
+              horizontal
+              accent="energy"
+              values={categories.map(([label], value) => ({ label, value }))}
+              value={category}
+              onChange={(value) => {
+                setCategory(value);
+                setLimit(12);
+              }}
+            />
+            {browseMode === 'all' && activeCatalogue?.error && (
+              <ErrorState
+                message={activeCatalogue.error}
+                retry={() => setSearchRevision((value) => value + 1)}
+              />
+            )}
+            {browseMode === 'all' && !activeCatalogue && <Skeleton height={72} />}
+            {(browseMode !== 'all' || activeCatalogue?.items) && !suggested.length && (
+              <EmptyState
+                title="Aucun aliment trouvé"
+                message="Essaie un autre mot-clé."
+                icon="search-outline"
+              />
+            )}
+            {suggested.slice(0, limit).map((item) => (
+              <FoodResult key={item.id} food={item} onSelect={chooseFood} disabled={action.busy} />
+            ))}
+            {suggested.length > limit && (
+              <Button secondary label="Voir plus" onPress={() => setLimit(limit + 12)} />
+            )}
+          </>
+        )}
+        {food && (
+          <>
+            <Input
+              label="Quantité en grammes"
+              value={grams}
+              onChangeText={setGrams}
+              keyboardType="decimal-pad"
+              editable={!action.busy}
+            />
+            <Chips
+              accent="energy"
+              values={['50', '100', '150', '200'].map((value) => ({ value, label: value + ' g' }))}
+              value={grams}
+              onChange={setGrams}
+            />
+            <Input
+              label="Date (AAAA-MM-JJ)"
+              value={mealDate}
+              onChangeText={setMealDate}
+              editable={!action.busy}
+            />
+            <T kind="label">Type de repas</T>
+            <Chips values={MEALS} value={mealType} onChange={setMealType} />
+            {preview && (
+              <Card tone="surfaceAlt">
+                <T kind="section">{number(preview.kcal)} kcal</T>
+                <MacroChart
+                  totals={{
+                    protein: Number(preview.protein),
+                    carbs: Number(preview.carbs),
+                    fat: Number(preview.fat),
+                  }}
+                />
+              </Card>
+            )}
+          </>
+        )}
+        <Feedback message={action.error} error />
+        {food && (
+          <Button
+            accent="energy"
+            label={editing ? 'Enregistrer la modification' : 'Enregistrer le repas'}
+            onPress={save}
+            busy={action.busy}
+            icon="checkmark-outline"
+          />
+        )}
+      </Sheet>
+    </>
   );
 }
-
-const styles = StyleSheet.create({
-  page: { flex: 1, backgroundColor: '#F2F7F4' },
-  content: { padding: 16, paddingBottom: 35 },
-  title: { color: '#12372B', fontSize: 25, fontWeight: '800', marginTop: 8 },
-  muted: { color: '#64748B', marginBottom: 14, marginTop: 4 },
-  panel: { backgroundColor: '#FFFFFF', borderRadius: 14, padding: 14, marginBottom: 13, borderWidth: 1, borderColor: '#E2EBE5' },
-  heading: { color: '#12372B', fontWeight: '800', fontSize: 18, marginBottom: 10 },
-  label: { color: '#475569', marginTop: 8, marginBottom: 5, fontWeight: '600' },
-  input: { backgroundColor: '#F8FAF9', borderWidth: 1, borderColor: '#D8E2DC', borderRadius: 9, padding: 11, color: '#172B25', marginBottom: 7 },
-  summary: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 12, marginTop: 12 },
-  kcal: { color: '#147D59', fontWeight: '800', fontSize: 20 },
-  macro: { color: '#475569', fontSize: 12 },
-  types: { flexDirection: 'row', flexWrap: 'wrap', gap: 7, marginVertical: 8 },
-  chip: { paddingVertical: 8, paddingHorizontal: 10, borderRadius: 18, backgroundColor: '#EDF2EF' },
-  active: { backgroundColor: '#147D59' },
-  chipText: { color: '#475569', textTransform: 'capitalize', fontSize: 12 },
-  activeText: { color: '#FFFFFF', fontWeight: '700' },
-  selected: { color: '#147D59', fontWeight: '700', marginVertical: 6 },
-  preview: { color: '#475569', fontSize: 12, marginVertical: 8 },
-  button: { backgroundColor: '#147D59', borderRadius: 10, padding: 13, alignItems: 'center', marginTop: 8 },
-  buttonText: { color: '#FFFFFF', fontWeight: '800' },
-  cancel: { color: '#64748B', textAlign: 'center', padding: 10 },
-  empty: { color: '#64748B', textAlign: 'center', padding: 16 },
-  error: { color: '#B42318', backgroundColor: '#FEE4E2', borderRadius: 9, padding: 11, marginBottom: 10 },
-  refresh: { color: '#147D59', textAlign: 'center', fontWeight: '700', padding: 12 },
-});
