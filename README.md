@@ -43,6 +43,12 @@ The project is being developed by a **five-member student team** as part of a mo
 Make it simpler to **plan**, **track**, and **review** healthy routines — without turning everyday fitness into a complicated process.
 
 
+## Midnight Neon
+
+[Before and after, setup and design system](docs/fitlife-v2.md) · [API reference](docs/api.md)
+
+The authenticated app opens in dark mode. Use the header to select the light or system theme. The five tabs share the same Axios client and PostgreSQL data.
+
 ## ✦ Features
 
 FitLife is an **in-progress mobile application** with integrated Fitness, Nutrition, Dashboard, Progression and Goals screens backed by Django and PostgreSQL.
@@ -50,9 +56,9 @@ FitLife is an **in-progress mobile application** with integrated Fitness, Nutrit
 | Area | Current implementation | Next step |
 | :--- | :--- | :--- |
 | 🔐 **Account & profile** | Django JWT login, refresh, and `auth/me` endpoints with a login screen | Registration and profile editing (M1) |
-| 🏋️ **Workout tracking** | Exercise catalogue, workout sessions, sets, history and weekly summary | Physical device testing (M2) |
-| 🥗 **Nutrition journal** | Food search, meal CRUD, quantity-based calories/macros and daily totals | Expand the reference food catalogue and validate on a real device (M3) |
-| 📊 **Progress dashboard** | Personal goals, daily nutrition and seven-day calorie chart | Physical device testing (M4) |
+| 🏋️ **Workout tracking** | Exercise filters, live sessions, recovery timer, set history, volume and weekly summary | Physical device testing (M2) |
+| 🥗 **Nutrition journal** | French food search, recent foods, favorites, meal CRUD, calories and macros | Expand the reference food catalogue and validate on a real device (M3) |
+| 📊 **Progress dashboard** | Personal goals, weight, hydration, milestones and 7/30/90-day analytics | Physical device testing (M4) |
 | 💾 **Session handling** | Shared Axios client, automatic JWT refresh, logout and Expo SecureStore on native platforms | Native session restoration testing |
 | 🌐 **REST integration** | Django REST Framework + PostgreSQL with health, JWT, Nutrition, Workouts and Goals APIs | Real-device validation |
 
@@ -218,7 +224,7 @@ Scan the QR code using a compatible Expo Go installation or open an available si
 
 **Current mobile experience:** sign in with an existing Django account, then access the Dashboard, Workouts, Nutrition, Progression and Goals screens. The existing JWT client handles session renewal and logout. Registration and profile editing are part of M1's remaining integration.
 
-**Food catalog:** run `python manage.py seed_reference_foods` from `backend/` to add four USDA reference foods. The command preserves existing records. [Data sources](docs/api.md)
+**Food catalog:** run `python manage.py seed_reference_foods` from `backend/` to import up to 67 USDA reference foods. Run `python manage.py seed_exercises` for 39 exercises. The command preserves existing records. [Data sources](docs/api.md)
 
 ### 5 — Run checks
 
@@ -235,7 +241,7 @@ From the **repository root**:
 ```bash
 npx tsc --noEmit
 npx expo lint
-node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test tests/apiClient.test.mjs
+node --experimental-test-module-mocks --test tests/*.test.mjs
 ```
 
 PR #12 reports **29 passing Django tests**, zero TypeScript/ESLint errors, and **12 passing shared Axios tests**. These results must be reproduced in each contributor's environment. Full mobile device/simulator acceptance is still pending.

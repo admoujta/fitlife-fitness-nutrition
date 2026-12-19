@@ -44,7 +44,7 @@ Le résumé a la forme `{"period":"week","week_start":"YYYY-MM-DD","week_end_exc
 
 Les réponses de validation sont `400`, l’absence ou l’invalidité de JWT donne `401`, les objets absents ou appartenant à un autre compte donnent `404`. Les écritures réussies répondent `200` (PATCH), `201` (POST) ou `204` (DELETE).
 
-Le catalogue se peuple sans supprimer ni modifier les entrées existantes avec `python manage.py seed_exercises`. L’administration Django permet ensuite de maintenir les exercices. Les routes client n’autorisent aucune modification du catalogue.
+Le catalogue se peuple sans écraser les valeurs existantes et complète les traductions manquantes avec `python manage.py seed_exercises`. L’administration Django permet ensuite de maintenir les exercices. Les routes client n’autorisent aucune modification du catalogue.
 
 Pour une base ayant enregistré la version préliminaire de `workouts.0001_initial`, la migration `0002_workoutset_unique_number` adapte les anciennes colonnes et contraintes dans une transaction. Les identifiants, relations, heures de séance et mesures restent conservés. Les horodatages manquants sont initialisés à partir du début ou de la fin de séance, ou de l’heure de migration pour les exercices. Une donnée incompatible avec les contraintes actuelles interrompt la migration afin de permettre sa correction sans perte de lignes.
 
@@ -93,7 +93,7 @@ npx tsc --noEmit
 
 Toutes ces routes utilisent le JWT d’accès. Le client mobile appelle les chemins relatifs à `EXPO_PUBLIC_API_URL`.
 
-Le catalogue initial facultatif se peuple depuis `backend/` avec `python manage.py seed_reference_foods`. Les valeurs correspondent à 100 g de portion comestible, à partir des fiches USDA Standard Reference. Les aliments existants sont préservés.
+Le catalogue initial facultatif se peuple depuis `backend/` avec `python manage.py seed_reference_foods`. Les valeurs correspondent à 100 g de portion comestible, à partir des fiches USDA Standard Reference. Les aliments existants sont préservés. Les nouvelles fiches proviennent du [fichier CSV FoodData Central SR Legacy, avril 2018](https://fdc.nal.usda.gov/fdc-datasets/FoodData_Central_sr_legacy_food_csv_2018-04.zip). Chaque entrée du fichier `backend/nutrition/data/reference_foods.json` porte son identifiant FDC. Les codes USDA 1008, 1003, 1005 et 1004 correspondent respectivement aux kcal, protéines, glucides et lipides. Les quatre références du catalogue historique sont détaillées ci-dessous.
 
 - Pomme crue avec peau, NDB 09003. [Rapport USDA](https://www.ars.usda.gov/ARSUserFiles/80400525/Data/SR27/reports/sr27fg09.pdf#page=60)
 - Banane crue, NDB 09040. [Rapport USDA](https://www.ars.usda.gov/ARSUserFiles/80400525/Data/SR27/reports/sr27fg09.pdf#page=146)
@@ -170,3 +170,25 @@ node --experimental-test-module-mocks --disable-warning=MODULE_TYPELESS_PACKAGE_
 | 3 · Nutrition | Appeler ses routes via `api`. Vérifier côté serveur l’accès aux repas et données nutritionnelles de l’utilisateur. |
 | 4 · Tableau de bord | Appeler ses routes de statistiques et d’objectifs via `api` et traiter les états de disponibilité dans ses écrans. |
 | 5 · Backend et intégration | Maintenir les contrats communs, la configuration PostgreSQL et Django, le client HTTP et les tests partagés. |
+
+## Extensions FitLife V2
+
+Le client envoie le JWT dans `Authorization: Bearer <access>`. Les nouvelles routes de suivi et d’historique sportif exigent ce mécanisme. Les routes Nutrition conservent les permissions DRF du journal. Les lectures et les écritures personnelles sont limitées au compte authentifié. Une ressource privée d’un autre compte renvoie `404`.
+
+| Méthode et chemin sous `/api/` | Comportement |
+| --- | --- |
+| `GET progress/analytics/?days=7` | Accepte 7, 30 ou 90 jours, jour courant inclus. Renvoie `daily`, `totals`, `previous`, `milestones`, `period` et le prénom du compte si renseigné. |
+| `GET`, `PATCH progress/targets/` | Champs facultatifs `daily_water_target_ml` (150 à 10 000) et `target_weight_kg` (1 à 500, deux décimales). La valeur JSON `null` retire une cible. |
+| `GET progress/water/?date=AAAA-MM-JJ` | Liste des prises du jour demandé, aujourd’hui par défaut. |
+| `POST progress/water/` | Enregistre `date` et `amount_ml` (1 à 5 000). |
+| `GET progress/weight/?days=90` | Mesures des 7, 30 ou 90 derniers jours, de la plus récente à la plus ancienne. |
+| `POST progress/weight/` | Enregistre `date` et `weight_kg` (1 à 500, deux décimales). Une seule mesure par jour et par compte. |
+| `GET`, `PUT`, `PATCH`, `DELETE progress/water/{id}/` ou `progress/weight/{id}/` | Consultation, remplacement, modification ou suppression. Les dates futures sont refusées en écriture. |
+| `GET nutrition/foods/recent/` | Les huit derniers aliments distincts du journal. |
+| `GET nutrition/foods/favorites/` | Liste personnelle des favoris. |
+| `PUT`, `DELETE nutrition/foods/{id}/favorite/` | Ajout et retrait idempotents. Envoyer un objet vide pour le PUT. |
+| `GET workouts/exercises/{id}/history/` | Les 30 dernières séances terminées pour cet exercice, avec séries, répétitions, charge maximale et volume calculable. |
+
+Le catalogue sportif accepte aussi `equipment` et regroupe biceps et triceps avec `muscle_group=Arms`. Les deux catalogues cherchent dans les noms anglais et français. Les représentations ajoutent `display_name_fr`, `description_fr` pour les exercices et `source_reference` pour les aliments. Le journal et les séries ajoutent `food_name_fr` et `exercise_name_fr`.
+
+Les journées statistiques sont en UTC. Chaque ligne donne la date, les calories, les trois macros en grammes, le nombre de repas, les séances terminées, la durée en secondes et le volume d’eau en ml. Les calories sont nulles en JSON (`null`) si aucun repas n’a été saisi. Une saisie de zéro kcal entre dans la moyenne. La période précédente est adjacente et de même longueur. Une journée active comporte au moins un repas, une séance terminée ou une prise d’eau. Les objectifs sportifs utilisent la semaine ISO et les séances sont affectées à la date de fin.
