@@ -1,20 +1,20 @@
 import React from 'react';
-import { View } from 'react-native';
+import { Image, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useFitTheme } from '../../context/ThemeContext';
-import { T, Icon, Chip, row } from '../ui';
-import { gradients } from '../../constants/theme';
+import { T, Chip, row } from '../ui';
+import { Reveal } from '../ui/motion';
 import { initials } from '../../screens/auth/accountValues';
 
 export function Brand() {
   return (
     <View style={[row, { gap: 8 }]}>
-      <LinearGradient
-        colors={gradients.primary}
-        style={{ width: 36, height: 36, alignItems: 'center', justifyContent: 'center', borderRadius: 12 }}
-      >
-        <Icon name="pulse" size={25} color="#FFFFFF" />
-      </LinearGradient>
+      <Reveal zoom>
+        <Image
+          source={require('../../../assets/brand/mark.png')}
+          style={{ width: 40, height: 40, borderRadius: 13 }}
+        />
+      </Reveal>
       <T kind="title">
         Fit
         <T kind="title" color="primary">

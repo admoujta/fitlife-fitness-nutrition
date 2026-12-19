@@ -12,6 +12,8 @@ export default function MainNavigator() {
       <Stack screenOptions={{ headerShown: false, animation: reducedMotion ? 'none' : 'default' }}>
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="profil" />
+        <Stack.Screen name="notifications" />
+        <Stack.Screen name="scanner" />
       </Stack>
     </ConfirmProvider>
   );
