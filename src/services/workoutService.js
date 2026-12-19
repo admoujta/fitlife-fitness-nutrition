@@ -70,3 +70,9 @@ export async function updateWorkoutSet(id, payload) {
 export async function deleteWorkoutSet(id) {
   await api.delete(`workouts/sets/${id}/`);
 }
+
+/** @param {number} id @param {AbortSignal} [signal] */
+export async function getExercise(id, signal) {
+  const { data } = await api.get(`workouts/exercises/${id}/`, { signal });
+  return data;
+}

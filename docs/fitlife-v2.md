@@ -24,7 +24,7 @@ docker compose --env-file backend/.env up -d --wait --no-recreate db
 (
   cd backend
   source .venv/bin/activate
-  python manage.py showmigrations nutrition workouts progress
+  python manage.py showmigrations accounts nutrition workouts progress
   python manage.py migrate --plan
   python manage.py migrate
   python manage.py seed_reference_foods
@@ -33,7 +33,7 @@ docker compose --env-file backend/.env up -d --wait --no-recreate db
 FITLIFE_API_PORT=8001 ./scripts/start-dev.sh
 ```
 
-Ouvrir [Expo Web](http://localhost:8081/) puis se connecter avec un compte local. [La santé du backend](http://127.0.0.1:8001/api/health/) reste publique. Sur téléphone physique, configurer une adresse réseau accessible selon les indications du README. Le client de production exige HTTPS.
+Ouvrir [Expo Web](http://localhost:8081/) puis créer un compte ou se connecter avec un compte local. [La santé du backend](http://127.0.0.1:8001/api/health/) reste publique. Sur téléphone physique, configurer une adresse réseau accessible selon les indications du README. Le client de production exige HTTPS.
 
 Les migrations additives `nutrition.0004`, `nutrition.0005`, `progress.0002` et `workouts.0003` conservent les tables historiques. Les commandes de catalogue complètent les traductions vides et préservent les valeurs existantes. Les 67 fiches nutritionnelles proviennent de la [base USDA décrite dans l’API](api.md). Le catalogue inclut notamment semoule de couscous, dattes, sardines, pois chiches et huile d’olive. Les plats composés nécessitent une recette pesée et une source vérifiable avant import.
 
@@ -53,12 +53,12 @@ Les 39 mouvements sont accompagnés de descriptions originales en français. La 
 
 Les composants de `src/components/ui/` gèrent cartes, boutons, formulaires, confirmations et retours de réussite. Les graphiques SVG sont dans `src/components/charts/`. Les animations sont limitées aux interactions, aux chargements et aux transitions. La préférence système de réduction des animations est respectée. Le flou de la navigation utilise une surface teintée de repli sur Android.
 
-Le fournisseur de thème entoure actuellement les écrans connectés. Après livraison du membre 1, harmoniser connexion, inscription et profil en remontant le fournisseur au-dessus de la navigation, puis adopter les champs et boutons communs. Vérifier les parcours de restauration, de déconnexion et de renouvellement JWT sur appareil. Le suivi du poids reste indépendant du profil. Définir une règle explicite avant toute synchronisation.
+Le fournisseur de thème entoure les écrans publics et privés. Le profil s’ouvre depuis l’avatar de l’en-tête et partage les données des cinq onglets. Voir [l’intégration du module 1](auth-integration.md) pour les captures, la migration des profils et les validations de session.
 
 ## Contrôles reproductibles
 
 ```bash
-(cd backend && source .venv/bin/activate && python -m compileall -q workouts nutrition progress config && python manage.py check && python manage.py makemigrations --check --dry-run && python manage.py migrate --check && python manage.py test)
+(cd backend && source .venv/bin/activate && python -m compileall -q accounts core workouts nutrition progress config && python manage.py check && python manage.py makemigrations --check --dry-run && python manage.py migrate --check && python manage.py test)
 node --experimental-test-module-mocks --test tests/*.test.mjs
 npx tsc --noEmit
 npx expo lint

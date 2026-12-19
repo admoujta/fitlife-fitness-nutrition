@@ -1,96 +1,76 @@
-import React, { useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-
-import { COLORS } from '../../constants/theme';
+import React, { useState, useRef } from 'react';
+import { View } from 'react-native';
+import { router } from 'expo-router';
+import { useAuth } from '../../context/AuthContext';
+import { AccountPage, Field } from '../../components/account/AccountUI';
+import { Button, Feedback, PageIntro, T } from '../../components/ui';
 import { authErrorMessage } from './authMessages';
 
-export default function LoginScreen({ onSignIn, onRetry, message }) {
+export default function LoginScreen() {
+  const { signIn } = useAuth();
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const pending = useRef(false);
-
   async function submit() {
     if (pending.current) return;
     if (!username.trim() || !password) {
-      setError('Saisis ton identifiant et ton mot de passe.');
+      setError('Renseigne ton nom d’utilisateur et ton mot de passe.');
       return;
     }
-
     pending.current = true;
     setBusy(true);
     setError('');
     try {
-      await onSignIn({ username: username.trim(), password });
-    } catch (err) {
-      setError(authErrorMessage(err, true));
+      await signIn({ username: username.trim(), password });
+    } catch (e) {
+      setError(authErrorMessage(e, true));
     } finally {
       pending.current = false;
       setBusy(false);
     }
   }
-
   return (
-    <SafeAreaView style={styles.page}>
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-        <View style={styles.card}>
-          <Text style={styles.title}>FitLife</Text>
-          <Text style={styles.subtitle}>Connecte-toi pour retrouver tes données.</Text>
-
-          <Text style={styles.label}>Identifiant</Text>
-          <TextInput
-            style={styles.input}
-            accessibilityLabel="Identifiant"
-            autoCapitalize="none"
-            autoCorrect={false}
-            autoComplete="username"
-            value={username}
-            editable={!busy}
-            onChangeText={setUsername}
-          />
-
-          <Text style={styles.label}>Mot de passe</Text>
-          <TextInput
-            style={styles.input}
-            accessibilityLabel="Mot de passe"
-            secureTextEntry
-            autoComplete="current-password"
-            value={password}
-            editable={!busy}
-            onChangeText={setPassword}
-            onSubmitEditing={submit}
-          />
-
-          {(error || message) ? <Text accessibilityRole="alert" style={styles.error}>{error || message}</Text> : null}
-
-          <Pressable accessibilityRole="button" disabled={busy} style={[styles.button, busy && styles.disabled]} onPress={submit}>
-            {busy ? <ActivityIndicator color={COLORS.white} /> : <Text style={styles.buttonText}>Se connecter</Text>}
-          </Pressable>
-
-          {message && onRetry ? (
-            <Pressable accessibilityRole="button" disabled={busy} onPress={onRetry}>
-              <Text style={styles.retry}>Réessayer la session</Text>
-            </Pressable>
-          ) : null}
-        </View>
-      </ScrollView>
-    </SafeAreaView>
+    <AccountPage back>
+      <View style={{ gap: 8 }}>
+        <T kind="eyebrow" color="primary">
+          Connexion
+        </T>
+        <PageIntro title="Bon retour" subtitle="Retrouve tes séances et tes objectifs." />
+      </View>
+      <Field
+        label="Nom d’utilisateur"
+        icon="at"
+        autoComplete="username"
+        editable={!busy}
+        value={username}
+        onChangeText={(v) => {
+          setUsername(v);
+          setError('');
+        }}
+      />
+      <Field
+        label="Mot de passe"
+        icon="lock-closed-outline"
+        secret
+        autoComplete="current-password"
+        editable={!busy}
+        value={password}
+        onChangeText={(v) => {
+          setPassword(v);
+          setError('');
+        }}
+        onSubmitEditing={submit}
+      />
+      <Feedback message={error} error />
+      <Button label="Se connecter" icon="arrow-forward" busy={busy} onPress={submit} />
+      <Button
+        secondary
+        label="Créer mon compte"
+        disabled={busy}
+        onPress={() => router.replace('/inscription')}
+      />
+    </AccountPage>
   );
 }
-
-const styles = StyleSheet.create({
-  page: { flex: 1, backgroundColor: COLORS.background },
-  content: { flexGrow: 1, justifyContent: 'center', alignItems: 'center', padding: 24 },
-  card: { width: '100%', maxWidth: 420, padding: 24, backgroundColor: COLORS.white, borderRadius: 16, borderWidth: 1, borderColor: COLORS.border },
-  title: { fontSize: 32, fontWeight: '800', color: COLORS.primaryDark },
-  subtitle: { color: COLORS.gray, marginTop: 6, marginBottom: 24 },
-  label: { fontWeight: '600', color: COLORS.primaryDark, marginBottom: 6 },
-  input: { borderWidth: 1, borderColor: COLORS.border, borderRadius: 10, padding: 13, marginBottom: 16, color: COLORS.text },
-  error: { color: COLORS.error, marginBottom: 14 },
-  button: { backgroundColor: COLORS.primary, borderRadius: 10, alignItems: 'center', padding: 14 },
-  buttonText: { color: COLORS.white, fontWeight: '700', fontSize: 16 },
-  retry: { color: COLORS.primary, fontWeight: '600', textAlign: 'center', paddingTop: 16 },
-  disabled: { opacity: 0.6 },
-});

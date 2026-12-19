@@ -45,7 +45,7 @@ Make it simpler to **plan**, **track**, and **review** healthy routines — with
 
 ## Midnight Neon
 
-[Before and after, setup and design system](docs/fitlife-v2.md) · [API reference](docs/api.md)
+[Auth integration and screenshots](docs/auth-integration.md) · [Before and after, setup and design system](docs/fitlife-v2.md) · [API reference](docs/api.md)
 
 The authenticated app opens in dark mode. Use the header to select the light or system theme. The five tabs share the same Axios client and PostgreSQL data.
 
@@ -55,7 +55,7 @@ FitLife is an **in-progress mobile application** with integrated Fitness, Nutrit
 
 | Area | Current implementation | Next step |
 | :--- | :--- | :--- |
-| 🔐 **Account & profile** | Django JWT login, refresh, and `auth/me` endpoints with a login screen | Registration and profile editing (M1) |
+| 🔐 **Account & profile** | Registration, JWT login, personal profile and activity summary | Native device verification |
 | 🏋️ **Workout tracking** | Exercise filters, live sessions, recovery timer, set history, volume and weekly summary | Physical device testing (M2) |
 | 🥗 **Nutrition journal** | French food search, recent foods, favorites, meal CRUD, calories and macros | Expand the reference food catalogue and validate on a real device (M3) |
 | 📊 **Progress dashboard** | Personal goals, weight, hydration, milestones and 7/30/90-day analytics | Physical device testing (M4) |
@@ -69,7 +69,7 @@ FitLife is an **in-progress mobile application** with integrated Fitness, Nutrit
 - **Mobile-first interface**, built with React Native, Expo, JavaScript, and JSX.
 - **Modular development** with clear ownership, reviewable Pull Requests, and shared security infrastructure.
 
-> **Scope note:** The five main screens communicate with the Django APIs, including the cross-module Expo Web workflow. Registration, profile editing and on-device acceptance remain pending.
+> **Scope note:** The five main screens communicate with the Django APIs, including the cross-module Expo Web workflow. Physical device acceptance is pending.
 
 
 ## ✦ Architecture
@@ -77,7 +77,7 @@ FitLife is an **in-progress mobile application** with integrated Fitness, Nutrit
 ```mermaid
 flowchart TD
     U["iOS / Android user"] --> M["React Native + Expo SDK 58"]
-    M --> N["React Navigation"]
+    M --> N["Expo Router"]
     M --> C["Shared Axios API client"]
     C --> T["JWT authentication + refresh"]
     C --> A["Django REST Framework"]
@@ -95,12 +95,12 @@ flowchart TD
 | Layer | Technology | Current role |
 | :--- | :--- | :--- |
 | Mobile | React Native 0.88.2, React 19.3, Expo SDK 58, JavaScript/JSX | Cross-platform mobile app |
-| Navigation | React Navigation | Four-tab navigation; Nutrition screen integrated |
+| Navigation | Expo Router | Protected routes, five tabs and profile |
 | HTTP client | Axios | Centralized base URL, timeout, authorization, refresh, and errors |
 | Credentials | Simple JWT + Expo SecureStore | Access token in memory, refresh token in secure native storage |
 | Backend | Python, Django 5.2, Django REST Framework | Shared API infrastructure and Nutrition domain |
 | Database | PostgreSQL 17 | Application persistence via Docker Compose; host port `5433` |
-| Type checking | TypeScript + JSDoc | Checks existing `.js` files; no conversion to `.ts`/`.tsx` |
+| Type checking | TypeScript + JSDoc | Checks JavaScript services with JSDoc |
 | Collaboration | Git + GitHub | Module branches, Pull Requests into `develop` |
 
 ### Repository structure
@@ -109,14 +109,16 @@ flowchart TD
 fitlife-fitness-nutrition/
 ├── assets/                  # Mobile assets
 ├── src/
-│   ├── navigation/          # React Navigation tabs
+│   ├── app/                 # Expo Router layouts and routes
+│   ├── navigation/          # Protected stacks and floating tabs
 │   ├── screens/
-│   │   ├── PlaceholderScreen.js
+│   │   ├── auth/, profile/, dashboard/, progress/, workouts/
 │   │   └── nutrition/       # NutritionScreen.js
 │   ├── components/nutrition/
 │   └── services/            # Shared API client + nutritionService.js
 ├── backend/
 │   ├── config/              # Django configuration and routes
+│   ├── accounts/            # Registration and personal profile
 │   ├── core/                # Health and shared API tests
 │   ├── nutrition/           # Foods, meals, calculations, migrations, tests
 │   ├── .env.example         # Safe template; keep .env local
@@ -222,7 +224,7 @@ npx expo start --clear
 
 Scan the QR code using a compatible Expo Go installation or open an available simulator. Restart Expo after changing `.env.local`.
 
-**Current mobile experience:** sign in with an existing Django account, then access the Dashboard, Workouts, Nutrition, Progression and Goals screens. The existing JWT client handles session renewal and logout. Registration and profile editing are part of M1's remaining integration.
+Create an account or sign in with a Django username and password. Open the avatar above the five tabs to edit your profile, review your activity, change the theme or sign out. A full web reload requires signing in again.
 
 **Food catalog:** run `python manage.py seed_reference_foods` from `backend/` to import up to 67 USDA reference foods. Run `python manage.py seed_exercises` for 39 exercises. The command preserves existing records. [Data sources](docs/api.md)
 
@@ -244,22 +246,21 @@ npx expo lint
 node --experimental-test-module-mocks --test tests/*.test.mjs
 ```
 
-PR #12 reports **29 passing Django tests**, zero TypeScript/ESLint errors, and **12 passing shared Axios tests**. These results must be reproduced in each contributor's environment. Full mobile device/simulator acceptance is still pending.
-
+The integration run passed 82 Django tests and 40 JavaScript tests. See [the validation report](docs/auth-integration.md) for browser coverage and device limitations.
 
 ## ✦ Development status
 
-**Verified repository state — `develop`, December 15, 2026.**
+**Integration branch, December 19, 2026**
 
 | Component | Status | Evidence |
 | :--- | :--- | :--- |
-| Expo app + React Navigation | ✅ Integrated | Five-tab navigation and login |
+| Expo app + Expo Router | ✅ Integrated | Five-tab navigation and login |
 | Django REST backend + PostgreSQL | ✅ Integrated | PR #5; Docker Compose |
 | Shared JWT endpoints and permissions | ✅ Integrated | PR #5 |
 | Axios client + native SecureStore | ✅ Integrated | PR #5 |
 | Nutrition models, API, and mobile screen | ✅ Integrated | PR #7 |
 | Nutrition fixes, migrations, type checks | ✅ Integrated | PR #12 |
-| Registration/profile screens | ⏳ Pending integration | M1 |
+| Registration/profile screens | ✅ Integrated | [M1 and V2](docs/auth-integration.md) |
 | Exercise catalog and workouts | ✅ Integrated | PR #24 and PR #25 |
 | Dashboard, goals, and charts | ✅ Integrated | PR #16 and PR #21 |
 | Nutrition food catalog data | ✅ Initial reference catalogue | Optional USDA seed command |
@@ -273,14 +274,14 @@ These are historical validation results for PR #12. The latest integration verif
 ## ✦ Roadmap
 
 - [x] Create the repository and initialize React Native + Expo.
-- [x] Implement React Navigation with four main tabs.
+- [x] Implement five protected tabs with Expo Router.
 - [x] Integrate Django REST Framework into `develop` (PR #5).
 - [x] Configure PostgreSQL 17, Docker Compose, and environment-based settings.
 - [x] Deliver shared JWT login/refresh, health, `auth/me`, and API conventions.
 - [x] Deliver shared Axios, secure session storage, retries/refresh, and tests.
 - [x] Implement the Nutrition backend, meal journal screen, and calculation rules (PR #7).
 - [x] Correct Nutrition tests, migrations, TypeScript, and React lint issues (PR #12).
-- [ ] Integrate registration, login screens, authenticated navigation, and profile (M1).
+- [x] Integrate registration, login screens, authenticated navigation, and profile (M1).
 - [ ] Integrate exercise catalog, workout logging, and history (M2).
 - [ ] Integrate goals, dashboard, and progress charts (M4).
 - [ ] Populate and document the initial food catalog.
@@ -343,7 +344,7 @@ git push -u origin feature/my-task
 
 ## ✦ Detailed tasks by module
 
-> **Work assignment / Répartition des tâches.** Checked items reflect merged work on `develop`. Remaining items are tasks or acceptance checks, not completed claims. Each member owns and tests their module. **The backend coordinator does not develop the other four modules in their place.**
+> **Work assignment / Répartition des tâches.** Checked items include work verified on this integration branch. Remaining items are tasks or acceptance checks, not completed claims. Each member owns and tests their module. **The backend coordinator does not develop the other four modules in their place.**
 
 ### 01 — Authentication & Profile · `feature/auth-profile`
 
@@ -351,16 +352,16 @@ git push -u origin feature/my-task
 
 **Mobile frontend**
 
-- [ ] **AUTH-01 · Registration screen:** create `RegisterScreen` with email, password, confirmation, required-field checks, and user-friendly validation errors.
-- [ ] **AUTH-02 · Login screen:** build `LoginScreen`, loading indicator, incorrect-credentials message, and navigation after login.
-- [ ] **AUTH-03 · Profile screen:** display personal information and allow authorized profile updates, including relevant fitness preferences.
-- [ ] **AUTH-04 · Session management:** implement a shared authentication context, logout, and protected navigation (authenticated / unauthenticated flows).
-- [ ] **AUTH-05 · Secure session UI integration:** connect the shared token store (already provided by M5) to the authentication context and protected navigation; never duplicate token storage.
+- [x] **AUTH-01 · Registration screen:** create `RegisterScreen` with email, password, confirmation, required-field checks, and user-friendly validation errors.
+- [x] **AUTH-02 · Login screen:** build `LoginScreen`, loading indicator, incorrect-credentials message, and navigation after login.
+- [x] **AUTH-03 · Profile screen:** display personal information and allow authorized profile updates, including relevant fitness preferences.
+- [x] **AUTH-04 · Session management:** implement a shared authentication context, logout, and protected navigation (authenticated / unauthenticated flows).
+- [x] **AUTH-05 · Secure session UI integration:** connect the shared token store (already provided by M5) to the authentication context and protected navigation; never duplicate token storage.
 
 **Backend and data**
 
-- [ ] **AUTH-06 · Registration and profile endpoints:** define user/profile fields, registration and self-service profile operations. JWT token issuance, refresh, and `auth/me` are already implemented by M5.
-- [ ] **AUTH-07 · Permissions:** restrict profile data and authenticated endpoints to the correct user; never trust a user ID supplied by the mobile app alone.
+- [x] **AUTH-06 · Registration and profile endpoints:** define user/profile fields, registration and self-service profile operations. JWT token issuance, refresh, and `auth/me` are already implemented by M5.
+- [x] **AUTH-07 · Permissions:** restrict profile data and authenticated endpoints to the correct user; never trust a user ID supplied by the mobile app alone.
 
 **Suggested files (create only when needed):** `src/screens/auth/LoginScreen.js`, `src/screens/auth/RegisterScreen.js`, `src/screens/profile/ProfileScreen.js`, `src/context/AuthContext.js`, `src/services/authService.js`, and a dedicated Django `accounts/` app.
 
@@ -405,7 +406,7 @@ git push -u origin feature/my-task
 - [x] **NUT-06 · Calculation rules:** `(value per 100 g × quantity in g) / 100`, Decimal rounding and portion validation.
 - [x] **NUT-07 · REST and permission tests:** food search/details, meal CRUD, date filtering, daily summary, and per-user isolation.
 - [ ] **NUT-08 · Catalog data:** populate an approved food dataset and document its provenance.
-- [ ] **NUT-09 · Mobile acceptance:** verify the complete authenticated workflow on a physical device or simulator after the M1 authentication screens are available.
+- [ ] **NUT-09 · Mobile acceptance:** verify the complete authenticated workflow on a physical device or simulator with native session restoration.
 
 **Actual files:** `backend/nutrition/`, `src/screens/nutrition/NutritionScreen.js`, `src/components/nutrition/`, and `src/services/nutritionService.js`.
 
@@ -437,7 +438,7 @@ git push -u origin feature/my-task
 
 ### 05 — Backend, REST API & Integration · `feature/backend-api`
 
-**Status:** ✅ **Shared infrastructure integrated** via [PR #5](https://github.com/admoujta/fitlife-fitness-nutrition/pull/5). Cross-module coordination continues as M1, M2, and M4 deliver their modules.
+**Status:** ✅ **Shared infrastructure integrated** via [PR #5](https://github.com/admoujta/fitlife-fitness-nutrition/pull/5). All five modules share the same API client.
 
 **Server foundation**
 
@@ -450,11 +451,11 @@ git push -u origin feature/my-task
 
 - [x] **API-05 · Shared HTTP client:** Axios, configurable `EXPO_PUBLIC_API_URL`, timeout, centralized error handling, refresh retry.
 - [x] **API-06 · Authentication infrastructure:** token refresh and Expo SecureStore on iOS/Android; shared session lifecycle functions.
-- [ ] **API-07 · Full integration:** connect and verify every domain with M1–M4. Nutrition is integrated, but complete cross-module journeys are pending.
+- [x] **API-07 · Web integration** covers every domain with real Django and PostgreSQL data.
 
 **Validation and delivery**
 
-- [ ] **API-08 · Cross-module acceptance:** shared authentication/permissions and Nutrition have automated coverage; remaining module and physical-device scenarios are pending.
+- [ ] **API-08 · Cross-module acceptance:** browser flows are verified. Device testing remains pending.
 - [x] **API-09 · Developer documentation:** `backend/README.md`, environment templates, installation, `docs/api.md`, and shared HTTP client tests.
 
 **Shared exports:** `api`, `publicApi`, `login`, `clearSession`, and `onSessionExpired` from `src/services/api.js`.
@@ -481,13 +482,15 @@ A task is **done** only when its implementation runs, inputs and failures are va
 
 ## ✦ API reference
 
-The paths below reflect **implemented routes on `develop`**. For the shared authentication contract, token handling, and errors, see [`docs/api.md`](docs/api.md). URLs include a final slash.
+The paths below reflect the integration branch. For the shared authentication contract, token handling, and errors, see [`docs/api.md`](docs/api.md). URLs include a final slash.
 
 ### Available now
 
 | Method | Route | Owner | Authentication / purpose |
 | :--- | :--- | :--- | :--- |
 | GET | `/api/health/` | M5 | Public API health |
+| POST | `/api/auth/register/` | M1 | Public registration |
+| GET / PATCH | `/api/profile/` | M1 | JWT, personal profile |
 | POST | `/api/auth/token/` | M5 | Public; `username` + `password` → JWT pair |
 | POST | `/api/auth/token/refresh/` | M5 | Public; refresh token → access token |
 | GET | `/api/auth/me/` | M5 | JWT; current user's id, username, email |
@@ -501,20 +504,7 @@ The paths below reflect **implemented routes on `develop`**. For the shared auth
 
 **Food catalog note:** the schema and endpoints exist, but the repository does not automatically seed food records.
 
-### Planned — not yet integrated
-
-| Proposed route | Module | Goal |
-| :--- | :--- | :--- |
-| `POST /api/auth/register/` | M1 | Register a user |
-| `GET/PATCH /api/profile/` | M1 | View and update own profile |
-| `GET /api/exercises/` | M2 | Exercise catalog |
-| `GET/POST /api/workouts/` | M2 | Own workouts |
-| `GET/PATCH /api/workouts/{id}/` | M2 | Own workout details |
-| `GET /api/dashboard/` | M4 | Home statistics |
-| `GET /api/progress/` | M4 | Historical metrics and goals |
-
-The planned routes are proposals, **not implemented API claims**. Owners must coordinate contracts and permissions before integrating them.
-
+See [the API reference](docs/api.md) for Workouts, analytics, hydration, weight and goal endpoints.
 
 ## ✦ Security & integration checklist
 
@@ -524,10 +514,10 @@ The planned routes are proposals, **not implemented API claims**. Owners must co
 - [x] Implement shared JWT expiration, refresh, authorization header, and protected API defaults.
 - [x] Keep native refresh tokens in Expo SecureStore, not AsyncStorage or `EXPO_PUBLIC_*`.
 - [x] Enforce own-record access on Nutrition meal endpoints.
-- [ ] Integrate M1 login UI, registration, profile, and authenticated navigation with the shared session API.
-- [ ] Validate ownership permissions for the remaining domain modules as they are delivered.
+- [x] Integrate M1 login UI, registration, profile, and authenticated navigation with the shared session API.
+- [x] Validate ownership permissions for workouts, goals, meals, hydration, weight and profiles.
 - [ ] Use HTTPS, independent production signing keys, and production-ready secret management for any deployment; review rate limiting.
-- [ ] Recheck npm security advisories, including the three moderate alerts reported during the December 15 local install; avoid blind forced upgrades.
+- [ ] Review the three moderate npm advisories in the SVG dependency chain when compatible versions are available.
 - [ ] Confirm license and AI/coding instructions remain appropriate for the academic project.
 
 > Local HTTP to Django is intended only for a trusted development network. The current state is **not a production deployment**.
@@ -538,32 +528,32 @@ The planned routes are proposals, **not implemented API claims**. Owners must co
 | Scenario | Current evidence / next acceptance | Main owner |
 | :--- | :--- | :--- |
 | JWT login, refresh, and protected `auth/me` | Implemented; covered in shared backend tests | M5 |
-| Wrong password / expired JWT | API tests; connect M1 login UX | M1 + M5 |
+| Wrong password / expired JWT | API tests and Chrome login flow | M1 + M5 |
 | Food math for 150 g | Implemented; Decimal and JSON assertions | M3 |
 | Invalid meal quantity and per-user isolation | Implemented; Django tests | M3 |
 | Date changes and stale Nutrition requests | Implemented; abort and loading/error handling | M3 |
-| Save and reopen workout | Pending module integration | M2 |
-| Dashboard for an empty/new user | Pending module integration | M4 |
-| Full logged-in mobile flow | Pending M1, M2, M4 and device acceptance | All |
+| Save and review a completed workout | Chrome and PostgreSQL | M2 |
+| Dashboard for an empty/new user | Verified in Chrome | M4 |
+| Full logged-in mobile flow | Web verified, device acceptance pending | All |
 
 ### Automated validation
 
-The PR #12 handoff reports the following checks were executed successfully on PostgreSQL and the Expo toolchain:
+Results for the account integration branch on PostgreSQL and Expo SDK 58
 
 | Check | Reported result |
 | :--- | :--- |
 | Django `manage.py check` | Passed |
-| Django `manage.py test` | **29/29 passing** |
+| Django `manage.py test` | **82/82 passing** |
 | Django `makemigrations --check --dry-run` | **No changes detected** |
 | TypeScript `npx tsc --noEmit` | **0 errors** |
 | ESLint `npx expo lint` | **0 errors** |
-| Shared Axios client tests | **12/12 passing** |
-| Expo iOS / Android bundles | Development and production exports generated |
+| JavaScript tests | **40/40 passing** |
+| Expo Web / iOS / Android | Production bundles exported |
 | Physical device / simulator execution | **Not yet validated** |
 
 Use the commands in [Getting started](#getting-started) to reproduce the checks. Do not confuse bundle generation with a successful physical-device test.
 
-**Academic deliverables:** specifications, technical and user guides, documented test results, GitHub PR history, contribution evidence, and final presentation. The course expects **at least five functional screens**; the existing Nutrition screen plus placeholders do not yet satisfy that requirement.
+**Academic deliverables:** specifications, technical and user guides, documented test results, GitHub PR history, contribution evidence, and final presentation. The app includes five functional tabs and dedicated account screens.
 
 ## ✦ Quality & academic deliverables
 

@@ -81,6 +81,7 @@ INSTALLED_APPS = [
 
     # FitLife
     "core",
+    "accounts.apps.AccountsConfig",
     "nutrition.apps.NutritionConfig",
     "workouts.apps.WorkoutsConfig",
     "progress.apps.ProgressConfig",

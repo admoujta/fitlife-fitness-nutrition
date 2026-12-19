@@ -1,0 +1,62 @@
+import React from 'react';
+import { ActivityIndicator, View } from 'react-native';
+import { Stack, ThemeProvider, DarkTheme, DefaultTheme } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
+import { useAuth } from '../context/AuthContext';
+import { useFitTheme } from '../context/ThemeContext';
+import { Button, ErrorState, Icon } from '../components/ui';
+import { AppearanceFade } from './Chrome';
+
+export default function RootNavigator() {
+  const { status, message, checkSession, signOut } = useAuth();
+  const { theme, reducedMotion } = useFitTheme();
+  const base = theme.dark ? DarkTheme : DefaultTheme;
+  const navigationTheme = {
+    ...base,
+    colors: {
+      ...base.colors,
+      primary: theme.primary,
+      background: theme.background,
+      card: theme.surface,
+      text: theme.text,
+      border: theme.border,
+    },
+  };
+  return (
+    <ThemeProvider value={navigationTheme}>
+      <StatusBar style={theme.dark ? 'light' : 'dark'} />
+      {status === 'loading' || status === 'error' ? (
+        <View
+          style={{
+            flex: 1,
+            backgroundColor: theme.background,
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: 24,
+            gap: 20,
+          }}
+        >
+          <Icon name="pulse" size={52} />
+          {status === 'loading' ? (
+            <ActivityIndicator accessibilityLabel="Vérification de la session" color={theme.primary} />
+          ) : (
+            <>
+              <ErrorState message={message} retry={checkSession} />
+              <Button secondary label="Changer de compte" onPress={signOut} />
+            </>
+          )}
+        </View>
+      ) : (
+        <Stack screenOptions={{ headerShown: false, animation: reducedMotion ? 'none' : 'fade' }}>
+          <Stack.Protected guard={status === 'guest'}>
+            <Stack.Screen name="(auth)" />
+          </Stack.Protected>
+          <Stack.Protected guard={status === 'member'}>
+            <Stack.Screen name="(member)" />
+          </Stack.Protected>
+        </Stack>
+      )}
+      <AppearanceFade />
+    </ThemeProvider>
+  );
+}

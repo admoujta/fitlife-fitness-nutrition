@@ -1,3 +1,4 @@
+import { useNavigation, useLocalSearchParams } from 'expo-router';
 import { Celebration } from '../../components/ui/Success';
 import { getGoals } from '../../services/dashboardService';
 import React, { useCallback } from 'react';
@@ -24,11 +25,13 @@ import { useMutation } from '../../hooks/useMutation';
 import useDashboardLoad from '../dashboard/useDashboardLoad';
 import { clockLabel, elapsedSeconds, setName, workoutMetrics } from './workoutValues';
 
-export default function WorkoutDetailsScreen({ route, navigation }) {
+export default function WorkoutDetailsScreen() {
+  const navigation = useNavigation();
+  const params = useLocalSearchParams();
   const confirmAction = useConfirm();
   const load = useCallback(
     async (signal) => {
-      const session = await getWorkoutSession(route.params.sessionId, signal);
+      const session = await getWorkoutSession(Number(params.sessionId), signal);
       if (session.status !== 'completed') return session;
       const [goal, week] = await Promise.all([
         getGoals(signal).catch(() => null),
@@ -36,7 +39,7 @@ export default function WorkoutDetailsScreen({ route, navigation }) {
       ]);
       return { ...session, goal, week };
     },
-    [route.params.sessionId],
+    [params.sessionId],
   );
   const { data: session, loading, error, refresh } = useDashboardLoad(load);
   const mutation = useMutation();
@@ -69,7 +72,7 @@ export default function WorkoutDetailsScreen({ route, navigation }) {
       () =>
         mutation.run(async () => {
           await deleteWorkoutSession(session.id);
-          navigation.popTo('Mes entraînements');
+          navigation.popTo('index');
         }),
       true,
     );
@@ -82,7 +85,7 @@ export default function WorkoutDetailsScreen({ route, navigation }) {
         subtitle={`${dayLabel(session.started_at.slice(0, 10))} · ${new Date(session.started_at).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}`}
       />
       <Card tone="primarySoft">
-        {finished && route.params.celebrate ? (
+        {finished && String(params.celebrate) === 'true' ? (
           <Celebration title="Séance terminée !" />
         ) : (
           <View style={row}>
@@ -128,8 +131,8 @@ export default function WorkoutDetailsScreen({ route, navigation }) {
           icon="home-outline"
           accent="fitness"
           onPress={() => {
-            navigation.popToTop();
-            navigation.getParent().navigate('Accueil');
+            navigation.popTo('index');
+            navigation.getParent().navigate('accueil');
           }}
         />
       )}
@@ -137,7 +140,7 @@ export default function WorkoutDetailsScreen({ route, navigation }) {
         <Button
           label="Reprendre la séance"
           icon="play-outline"
-          onPress={() => navigation.navigate('Nouvelle séance', { sessionId: session.id })}
+          onPress={() => navigation.navigate('seance', { sessionId: session.id })}
         />
       )}
       <SectionHeader title="Exercices réalisés" />

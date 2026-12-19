@@ -1,3 +1,5 @@
+import { Avatar, Brand } from '../components/account/Identity';
+import { useAuth } from '../context/AuthContext';
 import React, { useEffect, useState } from 'react';
 import { Animated, Platform, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { BlurView } from 'expo-blur';
@@ -6,18 +8,19 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFitTheme } from '../context/ThemeContext';
 import { Icon, IconButton, T, row } from '../components/ui';
 import { Touch } from '../components/ui/motion';
-import { gradients, motion } from '../constants/theme';
+import { motion } from '../constants/theme';
 
 const tabs = {
-  Accueil: ['home', 'primary'],
-  Entraînements: ['barbell', 'fitness'],
-  Nutrition: ['restaurant', 'energy'],
-  Progression: ['stats-chart', 'primary'],
-  Objectifs: ['flag', 'goals'],
+  accueil: ['home', 'primary', 'Accueil'],
+  fitness: ['barbell', 'fitness', 'Entraînements'],
+  nutrition: ['restaurant', 'energy', 'Nutrition'],
+  progression: ['stats-chart', 'primary', 'Progression'],
+  objectifs: ['flag', 'goals', 'Objectifs'],
 };
 
-export function SmartHeader({ onLogout, onAppearance }) {
+export function SmartHeader({ onProfile, onAppearance }) {
   const { theme, preference } = useFitTheme();
+  const { user } = useAuth();
   const { top } = useSafeAreaInsets();
   return (
     <LinearGradient
@@ -30,18 +33,9 @@ export function SmartHeader({ onLogout, onAppearance }) {
           { width: '100%', maxWidth: 1080, alignSelf: 'center', paddingHorizontal: 18, height: 60, gap: 8 },
         ]}
       >
-        <LinearGradient
-          colors={gradients.primary}
-          style={{ width: 34, height: 34, alignItems: 'center', justifyContent: 'center', borderRadius: 12 }}
-        >
-          <Icon name="pulse" size={24} color="#FFFFFF" />
-        </LinearGradient>
-        <T kind="title" style={{ flex: 1, fontSize: 22, letterSpacing: -1 }}>
-          Fit
-          <T kind="title" color="primary" style={{ fontSize: 22 }}>
-            Life
-          </T>
-        </T>
+        <View style={{ flex: 1 }}>
+          <Brand />
+        </View>
         <IconButton
           icon={preference === 'system' ? 'contrast-outline' : theme.dark ? 'moon-outline' : 'sunny-outline'}
           label="Changer le thème"
@@ -49,19 +43,15 @@ export function SmartHeader({ onLogout, onAppearance }) {
           style={{ backgroundColor: 'transparent' }}
           color="text"
         />
-        <IconButton
-          icon="log-out-outline"
-          label="Déconnexion"
-          onPress={onLogout}
-          color="muted"
-          style={{ backgroundColor: 'transparent' }}
-        />
+        <Touch accessibilityLabel="Mon profil" onPress={onProfile} style={{ padding: 3 }}>
+          <Avatar user={user} />
+        </Touch>
       </View>
     </LinearGradient>
   );
 }
 
-export function CustomTabBar({ state, navigation }) {
+export function CustomTabBar({ state, emitter, navigateToTab }) {
   const { width } = useWindowDimensions();
   const { bottom } = useSafeAreaInsets();
   const { theme, reducedMotion } = useFitTheme();
@@ -125,28 +115,28 @@ export function CustomTabBar({ state, navigation }) {
         </Animated.View>
         {state.routes.map((route, i) => {
           const active = state.index === i;
-          const [icon, accent] = tabs[route.name];
+          const [icon, accent, label] = tabs[route.name];
           const tint = active ? theme[accent] : theme.muted;
           return (
             <Touch
               key={route.key}
               accessibilityRole="tab"
-              accessibilityLabel={route.name}
+              accessibilityLabel={label}
               accessibilityState={{ selected: active }}
-              onLongPress={() => navigation.emit({ type: 'tabLongPress', target: route.key })}
+              onLongPress={() => emitter.emit({ type: 'tabLongPress', target: route.key })}
               onPress={() => {
-                const event = navigation.emit({
+                const event = emitter.emit({
                   type: 'tabPress',
                   target: route.key,
                   canPreventDefault: true,
                 });
-                if (!event.defaultPrevented && !active) navigation.navigate(route.name);
+                if (!event.defaultPrevented && !active) navigateToTab(route.key);
               }}
               style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 3, minHeight: 65 }}
             >
               <Icon name={active ? icon : icon + '-outline'} size={22} color={tint} />
               <T kind="label" color={tint} style={{ fontSize: width < 390 ? 10 : width < 600 ? 11 : 13 }}>
-                {route.name === 'Entraînements' && width < 600 ? 'Fitness' : route.name}
+                {route.name === 'fitness' && width < 600 ? 'Fitness' : label}
               </T>
             </Touch>
           );

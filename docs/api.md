@@ -9,7 +9,16 @@ Utilisez `Accept: application/json` et envoyez les corps de requête avec `Conte
 | `POST /api/auth/token/refresh/` | `{"refresh":"…"}` | `{"access":"…"}` |
 | `GET /api/auth/me/` | `Authorization: Bearer <access>` | `{"id":1,"username":"…","email":"…"}` |
 
-Health vérifie que le processus Django sert l’API. L’état de PostgreSQL est indiqué par le healthcheck Compose. Les jetons d’accès durent 15 minutes. Les jetons de renouvellement durent 24 heures, et le renouvellement conserve le jeton d’origine et son échéance. `/api/auth/me/` permet d’identifier le compte connecté. Le profil métier reste géré par le membre 1.
+Health vérifie que le processus Django sert l’API. L’état de PostgreSQL est indiqué par le healthcheck Compose. Les jetons d’accès durent 15 minutes. Les jetons de renouvellement durent 24 heures, et le renouvellement conserve le jeton d’origine et son échéance. `/api/auth/me/` permet d’identifier le compte connecté.
+
+### Inscription et profil personnel
+
+- `POST /api/auth/register/` est public. Le corps comporte `username`, `email`, `password`, `password_confirm` et, au choix, `first_name` et `last_name`. Django valide le mot de passe avec les attributs du compte et conserve les espaces du secret. Le nom d’utilisateur et l’e-mail doivent être disponibles, y compris avec une casse différente. La réponse `201` contient l’identité publique du nouveau compte. La connexion utilise ensuite le nom d’utilisateur.
+- `GET /api/profile/` et `PATCH /api/profile/` exigent un JWT. La réponse contient `first_name`, `last_name`, `email`, `fitness_goal` et `activity_level`. Une modification accepte un sous-ensemble non vide de ces champs. Les identifiants de propriétaire et champs inconnus sont rejetés. Les données proviennent exclusivement de l’utilisateur authentifié.
+- La motivation accepte `general_fitness`, `weight_loss`, `muscle_gain` ou `maintenance`. Le niveau accepte `beginner`, `intermediate` ou `advanced`. Les valeurs par défaut sont `general_fitness` et `beginner`. Pour un compte ancien, la première lecture utilise ces valeurs sans écrire en base. Le premier PATCH valide crée le profil associé.
+- Les objectifs chiffrés, pesées et statistiques restent accessibles via les services Progress, Nutrition et Workouts. Voir [la migration et les parcours de validation](auth-integration.md).
+
+### Erreurs
 
 | HTTP | Signification | Format JSON courant |
 | --- | --- | --- |
@@ -77,7 +86,7 @@ Importez depuis `src/services/api.js`.
 - `await clearSession()` efface la session locale. Cette opération laisse les jetons déjà délivrés expirer côté serveur.
 - `const unsubscribe = onSessionExpired(handler)` permet de revenir à l'écran de connexion quand le serveur refuse le jeton de renouvellement. Appelez `unsubscribe()` au démontage de l’abonnement.
 
-L'application vérifie `auth/me/` à l'ouverture avant d'afficher le navigateur des cinq modules. Le formulaire de connexion utilise `login` avec un compte Django existant. Le bouton Déconnexion appelle `clearSession`. Une session web vit en mémoire, donc un rechargement complet demande une nouvelle connexion. Sur Android et iOS, le refresh token est restauré depuis SecureStore.
+Au démarrage, `AuthContext` attend `hasSession()`. Si une session est présente, il charge `auth/me/` puis `profile/` avant de monter les cinq onglets protégés. Le formulaire de connexion utilise `login` avec un compte Django existant. Le bouton Déconnexion appelle `clearSession`. Une session web vit en mémoire, donc un rechargement complet demande une nouvelle connexion. Sur Android et iOS, le refresh token est restauré depuis SecureStore.
 
 Les requêtes expirent après 10 secondes. Le client partage un seul renouvellement entre les requêtes concurrentes et rejoue chaque requête au plus une fois après un `401`. Une erreur réseau lors du renouvellement conserve la session pour un prochain essai. Les erreurs du client exposent `code`, `status`, `message` et `data`. Utilisez `session_expired` pour demander une reconnexion, `storage_error` pour signaler un échec de SecureStore, `network_error` ou `timeout` pour permettre une nouvelle tentative, et `http_error` pour traiter les réponses de validation ou de permission. Évitez de consigner les identifiants et les en-têtes d’authentification.
 
@@ -165,7 +174,7 @@ node --experimental-test-module-mocks --disable-warning=MODULE_TYPELESS_PACKAGE_
 
 | Membre | Intégration |
 | --- | --- |
-| 1 · Authentification et profil | Relier `login`, `clearSession`, `onSessionExpired` et `auth/me/` à ses écrans et à son état de session. Définir ses routes d’inscription et de profil. |
+| 1 · Authentification et profil | Inscription, connexion, session partagée et profil personnel. |
 | 2 · Fitness | Appeler ses routes d’exercices et de séances via `api`. Vérifier côté serveur l’appartenance des séances et de l’historique à l’utilisateur. |
 | 3 · Nutrition | Appeler ses routes via `api`. Vérifier côté serveur l’accès aux repas et données nutritionnelles de l’utilisateur. |
 | 4 · Tableau de bord | Appeler ses routes de statistiques et d’objectifs via `api` et traiter les états de disponibilité dans ses écrans. |
