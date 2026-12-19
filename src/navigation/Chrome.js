@@ -16,7 +16,7 @@ const tabs = {
   Objectifs: ['flag', 'goals'],
 };
 
-export function SmartHeader({ onLogout, onAppearance }) {
+export function SmartHeader({ onProfile, onAppearance }) {
   const { theme, preference } = useFitTheme();
   const { top } = useSafeAreaInsets();
   return (
@@ -50,9 +50,9 @@ export function SmartHeader({ onLogout, onAppearance }) {
           color="text"
         />
         <IconButton
-          icon="log-out-outline"
-          label="Déconnexion"
-          onPress={onLogout}
+          icon="person-circle-outline"
+          label="Mon profil"
+          onPress={onProfile}
           color="muted"
           style={{ backgroundColor: 'transparent' }}
         />

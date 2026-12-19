@@ -14,7 +14,7 @@ import GoalsScreen from '../screens/dashboard/GoalsScreen';
 
 const Tab = createBottomTabNavigator();
 
-function Navigation({ onLogout }) {
+function Navigation({ openProfile }) {
   const { theme, preference, selectTheme, reducedMotion } = useFitTheme();
   const [appearanceOpen, setAppearanceOpen] = useState(false);
   return (
@@ -26,7 +26,7 @@ function Navigation({ onLogout }) {
         screenOptions={{
           sceneStyle: { backgroundColor: theme.background },
           animation: reducedMotion ? 'none' : 'fade',
-          header: () => <SmartHeader onAppearance={() => setAppearanceOpen(true)} onLogout={onLogout} />,
+          header: () => <SmartHeader onAppearance={() => setAppearanceOpen(true)} onProfile={openProfile} />,
         }}
       >
         <Tab.Screen name="Accueil" component={HomeScreen} />
@@ -58,11 +58,11 @@ function Navigation({ onLogout }) {
   );
 }
 
-export default function AppNavigator({ onLogout }) {
+export default function AppNavigator({ navigation }) {
   return (
     <ThemeProvider>
       <ConfirmProvider>
-        <Navigation onLogout={onLogout} />
+        <Navigation openProfile={() => navigation.navigate('Profile')} />
       </ConfirmProvider>
     </ThemeProvider>
   );

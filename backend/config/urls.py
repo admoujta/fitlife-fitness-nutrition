@@ -7,6 +7,7 @@ from rest_framework_simplejwt.views import (
 )
 
 from core.views import health, current_user
+from accounts.views import profile
 
 
 urlpatterns = [
@@ -14,6 +15,8 @@ urlpatterns = [
     path("api/nutrition/", include("nutrition.urls")),
     path("api/workouts/", include("workouts.urls")),
     path("api/progress/", include("progress.urls")),
+    path("api/auth/", include("accounts.urls")),
+    path("api/profile/", profile, name="profile"),
 
     path(
         "api/health/",

@@ -1,96 +1,202 @@
-import React, { useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import React, { useState } from 'react';
+import {
+  View,
+  Text,
+  TextInput,
+  Pressable,
+  StyleSheet,
+  ActivityIndicator,
 
-import { COLORS } from '../../constants/theme';
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView,
+} from 'react-native';
+
 import { authErrorMessage } from './authMessages';
+import { useAuth } from '../../context/AuthContext';
 
-export default function LoginScreen({ onSignIn, onRetry, message }) {
+export default function LoginScreen({ navigation }) {
+  const [message,setMessage] = useState('');
+  const { signIn } = useAuth();
+
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
-  const pending = useRef(false);
+  const [loading, setLoading] = useState(false);
 
-  async function submit() {
-    if (pending.current) return;
+  const handleLogin = async () => {
     if (!username.trim() || !password) {
-      setError('Saisis ton identifiant et ton mot de passe.');
+      setMessage('Saisis ton identifiant et ton mot de passe.');
       return;
     }
 
-    pending.current = true;
-    setBusy(true);
-    setError('');
     try {
-      await onSignIn({ username: username.trim(), password });
-    } catch (err) {
-      setError(authErrorMessage(err, true));
+      setLoading(true);
+
+      await signIn({
+        username: username.trim(),
+        password,
+      });
+
+      // Le navigateur principal affichera automatiquement
+      // l'application après une connexion réussie.
+    } catch (error) {
+      setMessage(authErrorMessage(error, true));
     } finally {
-      pending.current = false;
-      setBusy(false);
+      setLoading(false);
     }
-  }
+  };
 
   return (
-    <SafeAreaView style={styles.page}>
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-        <View style={styles.card}>
-          <Text style={styles.title}>FitLife</Text>
-          <Text style={styles.subtitle}>Connecte-toi pour retrouver tes données.</Text>
+    <KeyboardAvoidingView
+      style={styles.container}
+      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+    >
+      <ScrollView
+        contentContainerStyle={styles.content}
+        keyboardShouldPersistTaps="handled"
+      >
+        <View style={styles.header}>
+          <Text style={styles.logo}>FitLife</Text>
+          <Text style={styles.title}>Bienvenue !</Text>
+          <Text style={styles.subtitle}>
+            Connectez-vous pour continuer votre parcours fitness.
+          </Text>
+        </View>
 
-          <Text style={styles.label}>Identifiant</Text>
+        <View style={styles.form}>
+          <Text style={styles.label}>Nom d&apos;utilisateur</Text>
           <TextInput
             style={styles.input}
-            accessibilityLabel="Identifiant"
+            placeholder="Votre nom d'utilisateur"
+            value={username}
+            onChangeText={setUsername}
             autoCapitalize="none"
             autoCorrect={false}
-            autoComplete="username"
-            value={username}
-            editable={!busy}
-            onChangeText={setUsername}
           />
 
           <Text style={styles.label}>Mot de passe</Text>
           <TextInput
             style={styles.input}
-            accessibilityLabel="Mot de passe"
-            secureTextEntry
-            autoComplete="current-password"
+            placeholder="Votre mot de passe"
             value={password}
-            editable={!busy}
             onChangeText={setPassword}
-            onSubmitEditing={submit}
+            secureTextEntry
           />
 
-          {(error || message) ? <Text accessibilityRole="alert" style={styles.error}>{error || message}</Text> : null}
-
-          <Pressable accessibilityRole="button" disabled={busy} style={[styles.button, busy && styles.disabled]} onPress={submit}>
-            {busy ? <ActivityIndicator color={COLORS.white} /> : <Text style={styles.buttonText}>Se connecter</Text>}
+          {!!message && <Text accessibilityRole="alert">{message}</Text>}
+          <Pressable
+            style={[
+              styles.button,
+              loading && styles.buttonDisabled,
+            ]}
+            onPress={handleLogin}
+            disabled={loading}
+          >
+            {loading ? (
+              <ActivityIndicator color="#FFFFFF" />
+            ) : (
+              <Text style={styles.buttonText}>Se connecter</Text>
+            )}
           </Pressable>
 
-          {message && onRetry ? (
-            <Pressable accessibilityRole="button" disabled={busy} onPress={onRetry}>
-              <Text style={styles.retry}>Réessayer la session</Text>
+          <View style={styles.registerContainer}>
+            <Text style={styles.registerText}>
+              Vous n&apos;avez pas de compte ?
+            </Text>
+
+            <Pressable
+              onPress={() => navigation.navigate('Register')}
+            >
+              <Text style={styles.registerLink}>
+                Créer un compte
+              </Text>
             </Pressable>
-          ) : null}
+          </View>
         </View>
       </ScrollView>
-    </SafeAreaView>
+    </KeyboardAvoidingView>
   );
 }
 
 const styles = StyleSheet.create({
-  page: { flex: 1, backgroundColor: COLORS.background },
-  content: { flexGrow: 1, justifyContent: 'center', alignItems: 'center', padding: 24 },
-  card: { width: '100%', maxWidth: 420, padding: 24, backgroundColor: COLORS.white, borderRadius: 16, borderWidth: 1, borderColor: COLORS.border },
-  title: { fontSize: 32, fontWeight: '800', color: COLORS.primaryDark },
-  subtitle: { color: COLORS.gray, marginTop: 6, marginBottom: 24 },
-  label: { fontWeight: '600', color: COLORS.primaryDark, marginBottom: 6 },
-  input: { borderWidth: 1, borderColor: COLORS.border, borderRadius: 10, padding: 13, marginBottom: 16, color: COLORS.text },
-  error: { color: COLORS.error, marginBottom: 14 },
-  button: { backgroundColor: COLORS.primary, borderRadius: 10, alignItems: 'center', padding: 14 },
-  buttonText: { color: COLORS.white, fontWeight: '700', fontSize: 16 },
-  retry: { color: COLORS.primary, fontWeight: '600', textAlign: 'center', paddingTop: 16 },
-  disabled: { opacity: 0.6 },
+  container: {
+    flex: 1,
+    backgroundColor: '#F5F8F6',
+  },
+  content: {
+    flexGrow: 1,
+    justifyContent: 'center',
+    padding: 24,
+  },
+  header: {
+    alignItems: 'center',
+    marginBottom: 40,
+  },
+  logo: {
+    fontSize: 34,
+    fontWeight: 'bold',
+    color: '#147D59',
+    marginBottom: 24,
+  },
+  title: {
+    fontSize: 28,
+    fontWeight: 'bold',
+    color: '#12372B',
+    marginBottom: 10,
+  },
+  subtitle: {
+    fontSize: 15,
+    color: '#64748B',
+    textAlign: 'center',
+    lineHeight: 22,
+  },
+  form: {
+    width: '100%',
+  },
+  label: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#12372B',
+    marginBottom: 8,
+  },
+  input: {
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#E2EBE5',
+    borderRadius: 12,
+    padding: 15,
+    fontSize: 15,
+    marginBottom: 20,
+  },
+  button: {
+    backgroundColor: '#147D59',
+    borderRadius: 12,
+    padding: 16,
+    alignItems: 'center',
+    marginTop: 8,
+  },
+  buttonDisabled: {
+    opacity: 0.7,
+  },
+  buttonText: {
+    color: '#FFFFFF',
+    fontSize: 16,
+    fontWeight: 'bold',
+  },
+  registerContainer: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    flexWrap: 'wrap',
+    marginTop: 25,
+    gap: 5,
+  },
+  registerText: {
+    color: '#64748B',
+    fontSize: 14,
+  },
+  registerLink: {
+    color: '#147D59',
+    fontSize: 14,
+    fontWeight: 'bold',
+  },
 });
