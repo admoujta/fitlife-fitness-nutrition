@@ -40,10 +40,27 @@ export function isDashboardSessionError(error) {
   return ['session_expired', 'session_changed'].includes(error?.code) || error?.status === 401;
 }
 
+export function commonDashboardFailure(nutrition, goals) {
+  const sessionFailure = [nutrition, goals].find(
+    result => result.status === 'rejected' && isDashboardSessionError(result.reason),
+  );
+  if (sessionFailure) return sessionFailure.reason;
+  if (
+    nutrition.status === 'rejected' && goals.status === 'rejected' &&
+    nutrition.reason?.code === goals.reason?.code &&
+    ['network_error', 'timeout', 'configuration_error', 'storage_error'].includes(nutrition.reason?.code)
+  ) {
+    return nutrition.reason;
+  }
+  return null;
+}
+
 export function dashboardErrorMessage(error, fallback) {
   if (error?.code === 'session_expired') return 'Ta session a expiré. Reconnecte-toi.';
   if (isDashboardSessionError(error)) return 'Connecte-toi pour accéder à tes données.';
   if (error?.code === 'network_error') return 'Impossible de joindre FitLife. Vérifie ta connexion et réessaie.';
   if (error?.code === 'timeout') return 'FitLife met trop de temps à répondre. Réessaie.';
+  if (error?.code === 'configuration_error') return 'L’adresse de l’API FitLife est incorrecte.';
+  if (error?.code === 'storage_error') return 'Le stockage de session est indisponible.';
   return fallback;
 }

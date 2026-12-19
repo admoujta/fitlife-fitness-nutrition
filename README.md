@@ -45,16 +45,16 @@ Make it simpler to **plan**, **track**, and **review** healthy routines — with
 
 ## ✦ Features
 
-FitLife is an **in-progress mobile application**. The shared backend and the Nutrition module are implemented on `develop`; Authentication screens, Workouts, and Dashboard remain under development.
+FitLife is an **in-progress mobile application** with integrated Fitness, Nutrition, Dashboard, Progression and Goals screens backed by Django and PostgreSQL.
 
 | Area | Current implementation | Next step |
 | :--- | :--- | :--- |
-| 🔐 **Account & profile** | Django JWT login, refresh, and `auth/me` endpoints | Registration, profile, login screens, and protected navigation (M1) |
-| 🏋️ **Workout tracking** | Navigation placeholder | Exercises, workout sessions, sets, and history (M2) |
-| 🥗 **Nutrition journal** | Food search, meal CRUD, quantity-based calories/macros, daily totals, and a React Native screen | Populate the food catalog and validate on a real device (M3) |
-| 📊 **Progress dashboard** | Navigation placeholder | Goals, statistics, and charts using real data (M4) |
-| 💾 **Session handling** | Shared Axios client, automatic JWT refresh, Expo SecureStore on native platforms | Connect the M1 authentication screens |
-| 🌐 **REST integration** | Django REST Framework + PostgreSQL; health, JWT, and Nutrition APIs | Connect the remaining domain modules |
+| 🔐 **Account & profile** | Django JWT login, refresh, and `auth/me` endpoints with a login screen | Registration and profile editing (M1) |
+| 🏋️ **Workout tracking** | Exercise catalogue, workout sessions, sets, history and weekly summary | Physical device testing (M2) |
+| 🥗 **Nutrition journal** | Food search, meal CRUD, quantity-based calories/macros and daily totals | Expand the reference food catalogue and validate on a real device (M3) |
+| 📊 **Progress dashboard** | Personal goals, daily nutrition and seven-day calorie chart | Physical device testing (M4) |
+| 💾 **Session handling** | Shared Axios client, automatic JWT refresh, logout and Expo SecureStore on native platforms | Native session restoration testing |
+| 🌐 **REST integration** | Django REST Framework + PostgreSQL with health, JWT, Nutrition, Workouts and Goals APIs | Real-device validation |
 
 ### What makes FitLife useful?
 
@@ -63,7 +63,7 @@ FitLife is an **in-progress mobile application**. The shared backend and the Nut
 - **Mobile-first interface**, built with React Native, Expo, JavaScript, and JSX.
 - **Modular development** with clear ownership, reviewable Pull Requests, and shared security infrastructure.
 
-> **Scope note:** Nutrition is implemented and its automated checks were reported successful in PR #12. Full on-device acceptance and cross-module journeys are not yet complete.
+> **Scope note:** The five main screens communicate with the Django APIs, including the cross-module Expo Web workflow. Registration, profile editing and on-device acceptance remain pending.
 
 
 ## ✦ Architecture
@@ -180,14 +180,14 @@ python -m pip install -r backend/requirements.txt
 cd backend
 python manage.py migrate
 python manage.py check
-python manage.py runserver 127.0.0.1:8000
+python manage.py runserver 127.0.0.1:8001
 ```
 
 For Windows, activate `backend/.venv` with the appropriate `Scripts/activate` command.
 
-Open `http://127.0.0.1:8000/api/health/` to check the API. The endpoint is public. The Nutrition API and `/api/auth/me/` require a valid JWT.
+Open `http://127.0.0.1:8001/api/health/` to check the API. The endpoint is public. The Nutrition API and `/api/auth/me/` require a valid JWT.
 
-**Testing on a physical phone:** add your machine's current Wi-Fi IP to `ALLOWED_HOSTS` in the untracked `backend/.env`, then launch `python manage.py runserver 0.0.0.0:8000`. Keep development HTTP restricted to your trusted local network.
+**Testing on a physical phone:** add your machine's current Wi-Fi IP to `ALLOWED_HOSTS` in the untracked `backend/.env`, then launch `python manage.py runserver 0.0.0.0:8001`. Keep development HTTP restricted to your trusted local network.
 
 ### 4 — Configure and launch Expo
 
@@ -198,13 +198,15 @@ npm ci
 cp -n .env.example .env.local
 ```
 
+For daily Expo Web development on macOS, run `./scripts/start-dev.sh` from the repository root after installing dependencies and applying migrations. It starts the project's PostgreSQL and Django, verifies the health and CORS response, and launches Metro on port 8081. Stop it with Ctrl+C. It can select a free API port if the preferred port 8001 is occupied.
+
 Set `EXPO_PUBLIC_API_URL` in `.env.local` to the complete API root including the trailing slash:
 
 | Environment | Example |
 | :--- | :--- |
-| iOS Simulator | `http://127.0.0.1:8000/api/` |
-| Android Emulator | `http://10.0.2.2:8000/api/` |
-| Physical device on same Wi-Fi | `http://YOUR_MAC_WIFI_IP:8000/api/` |
+| iOS Simulator | `http://127.0.0.1:8001/api/` |
+| Android Emulator | `http://10.0.2.2:8001/api/` |
+| Physical device on same Wi-Fi | `http://YOUR_MAC_WIFI_IP:8001/api/` |
 
 Then:
 
@@ -214,9 +216,9 @@ npx expo start --clear
 
 Scan the QR code using a compatible Expo Go installation or open an available simulator. Restart Expo after changing `.env.local`.
 
-**Current mobile experience:** the Nutrition tab is connected to real API services. Accueil, Entraînements, and Progression still use placeholder screens. The full login/profile flow belongs to M1 and is not yet integrated; Nutrition requests will return `401` without an authenticated session.
+**Current mobile experience:** sign in with an existing Django account, then access the Dashboard, Workouts, Nutrition, Progression and Goals screens. The existing JWT client handles session renewal and logout. Registration and profile editing are part of M1's remaining integration.
 
-**Food catalog:** records are not seeded by default. Add a verified set of foods through the Django admin (or an approved fixture) before testing food search.
+**Food catalog:** run `python manage.py seed_reference_foods` from `backend/` to add four USDA reference foods. The command preserves existing records. [Data sources](docs/api.md)
 
 ### 5 — Run checks
 
@@ -245,21 +247,21 @@ PR #12 reports **29 passing Django tests**, zero TypeScript/ESLint errors, and *
 
 | Component | Status | Evidence |
 | :--- | :--- | :--- |
-| Expo app + React Navigation | ✅ Integrated | Four-tab navigation |
+| Expo app + React Navigation | ✅ Integrated | Five-tab navigation and login |
 | Django REST backend + PostgreSQL | ✅ Integrated | PR #5; Docker Compose |
 | Shared JWT endpoints and permissions | ✅ Integrated | PR #5 |
 | Axios client + native SecureStore | ✅ Integrated | PR #5 |
 | Nutrition models, API, and mobile screen | ✅ Integrated | PR #7 |
 | Nutrition fixes, migrations, type checks | ✅ Integrated | PR #12 |
 | Registration/profile screens | ⏳ Pending integration | M1 |
-| Exercise catalog and workouts | ⏳ Pending integration | M2 |
-| Dashboard, goals, and charts | ⏳ Pending integration | M4 |
-| Nutrition food catalog data | ⚠️ Not seeded | Supply approved data |
+| Exercise catalog and workouts | ✅ Integrated | PR #24 and PR #25 |
+| Dashboard, goals, and charts | ✅ Integrated | PR #16 and PR #21 |
+| Nutrition food catalog data | ✅ Initial reference catalogue | Optional USDA seed command |
 | Full end-to-end mobile device validation | ⏳ Pending | Needs compatible device/simulator |
 
 **Automated validation reported for PR #12:** 29/29 Django tests, 12/12 shared Axios tests, no TypeScript errors, no ESLint errors, and no outstanding model changes detected by `makemigrations --check --dry-run`.
 
-These are recorded validation results, **not a claim of automated GitHub CI or a complete production-ready release**. Real-device testing and the remaining modules are still required.
+These are historical validation results for PR #12. The latest integration verification is documented in its Pull Request. Real-device testing and the remaining account features are still required.
 
 
 ## ✦ Roadmap

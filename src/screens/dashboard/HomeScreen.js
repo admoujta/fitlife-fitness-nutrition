@@ -11,7 +11,7 @@ import {
 import StatCard from '../../components/dashboard/StatCard';
 import { getGoals } from '../../services/dashboardService';
 import { getDailySummary } from '../../services/nutritionService';
-import { caloriesFromSummary, dashboardErrorMessage, isDashboardSessionError } from './dashboardValues';
+import { caloriesFromSummary, commonDashboardFailure, dashboardErrorMessage } from './dashboardValues';
 import useDashboardLoad from './useDashboardLoad';
 
 async function loadHome(signal) {
@@ -19,10 +19,8 @@ async function loadHome(signal) {
     getDailySummary(undefined, signal),
     getGoals(signal),
   ]);
-  const sessionFailure = [nutrition, goals].find(
-    result => result.status === 'rejected' && isDashboardSessionError(result.reason),
-  );
-  if (sessionFailure) throw sessionFailure.reason;
+  const commonFailure = commonDashboardFailure(nutrition, goals);
+  if (commonFailure) throw commonFailure;
 
   return { nutrition, goals };
 }

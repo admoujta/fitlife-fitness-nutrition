@@ -1,4 +1,5 @@
 import React from 'react';
+import { Pressable, Text } from 'react-native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 
 // Écrans existants
@@ -12,7 +13,7 @@ import GoalsScreen from '../screens/dashboard/GoalsScreen';
 
 const Tab = createBottomTabNavigator();
 
-export default function AppNavigator() {
+export default function AppNavigator({ onLogout }) {
   return (
     <Tab.Navigator
       initialRouteName="Accueil"
@@ -39,6 +40,11 @@ export default function AppNavigator() {
 
         headerTintColor: '#12372B',
         headerTitleAlign: 'center',
+        headerRight: () => (
+          <Pressable accessibilityRole="button" onPress={onLogout} style={{ paddingHorizontal: 12, paddingVertical: 10 }}>
+            <Text style={{ color: '#147D59', fontWeight: '600' }}>Déconnexion</Text>
+          </Pressable>
+        ),
       }}
     >
       {/* MODULE 4 — DASHBOARD */}

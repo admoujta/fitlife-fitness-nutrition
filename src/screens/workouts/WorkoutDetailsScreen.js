@@ -2,7 +2,7 @@ import React, { useCallback, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { deleteWorkoutSession, getWorkoutSession } from '../../services/workoutService';
-import { confirmWorkoutAction } from './confirmWorkoutAction';
+import { confirmAction } from '../../utils/confirmAction';
 
 export default function WorkoutDetailsScreen({ route, navigation }) {
   const [session, setSession] = useState(null); const [error, setError] = useState(''); const [loading, setLoading] = useState(true);
@@ -28,7 +28,7 @@ export default function WorkoutDetailsScreen({ route, navigation }) {
     return () => request.current?.abort();
   }, [load]));
   function remove() {
-    confirmWorkoutAction('Supprimer cette séance ?', 'Toutes ses séries seront supprimées.', 'Supprimer', async () => {
+    confirmAction('Supprimer cette séance ?', 'Toutes ses séries seront supprimées.', 'Supprimer', async () => {
       try {
         await deleteWorkoutSession(session.id);
         navigation.goBack();
