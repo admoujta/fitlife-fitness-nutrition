@@ -1,81 +1,245 @@
+import { LinearGradient } from 'expo-linear-gradient';
 import React, { useCallback, useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View, FlatList } from 'react-native';
+import { FlatList, ImageBackground, Pressable, View, useWindowDimensions } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { getWorkoutSessions, getWorkoutSummary } from '../../services/workoutService';
+import { useFitTheme } from '../../context/ThemeContext';
+import {
+  Button,
+  Card,
+  Chips,
+  EmptyState,
+  ErrorState,
+  Icon,
+  PageIntro,
+  SectionHeader,
+  Skeleton,
+  T,
+  row,
+} from '../../components/ui';
+import { dayLabel, durationLabel } from '../../constants/format';
+import { uiError } from '../../hooks/useMutation';
+
+const filters = [
+  { value: '', label: 'Toutes' },
+  { value: 'in_progress', label: 'En cours' },
+  { value: 'completed', label: 'Terminées' },
+];
 
 export default function WorkoutsScreen({ navigation }) {
+  const { theme } = useFitTheme();
+  const { width } = useWindowDimensions();
   const [sessions, setSessions] = useState([]);
   const [summary, setSummary] = useState(null);
-  const [nextPage, setNextPage] = useState(1);
-  const [hasMore, setHasMore] = useState(false);
+  const [active, setActive] = useState(null);
+  const [filter, setFilter] = useState('');
+  const [page, setPage] = useState(1);
+  const [more, setMore] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [summaryError, setSummaryError] = useState('');
   const request = useRef(null);
 
-  const load = useCallback(async (page = 1) => {
-    if (page > 1 && request.current) return;
-    request.current?.abort();
-    const controller = new AbortController();
-    request.current = controller;
-    if (page === 1) {
-      setSessions([]);
-      setSummary(null);
-      setHasMore(false);
-    }
-    setLoading(true);
-    setError('');
-    try {
-      const [result, weekly] = await Promise.all([
-        getWorkoutSessions(page, '', controller.signal),
-        getWorkoutSummary(controller.signal),
-      ]);
-      if (controller.signal.aborted) return;
-      const rows = result.results || [];
-      setSessions(current => page === 1 ? rows : [...current, ...rows]);
-      setHasMore(Boolean(result.next));
-      setNextPage(page + 1);
-      setSummary(weekly);
-      setError('');
-    } catch (requestError) {
-      if (controller.signal.aborted) return;
-      setError(requestError?.status === 401 ? 'Votre session a expiré. Reconnectez-vous.' : 'Impossible de charger vos entraînements. Vérifiez votre connexion.');
-    } finally {
-      if (request.current === controller) {
-        request.current = null;
-        setLoading(false);
-      }
-    }
-  }, []);
-
-  useFocusEffect(useCallback(() => {
-    load();
-    return () => {
+  const load = useCallback(
+    async (targetPage = 1) => {
+      if (targetPage > 1 && request.current) return;
       request.current?.abort();
-      request.current = null;
-    };
-  }, [load]));
+      const controller = new AbortController();
+      request.current = controller;
+      const signal = controller.signal;
+      setLoading(true);
+      setError('');
+      if (targetPage === 1) {
+        setSessions([]);
+        setMore(false);
+        setSummaryError('');
+        setSummary(null);
+        setActive(null);
+      }
+      try {
+        const jobs = [getWorkoutSessions(targetPage, filter, signal)];
+        if (targetPage === 1)
+          jobs.push(getWorkoutSummary(signal), getWorkoutSessions(1, 'in_progress', signal));
+        const [history, weekly, current] = await Promise.allSettled(jobs);
+        if (signal.aborted) return;
+        if (history.status === 'fulfilled') {
+          const result = history.value;
+          setSessions((previous) => (targetPage === 1 ? result.results : [...previous, ...result.results]));
+          setMore(Boolean(result.next));
+          setPage(targetPage + 1);
+        } else setError(uiError(history.reason, 'Historique indisponible.'));
+        if (weekly?.status === 'fulfilled') setSummary(weekly.value);
+        else if (weekly) setSummaryError('Résumé hebdomadaire indisponible.');
+        if (current?.status === 'fulfilled') setActive(current.value.results[0] || null);
+      } finally {
+        if (request.current === controller) {
+          request.current = null;
+          setLoading(false);
+        }
+      }
+    },
+    [filter],
+  );
+  useFocusEffect(
+    useCallback(() => {
+      load();
+      return () => {
+        request.current?.abort();
+        request.current = null;
+      };
+    }, [load]),
+  );
 
-  const renderSession = ({ item }) => <Pressable style={styles.session} onPress={() => navigation.navigate('Détail', { sessionId: item.id })}>
-    <View style={styles.sessionHeader}><Text style={styles.sessionTitle}>{item.title}</Text><Text style={styles.status}>{item.status === 'completed' ? 'Terminée' : 'En cours'}</Text></View>
-    <Text style={styles.muted}>{new Date(item.started_at).toLocaleDateString('fr-FR')} · {item.duration_minutes == null ? 'En cours' : `${item.duration_minutes} min`}</Text>
-    <Text style={styles.link}>Voir le détail  ›</Text>
-  </Pressable>;
+  function renderSession({ item, index }) {
+    return (
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`Ouvrir ${item.title}`}
+        onPress={() => navigation.navigate('Détail', { sessionId: item.id })}
+      >
+        {(index === 0 || sessions[index - 1].started_at.slice(0, 10) !== item.started_at.slice(0, 10)) && (
+          <T kind="label" color="muted" style={{ marginVertical: 10 }}>
+            {dayLabel(item.started_at.slice(0, 10))}
+          </T>
+        )}
+        <Card style={{ marginBottom: 6 }}>
+          <View style={row}>
+            <View style={{ padding: 12, borderRadius: 16, backgroundColor: theme.fitness + '16' }}>
+              <Icon name="barbell" color="fitness" />
+            </View>
+            <View style={{ flex: 1, gap: 4 }}>
+              <T kind="section">{item.title}</T>
+              <T kind="small" color="muted">
+                {item.status === 'completed' ? 'Terminée' : 'En cours'}
+              </T>
+            </View>
+            <View style={{ alignItems: 'flex-end', gap: 3 }}>
+              <T kind="label" color="fitness">
+                {durationLabel(item.duration_minutes)}
+              </T>
+              <T kind="small" color="muted">
+                {item.sets.length} série{item.sets.length > 1 ? 's' : ''}
+              </T>
+            </View>
+            <Icon name="chevron-forward" size={18} />
+          </View>
+        </Card>
+      </Pressable>
+    );
+  }
 
-  return <FlatList
-    style={styles.page} contentContainerStyle={styles.content} data={sessions} keyExtractor={item => String(item.id)} renderItem={renderSession}
-    onRefresh={() => load()} refreshing={loading} onEndReached={() => { if (hasMore && !loading) load(nextPage); }} onEndReachedThreshold={0.4}
-    ListHeaderComponent={<>
-      <Text style={styles.title}>Entraînements</Text><Text style={styles.subtitle}>Construisez votre routine, séance après séance.</Text>
-      <Pressable style={styles.button} onPress={() => navigation.navigate('Nouvelle séance')}><Text style={styles.buttonText}>＋  Nouvelle séance</Text></Pressable>
-      <Pressable style={styles.secondary} onPress={() => navigation.navigate('Exercices')}><Text style={styles.link}>Parcourir le catalogue d’exercices</Text></Pressable>
-      {summary && <View style={styles.summary}><Text style={styles.heading}>Cette semaine</Text><Text style={styles.metric}>{summary.completed_sessions} séance{summary.completed_sessions === 1 ? '' : 's'} terminée{summary.completed_sessions === 1 ? '' : 's'}</Text><Text style={styles.muted}>{summary.total_duration_minutes} min · du {summary.week_start} au {summary.week_end_exclusive}</Text></View>}
-      <Text style={styles.heading}>Historique</Text>
-      {!!error && <View><Text accessibilityRole="alert" style={styles.error}>{error}</Text><Pressable onPress={() => load()}><Text style={styles.link}>Réessayer</Text></Pressable></View>}
-      {loading && sessions.length === 0 && <ActivityIndicator color="#147D59" />}
-      {!loading && !error && sessions.length === 0 && <Text style={styles.empty}>Aucune séance enregistrée. Lancez votre premier entraînement.</Text>}
-    </>}
-    ListFooterComponent={hasMore ? <Pressable style={styles.secondary} onPress={() => load(nextPage)}><Text style={styles.link}>Charger la suite</Text></Pressable> : null}
-  />;
+  return (
+    <FlatList
+      style={{ flex: 1, backgroundColor: theme.background }}
+      contentContainerStyle={{
+        width: '100%',
+        maxWidth: 1080,
+        alignSelf: 'center',
+        padding: width >= 768 ? 28 : 16,
+        paddingBottom: 32,
+      }}
+      data={sessions}
+      keyExtractor={(item) => String(item.id)}
+      renderItem={renderSession}
+      onRefresh={() => load()}
+      refreshing={loading}
+      onEndReached={() => {
+        if (more && !loading && !error) load(page);
+      }}
+      onEndReachedThreshold={0.3}
+      ListHeaderComponent={
+        <View style={{ gap: 14, marginBottom: 12 }}>
+          <PageIntro title="Entraînements" />
+          <ImageBackground
+            imageStyle={{
+              width: '100%',
+              height: width >= 760 ? Math.max(275, Math.min(width - 56, 1024) * 0.66) : '100%',
+            }}
+            source={require('../../../assets/fitness/catalogue.jpg')}
+            resizeMode="cover"
+            style={{ borderRadius: 24, overflow: 'hidden' }}
+          >
+            <LinearGradient
+              colors={['#080C18F5', '#090B14BB', '#090B1438']}
+              start={{ x: 0, y: 1 }}
+              end={{ x: 1, y: 0 }}
+              style={{
+                padding: 22,
+                minHeight: width >= 760 ? 275 : 238,
+                justifyContent: 'space-between',
+                gap: 15,
+              }}
+            >
+              <T kind="eyebrow" color="#C4FF47">
+                Cette semaine
+              </T>
+              {summary ? (
+                <View style={{ gap: 4 }}>
+                  <T kind="display" color="#FFFFFF" style={{ fontSize: 36, lineHeight: 46 }}>
+                    {durationLabel(summary.total_duration_minutes)}
+                  </T>
+                  <T color="#F8FAFC">
+                    {summary.completed_sessions} séance{summary.completed_sessions > 1 ? 's' : ''} terminée
+                    {summary.completed_sessions > 1 ? 's' : ''}
+                  </T>
+                </View>
+              ) : loading ? (
+                <Skeleton height={60} />
+              ) : (
+                <ErrorState message={summaryError} retry={() => load()} />
+              )}
+              <Button
+                label="Démarrer une séance"
+                accent="fitness"
+                icon="play"
+                onPress={() => navigation.navigate('Nouvelle séance')}
+                style={{ alignSelf: 'flex-start' }}
+              />
+            </LinearGradient>
+          </ImageBackground>
+          {active && (
+            <Card>
+              <View style={row}>
+                <Icon name="play-circle-outline" size={28} />
+                <View style={{ flex: 1 }}>
+                  <T kind="label" color="primary">
+                    Séance en cours
+                  </T>
+                  <T kind="section">{active.title}</T>
+                </View>
+              </View>
+              <Button
+                label="Reprendre la séance"
+                icon="play-outline"
+                onPress={() => navigation.navigate('Nouvelle séance', { sessionId: active.id })}
+              />
+            </Card>
+          )}
+          <Button
+            label="Explorer les exercices"
+            icon="grid-outline"
+            secondary
+            accent="fitness"
+            onPress={() => navigation.navigate('Exercices')}
+          />
+          <SectionHeader title="Historique" />
+          <Chips values={filters} value={filter} onChange={setFilter} accent="fitness" />
+          {!!error && <ErrorState message={error} retry={() => load()} />}
+          {loading && sessions.length === 0 && <Skeleton />}
+          {!loading && !error && !sessions.length && (
+            <EmptyState
+              title="Aucune séance"
+              icon="barbell-outline"
+              message="Ton historique apparaîtra ici."
+            />
+          )}
+        </View>
+      }
+      ListFooterComponent={
+        more && !error ? (
+          <Button label="Charger la suite" secondary busy={loading} onPress={() => load(page)} />
+        ) : null
+      }
+    />
+  );
 }
-
-const styles = StyleSheet.create({ page: { flex: 1, backgroundColor: '#F2F7F4' }, content: { padding: 16, paddingBottom: 32 }, title: { color: '#12372B', fontSize: 26, fontWeight: '800', marginTop: 8 }, subtitle: { color: '#64748B', marginTop: 4, marginBottom: 14 }, button: { backgroundColor: '#147D59', borderRadius: 10, padding: 14, alignItems: 'center' }, buttonText: { color: '#FFF', fontWeight: '800' }, secondary: { paddingVertical: 12 }, link: { color: '#147D59', fontWeight: '700' }, summary: { backgroundColor: '#E6F4EC', borderRadius: 14, padding: 15, marginVertical: 8 }, heading: { color: '#12372B', fontWeight: '800', fontSize: 18, marginVertical: 10 }, metric: { color: '#147D59', fontSize: 20, fontWeight: '800', marginTop: 5 }, muted: { color: '#64748B', fontSize: 13, marginTop: 5 }, session: { backgroundColor: '#FFF', borderColor: '#E2EBE5', borderWidth: 1, borderRadius: 12, padding: 14, marginVertical: 5 }, sessionHeader: { flexDirection: 'row', justifyContent: 'space-between', gap: 8 }, sessionTitle: { color: '#173B2F', fontWeight: '700', flex: 1 }, status: { color: '#147D59', fontSize: 12, fontWeight: '700' }, empty: { color: '#64748B', textAlign: 'center', padding: 18 }, error: { color: '#B42318', backgroundColor: '#FEE4E2', borderRadius: 9, padding: 11 } });

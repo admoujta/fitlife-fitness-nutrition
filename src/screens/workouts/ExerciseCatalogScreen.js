@@ -1,44 +1,319 @@
-import React, { useCallback, useRef, useState } from 'react';
-import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, TextInput } from 'react-native';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { FlatList, Image, Pressable, View, useWindowDimensions } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
-import { getExercises } from '../../services/workoutService';
+import { getExercises, getExerciseHistory } from '../../services/workoutService';
+import { useFitTheme } from '../../context/ThemeContext';
+import {
+  Button,
+  Card,
+  Chips,
+  EmptyState,
+  ErrorState,
+  Icon,
+  Input,
+  Metric,
+  PageIntro,
+  SectionHeader,
+  Sheet,
+  Skeleton,
+  T,
+  row,
+} from '../../components/ui';
+import { equipmentLabels, exerciseName, groups } from './workoutValues';
+import { number } from '../../constants/format';
+import { uiError } from '../../hooks/useMutation';
+
+const muscles = {
+  '': 'grid-outline',
+  Chest: 'body',
+  Back: 'accessibility',
+  Shoulders: 'barbell',
+  Arms: 'fitness',
+  Legs: 'walk',
+  Core: 'body-outline',
+  Cardio: 'heart',
+  'Full Body': 'flash',
+};
+const catalogueImage = require('../../../assets/fitness/catalogue.jpg');
+const exerciseImages = {
+  Squat: require('../../../assets/fitness/squat.jpg'),
+  Plank: require('../../../assets/fitness/plank.jpg'),
+};
 
 export default function ExerciseCatalogScreen({ navigation, route }) {
+  const { theme } = useFitTheme();
+  const { width } = useWindowDimensions();
   const [search, setSearch] = useState('');
-  const [muscleGroup, setMuscleGroup] = useState('');
+  const [muscle, setMuscle] = useState('');
+  const [equipment, setEquipment] = useState('');
   const [items, setItems] = useState([]);
+  const [facets, setFacets] = useState({ equipment: [] });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [selected, setSelected] = useState(null);
+  const [history, setHistory] = useState(null);
+  const [historyError, setHistoryError] = useState('');
   const request = useRef(null);
+  const selecting = route.params?.selectForWorkout;
+
+  useFocusEffect(
+    useCallback(() => {
+      const controller = new AbortController();
+      getExercises('', '', controller.signal)
+        .then((rows) => {
+          if (!controller.signal.aborted)
+            setFacets({ equipment: [...new Set(rows.map((item) => item.equipment).filter(Boolean))] });
+        })
+        .catch(() => {});
+      return () => controller.abort();
+    }, []),
+  );
+
   const load = useCallback(async () => {
     request.current?.abort();
     const controller = new AbortController();
     request.current = controller;
     setLoading(true);
-    setItems([]);
     setError('');
     try {
-      const result = await getExercises(search, muscleGroup, controller.signal);
-      if (!controller.signal.aborted) setItems(Array.isArray(result) ? result : result.results || []);
+      const rows = await getExercises(search, muscle, controller.signal, equipment);
+      if (!controller.signal.aborted) setItems(rows);
     } catch (e) {
-      if (!controller.signal.aborted) setError(e?.status === 401 ? 'Votre session a expiré. Reconnectez-vous.' : 'Impossible de charger les exercices.');
+      if (!controller.signal.aborted) setError(uiError(e, 'Catalogue indisponible.'));
     } finally {
       if (!controller.signal.aborted) setLoading(false);
     }
-  }, [search, muscleGroup]);
-  useFocusEffect(useCallback(() => {
-    const timer = setTimeout(load, 250);
-    return () => {
-      clearTimeout(timer);
-      request.current?.abort();
-    };
-  }, [load]));
-  function select(item) {
-    if (route.params?.selectForWorkout) navigation.popTo('Nouvelle séance', { exercise: item }, { merge: true });
+  }, [search, muscle, equipment]);
+  useFocusEffect(
+    useCallback(() => {
+      const timer = setTimeout(load, 180);
+      return () => {
+        clearTimeout(timer);
+        request.current?.abort();
+      };
+    }, [load]),
+  );
+
+  useEffect(() => {
+    if (!selected || selecting) return;
+    const controller = new AbortController();
+    getExerciseHistory(selected.id, controller.signal)
+      .then((rows) => {
+        if (!controller.signal.aborted) setHistory(rows);
+      })
+      .catch((e) => {
+        if (!controller.signal.aborted) setHistoryError(uiError(e));
+      });
+    return () => controller.abort();
+  }, [selected, selecting]);
+
+  function open(item) {
+    if (selecting) navigation.popTo('Nouvelle séance', { exercise: item }, { merge: true });
+    else {
+      setSelected(item);
+      setHistory(null);
+      setHistoryError('');
+    }
   }
-  return <FlatList style={styles.page} contentContainerStyle={styles.content} data={items} keyExtractor={item => String(item.id)}
-    renderItem={({ item }) => <Pressable style={styles.card} onPress={() => select(item)}><Text style={styles.name}>{item.name}</Text><Text style={styles.meta}>{item.muscle_group} · {item.equipment || 'Sans équipement'}</Text>{!!item.description && <Text style={styles.description}>{item.description}</Text>}{route.params?.selectForWorkout && <Text style={styles.choose}>Ajouter à la séance  ›</Text>}</Pressable>}
-    ListHeaderComponent={<><TextInput style={styles.input} value={search} onChangeText={setSearch} placeholder="Rechercher un exercice" returnKeyType="search"/><TextInput style={styles.input} value={muscleGroup} onChangeText={setMuscleGroup} placeholder="Groupe musculaire (facultatif)"/>{!!error && <Text accessibilityRole="alert" style={styles.error}>{error}  <Text onPress={load}>Réessayer</Text></Text>}{loading && <ActivityIndicator color="#147D59"/>}{!loading && items.length === 0 && !error && <Text style={styles.muted}>Aucun exercice trouvé.</Text>}</>}
-    onRefresh={load} refreshing={loading}/>
+
+  return (
+    <>
+      <FlatList
+        style={{ flex: 1, backgroundColor: theme.background }}
+        contentContainerStyle={{
+          width: '100%',
+          maxWidth: 1080,
+          alignSelf: 'center',
+          padding: width >= 768 ? 28 : 16,
+        }}
+        data={items}
+        keyExtractor={(item) => String(item.id)}
+        onRefresh={load}
+        refreshing={loading}
+        renderItem={({ item }) => (
+          <Pressable accessibilityRole="button" onPress={() => open(item)}>
+            <Card style={{ marginBottom: 10 }}>
+              <View style={row}>
+                <View
+                  style={{
+                    width: 48,
+                    height: 48,
+                    backgroundColor: theme.fitness + '18',
+                    borderRadius: 14,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  {exerciseImages[item.name] ? (
+                    <Image
+                      source={exerciseImages[item.name]}
+                      style={{ width: 48, height: 48, borderRadius: 14 }}
+                    />
+                  ) : (
+                    <Icon name={muscles[item.muscle_group] || 'barbell-outline'} size={26} color="fitness" />
+                  )}
+                </View>
+                <View style={{ flex: 1, gap: 4, minWidth: 0 }}>
+                  <T kind="section">{exerciseName(item)}</T>
+                  <T kind="small" color="muted">
+                    {groups[item.muscle_group] || item.muscle_group} ·{' '}
+                    {equipmentLabels[item.equipment] || item.equipment}
+                  </T>
+                </View>
+                <Icon name={selecting ? 'add-circle-outline' : 'chevron-forward'} />
+              </View>
+              {!selecting && (
+                <T color="muted" kind="small" numberOfLines={2}>
+                  {item.description_fr || item.description}
+                </T>
+              )}
+            </Card>
+          </Pressable>
+        )}
+        ListHeaderComponent={
+          <View style={{ gap: 14, marginBottom: 14 }}>
+            <PageIntro
+              title={selecting ? 'Choisir un exercice' : 'Catalogue'}
+              subtitle="Trouve les mouvements pour ta séance."
+            />
+            {!selecting && (
+              <Image
+                source={catalogueImage}
+                resizeMode="cover"
+                style={{ width: '100%', height: width >= 768 ? 210 : 140, borderRadius: 20 }}
+              />
+            )}
+            <Input
+              label="Rechercher un exercice"
+              placeholder="Squat, rowing, gainage…"
+              value={search}
+              onChangeText={setSearch}
+            />
+            <SectionHeader title="Groupe musculaire" />
+            <Chips
+              horizontal
+              accent="fitness"
+              values={Object.entries(muscles).map(([value, icon]) => ({
+                value,
+                icon,
+                label: groups[value] || 'Tous',
+              }))}
+              value={muscle}
+              onChange={setMuscle}
+            />
+            <SectionHeader title="Équipement" />
+            <Chips
+              horizontal
+              accent="fitness"
+              values={[
+                { value: '', label: 'Tous' },
+                ...facets.equipment.map((value) => ({ value, label: equipmentLabels[value] || value })),
+              ]}
+              value={equipment}
+              onChange={setEquipment}
+            />
+            <T kind="label" color="muted">
+              {loading ? 'Recherche…' : `${items.length} exercice(s)`}
+            </T>
+            {!!error && <ErrorState message={error} retry={load} />}
+            {loading && !items.length && <Skeleton />}
+            {!loading && !items.length && !error && (
+              <EmptyState icon="search-outline" title="Aucun exercice trouvé" />
+            )}
+          </View>
+        }
+      />
+      <Sheet
+        visible={Boolean(selected)}
+        title={selected ? exerciseName(selected) : 'Exercice'}
+        onClose={() => setSelected(null)}
+      >
+        {selected && (
+          <>
+            {exerciseImages[selected.name] && (
+              <Image
+                source={exerciseImages[selected.name]}
+                accessibilityLabel={exerciseName(selected)}
+                resizeMode="cover"
+                style={{ width: '100%', aspectRatio: 1.6, borderRadius: 16 }}
+              />
+            )}
+            <Card tone="surfaceAlt">
+              <T kind="label" color="primary">
+                {groups[selected.muscle_group] || selected.muscle_group} ·{' '}
+                {equipmentLabels[selected.equipment] || selected.equipment}
+              </T>
+              <T>{selected.description_fr || selected.description}</T>
+            </Card>
+            <SectionHeader
+              title="Tes performances"
+              detail="30 dernières séances terminées avec cet exercice"
+            />
+            {historyError ? (
+              <ErrorState message={historyError} />
+            ) : history === null ? (
+              <Skeleton />
+            ) : !history.length ? (
+              <EmptyState
+                icon="stats-chart-outline"
+                title="Aucune performance enregistrée"
+                message="Les séries de tes séances terminées apparaîtront ici."
+              />
+            ) : (
+              <>
+                <Card tone="primarySoft">
+                  <View style={row}>
+                    <Metric
+                      label="Charge max. récente"
+                      value={
+                        history.some((item) => item.max_weight_kg != null)
+                          ? number(
+                              Math.max(
+                                ...history
+                                  .filter((item) => item.max_weight_kg != null)
+                                  .map((item) => Number(item.max_weight_kg)),
+                              ),
+                              2,
+                            )
+                          : null
+                      }
+                      unit="kg"
+                    />
+                    <Metric label="Séances" value={history.length} />
+                  </View>
+                </Card>
+                {history.map((item, index) => (
+                  <Card key={item.workout_session_id}>
+                    <T kind="section">{item.workout_session__title}</T>
+                    <T kind="small" color="muted">
+                      {item.workout_session__ended_at.slice(0, 10)} · {item.sets} série(s)
+                    </T>
+                    <View style={row}>
+                      <Metric label="Charge max." value={number(item.max_weight_kg, 2)} unit="kg" />
+                      <Metric label="Volume" value={number(item.volume_kg, 2)} unit="kg" />
+                    </View>
+                    {item.max_weight_kg != null && history[index + 1]?.max_weight_kg != null && (
+                      <T color="muted" kind="small">
+                        Variation de charge :{' '}
+                        {number(Number(item.max_weight_kg) - Number(history[index + 1].max_weight_kg), 2)} kg
+                      </T>
+                    )}
+                  </Card>
+                ))}
+              </>
+            )}
+            <Button
+              label="Utiliser dans une nouvelle séance"
+              accent="fitness"
+              icon="add"
+              onPress={() => {
+                setSelected(null);
+                navigation.push('Nouvelle séance', { exercise: selected });
+              }}
+            />
+          </>
+        )}
+      </Sheet>
+    </>
+  );
 }
-const styles = StyleSheet.create({ page: { flex: 1, backgroundColor: '#F2F7F4' }, content: { padding: 16 }, input: { backgroundColor: '#FFF', borderColor: '#D8E2DC', borderWidth: 1, borderRadius: 9, padding: 12, marginBottom: 8 }, card: { backgroundColor: '#FFF', borderRadius: 12, borderWidth: 1, borderColor: '#E2EBE5', padding: 14, marginTop: 8 }, name: { color: '#173B2F', fontSize: 16, fontWeight: '800' }, meta: { color: '#147D59', marginTop: 5 }, description: { color: '#64748B', marginTop: 6 }, choose: { color: '#147D59', fontWeight: '700', marginTop: 8 }, muted: { color: '#64748B', textAlign: 'center', padding: 20 }, error: { color: '#B42318', padding: 10 } });

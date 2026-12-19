@@ -1,44 +1,177 @@
-import React, { useCallback, useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { useFocusEffect } from '@react-navigation/native';
-import { deleteWorkoutSession, getWorkoutSession } from '../../services/workoutService';
-import { confirmAction } from '../../utils/confirmAction';
+import { Celebration } from '../../components/ui/Success';
+import { getGoals } from '../../services/dashboardService';
+import React, { useCallback } from 'react';
+import { View } from 'react-native';
+import { getWorkoutSummary, deleteWorkoutSession, getWorkoutSession } from '../../services/workoutService';
+import {
+  Button,
+  Card,
+  EmptyState,
+  ErrorState,
+  Feedback,
+  Icon,
+  Metric,
+  PageIntro,
+  Screen,
+  SectionHeader,
+  Skeleton,
+  T,
+  row,
+} from '../../components/ui';
+import { useConfirm } from '../../components/ui/Confirm';
+import { dayLabel, number } from '../../constants/format';
+import { useMutation } from '../../hooks/useMutation';
+import useDashboardLoad from '../dashboard/useDashboardLoad';
+import { clockLabel, elapsedSeconds, setName, workoutMetrics } from './workoutValues';
 
 export default function WorkoutDetailsScreen({ route, navigation }) {
-  const [session, setSession] = useState(null); const [error, setError] = useState(''); const [loading, setLoading] = useState(true);
-  const request = useRef(null);
-  const load = useCallback(async () => {
-    request.current?.abort();
-    const controller = new AbortController();
-    request.current = controller;
-    setLoading(true);
-    setSession(null);
-    setError('');
-    try {
-      const result = await getWorkoutSession(route.params.sessionId, controller.signal);
-      if (!controller.signal.aborted) setSession(result);
-    } catch (e) {
-      if (!controller.signal.aborted) setError(e?.status === 401 ? 'Votre session a expiré. Reconnectez-vous.' : 'Séance introuvable ou indisponible.');
-    } finally {
-      if (!controller.signal.aborted) setLoading(false);
-    }
-  }, [route.params.sessionId]);
-  useFocusEffect(useCallback(() => {
-    load();
-    return () => request.current?.abort();
-  }, [load]));
+  const confirmAction = useConfirm();
+  const load = useCallback(
+    async (signal) => {
+      const session = await getWorkoutSession(route.params.sessionId, signal);
+      if (session.status !== 'completed') return session;
+      const [goal, week] = await Promise.all([
+        getGoals(signal).catch(() => null),
+        getWorkoutSummary(signal).catch(() => null),
+      ]);
+      return { ...session, goal, week };
+    },
+    [route.params.sessionId],
+  );
+  const { data: session, loading, error, refresh } = useDashboardLoad(load);
+  const mutation = useMutation();
+
+  if (loading)
+    return (
+      <Screen>
+        <Skeleton height={170} />
+      </Screen>
+    );
+  if (error || !session)
+    return (
+      <Screen>
+        <ErrorState message="Séance introuvable ou indisponible." retry={refresh} />
+      </Screen>
+    );
+  const metrics = workoutMetrics(session.sets);
+  const finished = session.status === 'completed';
+  const grouped = new Map();
+  session.sets.forEach((set) => {
+    if (!grouped.has(set.exercise)) grouped.set(set.exercise, []);
+    grouped.get(set.exercise).push(set);
+  });
+
   function remove() {
-    confirmAction('Supprimer cette séance ?', 'Toutes ses séries seront supprimées.', 'Supprimer', async () => {
-      try {
-        await deleteWorkoutSession(session.id);
-        navigation.goBack();
-      } catch (e) {
-        setError(e?.message || 'Suppression impossible.');
-      }
-    }, true);
+    confirmAction(
+      'Supprimer la séance ?',
+      'Toutes les séries de cette séance seront supprimées.',
+      'Supprimer',
+      () =>
+        mutation.run(async () => {
+          await deleteWorkoutSession(session.id);
+          navigation.popTo('Mes entraînements');
+        }),
+      true,
+    );
   }
-  if (loading) return <View style={styles.center}><ActivityIndicator color="#147D59"/></View>;
-  if (!session) return <View style={styles.center}><Text accessibilityRole="alert" style={styles.error}>{error}</Text><Pressable onPress={load}><Text style={styles.link}>Réessayer</Text></Pressable></View>;
-  return <ScrollView style={styles.page} contentContainerStyle={styles.content}><View style={styles.card}><Text style={styles.title}>{session.title}</Text><Text style={styles.muted}>{session.status === 'completed' ? 'Terminée' : 'En cours'} · {session.duration_minutes == null ? 'Durée en cours' : `${session.duration_minutes} min`}</Text><Text style={styles.muted}>Début : {new Date(session.started_at).toLocaleString('fr-FR')}</Text>{session.ended_at && <Text style={styles.muted}>Fin : {new Date(session.ended_at).toLocaleString('fr-FR')}</Text>}{!!session.notes && <Text style={styles.notes}>{session.notes}</Text>}</View>{session.status === 'in_progress' && <Pressable style={styles.resumeButton} onPress={() => navigation.navigate('Nouvelle séance', { sessionId: session.id })}><Text style={styles.resumeText}>Reprendre la séance</Text></Pressable>}<Text style={styles.section}>Exercices et séries</Text>{session.sets.map(set => <View key={set.id} style={styles.set}><Text style={styles.exercise}>{set.exercise_name}</Text><Text style={styles.muted}>Série {set.set_number} · {set.reps == null ? `${set.duration_seconds} secondes` : `${set.reps} répétitions`}{set.weight_kg ? ` · ${set.weight_kg} kg` : ''}</Text></View>)}{session.sets.length === 0 && <Text style={styles.muted}>Aucune série enregistrée.</Text>}{!!error && <Text style={styles.error}>{error}</Text>}<Pressable style={styles.deleteButton} onPress={remove}><Text style={styles.deleteText}>Supprimer la séance</Text></Pressable></ScrollView>;
+
+  return (
+    <Screen compact refreshing={loading} onRefresh={refresh}>
+      <PageIntro
+        title={session.title}
+        subtitle={`${dayLabel(session.started_at.slice(0, 10))} · ${new Date(session.started_at).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}`}
+      />
+      <Card tone="primarySoft">
+        {finished && route.params.celebrate ? (
+          <Celebration title="Séance terminée !" />
+        ) : (
+          <View style={row}>
+            <Icon name={finished ? 'checkmark-circle-outline' : 'play-circle-outline'} size={30} />
+            <T kind="section" style={{ flex: 1 }}>
+              {finished ? 'Séance terminée' : 'Séance en cours'}
+            </T>
+          </View>
+        )}
+        <View style={row}>
+          <Metric
+            label="Durée"
+            value={
+              finished
+                ? clockLabel(elapsedSeconds(session.started_at, Date.parse(session.ended_at)))
+                : 'En cours'
+            }
+          />
+        </View>
+        <View style={row}>
+          <Metric label="Exercices" value={metrics.exerciseCount} />
+          <Metric label="Séries" value={metrics.setCount} />
+        </View>
+        <View style={row}>
+          <Metric label="Répétitions" value={metrics.reps} />
+          <Metric label="Volume soulevé" value={number(metrics.volume, 2)} unit="kg" />
+        </View>
+        {metrics.volume == null && (
+          <T color="muted" kind="small">
+            Le volume est calculable pour les séries avec poids et répétitions.
+          </T>
+        )}
+        {session.week && session.goal?.weekly_workout_target > 0 && (
+          <T kind="label" color="fitness">
+            {session.week.completed_sessions} / {session.goal.weekly_workout_target} séances cette semaine
+          </T>
+        )}
+        {!!session.notes && <T color="muted">{session.notes}</T>}
+      </Card>
+      {finished && (
+        <Button
+          label="Retour à l’accueil"
+          icon="home-outline"
+          accent="fitness"
+          onPress={() => {
+            navigation.popToTop();
+            navigation.getParent().navigate('Accueil');
+          }}
+        />
+      )}
+      {!finished && (
+        <Button
+          label="Reprendre la séance"
+          icon="play-outline"
+          onPress={() => navigation.navigate('Nouvelle séance', { sessionId: session.id })}
+        />
+      )}
+      <SectionHeader title="Exercices réalisés" />
+      {!session.sets.length && (
+        <Card>
+          <EmptyState icon="barbell-outline" title="Aucune série enregistrée" />
+        </Card>
+      )}
+      {[...grouped.entries()].map(([id, sets]) => (
+        <Card key={id}>
+          <SectionHeader
+            title={setName(sets[0])}
+            detail={`${sets.length} série${sets.length > 1 ? 's' : ''}`}
+          />
+          {sets.map((set) => (
+            <View key={set.id} style={row}>
+              <T kind="label">Série {set.set_number}</T>
+              <T color="muted">
+                {set.reps != null ? `${set.reps} répétitions` : `${set.duration_seconds} s`}
+                {set.weight_kg != null ? ` · ${number(set.weight_kg, 2)} kg` : ''}
+              </T>
+            </View>
+          ))}
+        </Card>
+      ))}
+      <Feedback message={mutation.error} error />
+      <Button
+        label="Supprimer la séance"
+        icon="trash-outline"
+        destructive
+        secondary
+        busy={mutation.busy}
+        onPress={remove}
+      />
+    </Screen>
+  );
 }
-const styles = StyleSheet.create({ page: { flex: 1, backgroundColor: '#F2F7F4' }, content: { padding: 16 }, center: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 20 }, card: { backgroundColor: '#FFF', borderColor: '#E2EBE5', borderWidth: 1, borderRadius: 14, padding: 15 }, title: { color: '#12372B', fontSize: 22, fontWeight: '800' }, muted: { color: '#64748B', marginTop: 7 }, notes: { color: '#334155', marginTop: 12 }, section: { color: '#12372B', fontSize: 18, fontWeight: '800', marginTop: 20, marginBottom: 8 }, set: { backgroundColor: '#FFF', borderRadius: 10, padding: 13, marginVertical: 4 }, exercise: { color: '#173B2F', fontWeight: '700' }, link: { color: '#147D59', fontWeight: '700', padding: 10 }, resumeButton: { backgroundColor: '#147D59', borderRadius: 10, padding: 14, alignItems: 'center', marginTop: 12 }, resumeText: { color: '#FFF', fontWeight: '800' }, deleteButton: { padding: 14, alignItems: 'center', marginTop: 15 }, deleteText: { color: '#B42318', fontWeight: '800' }, error: { color: '#B42318', padding: 12 } });

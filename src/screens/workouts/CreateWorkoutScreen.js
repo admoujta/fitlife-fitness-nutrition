@@ -1,22 +1,56 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import { addWorkoutSet, createWorkoutSession, deleteWorkoutSet, finishWorkoutSession, getWorkoutSession, updateWorkoutSet } from '../../services/workoutService';
-import { confirmAction } from '../../utils/confirmAction';
+import { useIsFocused } from '@react-navigation/native';
+import { CircularProgress } from '../../components/charts';
+import React, { useEffect, useState } from 'react';
+import { View } from 'react-native';
+import {
+  addWorkoutSet,
+  createWorkoutSession,
+  deleteWorkoutSet,
+  finishWorkoutSession,
+  getWorkoutSession,
+  updateWorkoutSet,
+} from '../../services/workoutService';
+import {
+  Button,
+  Card,
+  Chips,
+  Columns,
+  EmptyState,
+  ErrorState,
+  Feedback,
+  IconButton,
+  Input,
+  Metric,
+  PageIntro,
+  Screen,
+  SectionHeader,
+  Skeleton,
+  T,
+  row,
+} from '../../components/ui';
+import { useConfirm } from '../../components/ui/Confirm';
+import { number } from '../../constants/format';
+import { useMutation, uiError } from '../../hooks/useMutation';
+import { clockLabel, elapsedSeconds, exerciseName, setName, workoutMetrics } from './workoutValues';
 
 export default function CreateWorkoutScreen({ navigation, route }) {
+  const confirmAction = useConfirm();
+  const focused = useIsFocused();
+  const sessionId = route.params?.sessionId;
   const [session, setSession] = useState(null);
   const [title, setTitle] = useState('');
   const [notes, setNotes] = useState('');
-  const [exercise, setExercise] = useState(route.params?.exercise || null);
+  const [exercise, setExercise] = useState(null);
   const [reps, setReps] = useState('');
   const [weight, setWeight] = useState('');
   const [duration, setDuration] = useState('');
   const [editing, setEditing] = useState(null);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
-  const [resumeAttempt, setResumeAttempt] = useState(0);
-  const pending = useRef(false);
-  const sessionId = route.params?.sessionId;
+  const [readError, setReadError] = useState('');
+  const [revision, setRevision] = useState(0);
+  const [now, setNow] = useState(Date.now);
+  const [recoveryLength, setRecoveryLength] = useState(60);
+  const [recoveryUntil, setRecoveryUntil] = useState(null);
+  const { run, busy, error, setError } = useMutation();
 
   useEffect(() => {
     if (!route.params?.exercise) return;
@@ -30,43 +64,38 @@ export default function CreateWorkoutScreen({ navigation, route }) {
   useEffect(() => {
     if (!sessionId) return;
     const controller = new AbortController();
-    getWorkoutSession(sessionId, controller.signal).then(value => {
-      if (!controller.signal.aborted) setSession(value);
-    }).catch(e => {
-      if (!controller.signal.aborted) setError(e?.message || 'Impossible de reprendre cette séance.');
-    });
+    getWorkoutSession(sessionId, controller.signal)
+      .then((value) => {
+        if (!controller.signal.aborted) {
+          setSession(value);
+          setReadError('');
+        }
+      })
+      .catch((e) => {
+        if (!controller.signal.aborted) setReadError(uiError(e, 'Impossible de reprendre la séance.'));
+      });
     return () => controller.abort();
-  }, [sessionId, resumeAttempt]);
+  }, [sessionId, revision]);
 
-  async function runMutation(operation, fallback) {
-    if (pending.current) return;
-    pending.current = true;
-    setBusy(true);
-    setError('');
-    try {
-      await operation();
-    } catch (e) {
-      setError(e?.status === 401 || e?.code === 'session_expired'
-        ? 'Votre session a expiré. Reconnectez-vous.'
-        : e?.message || fallback);
-    } finally {
-      pending.current = false;
-      setBusy(false);
-    }
-  }
+  useEffect(() => {
+    if (!focused || !session || session.status === 'completed') return;
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, [session, focused]);
 
   function start() {
     if (!title.trim()) {
-      setError('Saisissez un titre pour la séance.');
+      setError('Saisis un titre pour la séance.');
       return;
     }
-    return runMutation(async () => {
+    run(async () => {
       const created = await createWorkoutSession({ title: title.trim(), notes: notes.trim() });
       setSession(created);
+      setNow(Date.now());
     }, 'La séance n’a pas pu être créée.');
   }
 
-  function clearSetFields() {
+  function clearFields() {
     setEditing(null);
     setReps('');
     setWeight('');
@@ -78,17 +107,19 @@ export default function CreateWorkoutScreen({ navigation, route }) {
     const kilograms = weight.trim() ? Number(weight.replace(',', '.')) : null;
     const seconds = duration.trim() ? Number(duration) : null;
     if (
-      !exercise || (repetitions == null && seconds == null) ||
+      !exercise ||
+      (repetitions == null && seconds == null) ||
       (repetitions != null && (!Number.isInteger(repetitions) || repetitions < 0)) ||
       (seconds != null && (!Number.isInteger(seconds) || seconds < 0)) ||
       (kilograms != null && (!Number.isFinite(kilograms) || kilograms < 0))
     ) {
-      setError('Choisissez un exercice et saisissez des répétitions ou une durée valide.');
+      setError('Indique un exercice et des répétitions ou une durée valide.');
       return;
     }
-
-    const currentSets = session.sets.filter(set => set.exercise === exercise.id);
-    const nextNumber = currentSets.reduce((highest, set) => Math.max(highest, set.set_number), 0) + 1;
+    const nextNumber =
+      session.sets
+        .filter((set) => set.exercise === exercise.id)
+        .reduce((highest, set) => Math.max(highest, set.set_number), 0) + 1;
     const payload = {
       exercise: exercise.id,
       set_number: editing?.exercise === exercise.id ? editing.set_number : nextNumber,
@@ -96,67 +127,293 @@ export default function CreateWorkoutScreen({ navigation, route }) {
       weight_kg: kilograms,
       duration_seconds: seconds,
     };
-
-    return runMutation(async () => {
+    run(async () => {
       const saved = editing
         ? await updateWorkoutSet(editing.id, payload)
         : await addWorkoutSet(session.id, payload);
-      setSession(current => ({
+      setSession((current) => ({
         ...current,
-        sets: [...current.sets.filter(set => set.id !== saved.id), saved]
-          .sort((a, b) => a.set_number - b.set_number || a.id - b.id),
+        sets: [...current.sets.filter((set) => set.id !== saved.id), saved].sort(
+          (a, b) => a.set_number - b.set_number || a.id - b.id,
+        ),
       }));
-      clearSetFields();
+      if (!editing) {
+        setNow(Date.now());
+        setRecoveryUntil(Date.now() + recoveryLength * 1000);
+      }
+      clearFields();
     }, 'La série n’a pas pu être enregistrée.');
   }
 
   function edit(set) {
     setEditing(set);
-    setExercise({ id: set.exercise, name: set.exercise_name });
+    setExercise({ id: set.exercise, name: set.exercise_name, display_name_fr: set.exercise_name_fr });
     setReps(set.reps == null ? '' : String(set.reps));
     setWeight(set.weight_kg == null ? '' : String(set.weight_kg));
     setDuration(set.duration_seconds == null ? '' : String(set.duration_seconds));
   }
 
   function remove(set) {
-    return runMutation(async () => {
-      await deleteWorkoutSet(set.id);
-      setSession(current => ({
-        ...current,
-        sets: current.sets.filter(item => item.id !== set.id),
-      }));
-      if (editing?.id === set.id) clearSetFields();
-    }, 'Suppression impossible.');
-  }
-
-  function finish() {
-    confirmAction('Terminer la séance ?', 'Vous ne pourrez plus modifier ses séries.', 'Terminer', () =>
-      runMutation(async () => {
-        await finishWorkoutSession(session.id);
-        navigation.goBack();
-      }, 'Impossible de terminer la séance.')
+    confirmAction(
+      'Supprimer la série ?',
+      'La série sera retirée de la séance.',
+      'Supprimer',
+      () =>
+        run(async () => {
+          await deleteWorkoutSet(set.id);
+          setSession((current) => ({ ...current, sets: current.sets.filter((item) => item.id !== set.id) }));
+          if (editing?.id === set.id) clearFields();
+        }),
+      true,
     );
   }
 
-  if (sessionId && session?.id !== sessionId) {
-    return <View style={styles.content}>
-      {error ? <>
-        <Text accessibilityRole="alert" style={styles.error}>{error}</Text>
-        <Pressable onPress={() => { setError(''); setResumeAttempt(attempt => attempt + 1); }}>
-          <Text style={styles.link}>Réessayer</Text>
-        </Pressable>
-      </> : <ActivityIndicator color="#147D59" />}
-    </View>;
+  function finish() {
+    confirmAction(
+      'Terminer la séance ?',
+      'Tu pourras consulter le résumé de tes exercices.',
+      'Terminer',
+      () =>
+        run(async () => {
+          await finishWorkoutSession(session.id);
+          navigation.replace('Détail', { sessionId: session.id, celebrate: true });
+        }, 'Impossible de terminer la séance.'),
+    );
   }
-  if (session?.status === 'completed') {
-    return <View style={styles.content}>
-      <Text style={styles.muted}>Cette séance est déjà terminée.</Text>
-      <Pressable onPress={() => navigation.goBack()}><Text style={styles.link}>Retour</Text></Pressable>
-    </View>;
+
+  if (sessionId && session?.id !== sessionId)
+    return (
+      <Screen compact>
+        {readError ? (
+          <ErrorState
+            message={readError}
+            retry={() => {
+              setReadError('');
+              setRevision((value) => value + 1);
+            }}
+          />
+        ) : (
+          <Skeleton height={170} />
+        )}
+      </Screen>
+    );
+  if (session?.status === 'completed')
+    return (
+      <Screen compact>
+        <Card>
+          <T kind="title">Séance terminée</T>
+          <Button
+            label="Voir le résumé"
+            onPress={() => navigation.replace('Détail', { sessionId: session.id })}
+          />
+        </Card>
+      </Screen>
+    );
+  if (!session)
+    return (
+      <Screen compact>
+        <PageIntro title="Nouvelle séance" subtitle="Prépare ton entraînement." />
+        <Card>
+          <Input
+            label="Titre de la séance"
+            value={title}
+            onChangeText={setTitle}
+            placeholder="Ex. Haut du corps"
+            editable={!busy}
+          />
+          <Input
+            label="Notes (facultatives)"
+            value={notes}
+            onChangeText={setNotes}
+            multiline
+            editable={!busy}
+          />
+          <Feedback message={error} error />
+          {exercise && <T color="fitness">{exerciseName(exercise)}</T>}
+          <Button
+            accent="fitness"
+            label="Démarrer la séance"
+            icon="play-outline"
+            busy={busy}
+            onPress={start}
+          />
+        </Card>
+      </Screen>
+    );
+
+  const metrics = workoutMetrics(session.sets);
+  const recovery = recoveryUntil == null ? null : Math.max(0, Math.ceil((recoveryUntil - now) / 1000));
+  const grouped = new Map();
+  for (const set of session.sets) {
+    if (!grouped.has(set.exercise)) grouped.set(set.exercise, []);
+    grouped.get(set.exercise).push(set);
   }
-  return <ScrollView style={styles.page} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-    {!session ? <View style={styles.card}><Text style={styles.heading}>Nouvelle séance</Text><TextInput style={styles.input} value={title} onChangeText={setTitle} placeholder="Titre de la séance" editable={!busy}/><TextInput style={[styles.input, styles.notes]} value={notes} onChangeText={setNotes} placeholder="Notes (facultatives)" multiline editable={!busy}/><Pressable disabled={busy} style={styles.button} onPress={start}>{busy ? <ActivityIndicator color="#FFF"/> : <Text style={styles.buttonText}>Démarrer la séance</Text>}</Pressable></View> : <>
-      <View style={styles.card}><Text style={styles.heading}>{session.title}</Text><Text style={styles.muted}>Séance en cours · les modifications sont enregistrées sur votre compte.</Text><Pressable disabled={busy} style={styles.secondary} onPress={() => navigation.navigate('Exercices', { selectForWorkout: true })}><Text style={styles.link}>＋ Ajouter un exercice</Text></Pressable>{exercise && <><Text style={styles.selected}>{exercise.name}</Text><View style={styles.row}><TextInput style={[styles.input, styles.half]} value={reps} onChangeText={setReps} placeholder="Répétitions" keyboardType="number-pad" editable={!busy}/><TextInput style={[styles.input, styles.half]} value={weight} onChangeText={setWeight} placeholder="Poids (kg)" keyboardType="decimal-pad" editable={!busy}/></View><TextInput style={styles.input} value={duration} onChangeText={setDuration} placeholder="Durée (secondes, facultative)" keyboardType="number-pad" editable={!busy}/><Pressable disabled={busy} style={styles.button} onPress={saveSet}><Text style={styles.buttonText}>{editing ? 'Enregistrer la série' : 'Ajouter la série'}</Text></Pressable></>}{session.sets.map(set => <View key={set.id} style={styles.setRow}><Text style={styles.setText}>{set.exercise_name} · série {set.set_number} · {set.reps == null ? `${set.duration_seconds} s` : `${set.reps} répétitions`}{set.weight_kg ? ` · ${set.weight_kg} kg` : ''}</Text><Pressable disabled={busy} onPress={() => edit(set)}><Text style={styles.link}>Modifier</Text></Pressable><Pressable disabled={busy} onPress={() => confirmAction('Supprimer la série ?', 'Cette action est définitive.', 'Supprimer', () => remove(set), true)}><Text style={styles.delete}>Supprimer</Text></Pressable></View>)}</View><Pressable disabled={busy} style={styles.finish} onPress={finish}><Text style={styles.link}>Terminer la séance</Text></Pressable>
-    </>}{!!error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}</ScrollView>;
+  return (
+    <Screen compact>
+      <PageIntro title={session.title} subtitle="Séance en cours" />
+      <Card>
+        <View style={{ alignItems: 'center' }}>
+          <T kind="eyebrow" color="fitness">
+            Temps de séance
+          </T>
+          <T kind="display" style={{ fontVariant: ['tabular-nums'] }}>
+            {clockLabel(elapsedSeconds(session.started_at, now))}
+          </T>
+        </View>
+        <View style={row}>
+          <Metric label="Séries" value={metrics.setCount} />
+          <Metric label="Exercices" value={metrics.exerciseCount} />
+        </View>
+      </Card>
+      <Card>
+        <SectionHeader title="Récupération" detail="Minuteur entre les séries" />
+        <View style={row}>
+          <CircularProgress
+            key={recoveryUntil}
+            size={102}
+            color="fitness"
+            value={recovery}
+            target={recoveryLength}
+          >
+            <T kind="section">{clockLabel(recovery ?? recoveryLength).slice(3)}</T>
+          </CircularProgress>
+          <View style={{ flex: 1, gap: 5 }}>
+            {recovery === 0 && (
+              <T color="success" kind="label">
+                Prêt pour la prochaine série
+              </T>
+            )}
+            <Chips
+              accent="fitness"
+              values={[30, 60, 90, 120].map((value) => ({ value, label: `${value} s` }))}
+              value={recoveryLength}
+              onChange={(value) => {
+                setRecoveryLength(value);
+                setRecoveryUntil(null);
+              }}
+            />
+          </View>
+        </View>
+        <View style={row}>
+          <Button
+            label="Démarrer"
+            accent="fitness"
+            secondary
+            onPress={() => {
+              setNow(Date.now());
+              setRecoveryUntil(Date.now() + recoveryLength * 1000);
+            }}
+            style={{ flex: 1 }}
+          />
+          <Button
+            label="Arrêter"
+            secondary
+            disabled={recoveryUntil == null}
+            onPress={() => setRecoveryUntil(null)}
+            style={{ flex: 1 }}
+          />
+        </View>
+      </Card>
+      <Card>
+        <SectionHeader title={editing ? 'Modifier une série' : 'Nouvelle série'} />
+        <Button
+          label={exercise ? exerciseName(exercise) : 'Choisir un exercice'}
+          secondary
+          icon="add-outline"
+          disabled={busy}
+          onPress={() => navigation.navigate('Exercices', { selectForWorkout: true })}
+        />
+        {exercise && (
+          <>
+            <Columns>
+              <Input
+                label="Répétitions"
+                value={reps}
+                onChangeText={setReps}
+                keyboardType="number-pad"
+                editable={!busy}
+              />
+              <Input
+                label="Poids (kg)"
+                value={weight}
+                onChangeText={setWeight}
+                keyboardType="decimal-pad"
+                editable={!busy}
+              />
+            </Columns>
+            <Input
+              label="Durée (secondes)"
+              value={duration}
+              onChangeText={setDuration}
+              keyboardType="number-pad"
+              editable={!busy}
+              placeholder="Facultative si répétitions"
+            />
+            <Button
+              accent="fitness"
+              label={editing ? 'Enregistrer la série' : 'Ajouter la série'}
+              icon="checkmark-outline"
+              onPress={saveSet}
+              busy={busy}
+            />
+            {editing && (
+              <Button label="Annuler la modification" secondary onPress={clearFields} disabled={busy} />
+            )}
+          </>
+        )}
+        <Feedback message={error} error />
+      </Card>
+      <SectionHeader title="Exercices enregistrés" />
+      {grouped.size === 0 && (
+        <Card>
+          <EmptyState
+            icon="barbell-outline"
+            title="Aucune série"
+            message="Choisis un exercice pour commencer."
+          />
+        </Card>
+      )}
+      {[...grouped.entries()].map(([id, sets]) => (
+        <Card key={id}>
+          <SectionHeader
+            title={setName(sets[0])}
+            detail={`${sets.length} série${sets.length > 1 ? 's' : ''}`}
+          />
+          {sets.map((set) => (
+            <View key={set.id} style={row}>
+              <View style={{ flex: 1, gap: 4 }}>
+                <T kind="label" color="success">
+                  ✓ Série {set.set_number}
+                </T>
+                <T color="muted" kind="small">
+                  {set.reps != null ? `${set.reps} répétitions` : `${set.duration_seconds} s`}
+                  {set.weight_kg != null ? ` · ${number(set.weight_kg, 2)} kg` : ''}
+                </T>
+              </View>
+              <IconButton
+                icon="pencil-outline"
+                label={`Modifier la série ${set.set_number}`}
+                onPress={() => edit(set)}
+                disabled={busy}
+              />
+              <IconButton
+                icon="trash-outline"
+                label={`Supprimer la série ${set.set_number}`}
+                color="error"
+                onPress={() => remove(set)}
+                disabled={busy}
+              />
+            </View>
+          ))}
+        </Card>
+      ))}
+      <Button
+        accent="fitness"
+        label="Terminer la séance"
+        icon="checkmark-circle-outline"
+        onPress={finish}
+        busy={busy}
+      />
+    </Screen>
+  );
 }
-const styles = StyleSheet.create({ page: { flex: 1, backgroundColor: '#F2F7F4' }, content: { padding: 16 }, card: { backgroundColor: '#FFF', borderColor: '#E2EBE5', borderWidth: 1, borderRadius: 14, padding: 14 }, heading: { color: '#12372B', fontSize: 19, fontWeight: '800', marginBottom: 10 }, input: { backgroundColor: '#F8FAF9', borderWidth: 1, borderColor: '#D8E2DC', borderRadius: 9, padding: 11, color: '#172B25', marginVertical: 5 }, notes: { minHeight: 80, textAlignVertical: 'top' }, button: { backgroundColor: '#147D59', borderRadius: 10, padding: 13, alignItems: 'center', marginTop: 7 }, buttonText: { color: '#FFF', fontWeight: '800' }, secondary: { paddingVertical: 14 }, link: { color: '#147D59', fontWeight: '700', paddingVertical: 5 }, selected: { color: '#147D59', fontWeight: '700' }, row: { flexDirection: 'row', gap: 8 }, half: { flex: 1 }, setRow: { borderTopWidth: 1, borderTopColor: '#E8EFEB', paddingVertical: 8, gap: 6 }, setText: { color: '#475569' }, delete: { color: '#B42318', fontWeight: '700', paddingVertical: 4 }, muted: { color: '#64748B' }, finish: { padding: 15, alignItems: 'center' }, error: { color: '#B42318', backgroundColor: '#FEE4E2', borderRadius: 9, padding: 11, marginTop: 10 } });

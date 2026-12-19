@@ -1,28 +1,33 @@
 import React from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { View } from 'react-native';
+import { T, IconButton, row } from '../ui';
+import { number } from '../../constants/format';
 
 export default function MealEntryCard({ entry, onEdit, onDelete, disabled }) {
   return (
-    <View style={styles.card}>
-      <View style={styles.info}>
-        <Text style={styles.name}>{entry.food_name}</Text>
-        <Text style={styles.sub}>{entry.meal_type} · {entry.quantity_grams} g · {entry.calories} kcal</Text>
-        <Text style={styles.sub}>P {entry.protein} g · C {entry.carbs} g · F {entry.fat} g</Text>
+    <View style={{ ...row, paddingVertical: 6 }}>
+      <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
+        <T kind="label">{entry.food_name_fr || entry.food_name}</T>
+        <T kind="small" color="muted">
+          {number(entry.quantity_grams, 2)} g · {number(entry.calories, 1)} kcal
+        </T>
+        <T kind="small" color="muted">
+          P {number(entry.protein)} · G {number(entry.carbs)} · L {number(entry.fat)} g
+        </T>
       </View>
-      <View style={styles.actions}>
-        <Pressable disabled={disabled} onPress={() => onEdit(entry)}><Text style={styles.edit}>Edit</Text></Pressable>
-        <Pressable disabled={disabled} onPress={() => onDelete(entry)}><Text style={styles.delete}>Delete</Text></Pressable>
-      </View>
+      <IconButton
+        icon="pencil-outline"
+        label={`Modifier ${entry.food_name_fr || entry.food_name}`}
+        onPress={() => onEdit(entry)}
+        disabled={disabled}
+      />
+      <IconButton
+        icon="trash-outline"
+        label={`Supprimer ${entry.food_name_fr || entry.food_name}`}
+        onPress={() => onDelete(entry)}
+        disabled={disabled}
+        color="error"
+      />
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  card: { backgroundColor: '#F7FAF8', padding: 12, borderRadius: 10, marginVertical: 5, flexDirection: 'row' },
-  info: { flex: 1 },
-  name: { color: '#173B2F', fontWeight: '700' },
-  sub: { color: '#64748B', fontSize: 12, marginTop: 4 },
-  actions: { justifyContent: 'space-around', paddingLeft: 10 },
-  edit: { color: '#147D59', fontWeight: '700', padding: 4 },
-  delete: { color: '#B42318', fontWeight: '700', padding: 4 },
-});

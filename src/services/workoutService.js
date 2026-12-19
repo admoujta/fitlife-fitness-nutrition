@@ -1,11 +1,18 @@
 import { api } from './api.js';
 
-/** @param {string} [search] @param {string} [muscleGroup] @param {AbortSignal} [signal] */
-export async function getExercises(search = '', muscleGroup = '', signal) {
+/** @param {string} [search] @param {string} [muscleGroup] @param {AbortSignal} [signal] @param {string} [equipment] */
+export async function getExercises(search = '', muscleGroup = '', signal, equipment = '') {
   const params = {};
   if (search.trim()) params.search = search.trim();
   if (muscleGroup.trim()) params.muscle_group = muscleGroup.trim();
+  if (equipment.trim()) params.equipment = equipment.trim();
   const { data } = await api.get('workouts/exercises/', { params, signal });
+  return data;
+}
+
+/** @param {number} id @param {AbortSignal} [signal] */
+export async function getExerciseHistory(id, signal) {
+  const { data } = await api.get(`workouts/exercises/${id}/history/`, { signal });
   return data;
 }
 
