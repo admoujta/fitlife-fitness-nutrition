@@ -261,7 +261,7 @@ npx expo-doctor
 npx expo export --platform all
 ```
 
-The Pages integration passed 92 Django tests and 49 JavaScript tests. See [the V3 validation report](docs/fitlife-v3.md) for device limitations.
+The production configuration passed 95 Django tests and 49 JavaScript tests. See [the V3 validation report](docs/fitlife-v3.md) for device limitations.
 
 ## GitHub Pages
 
@@ -275,7 +275,7 @@ Run `npm ci` and `npm run build:pages` from the repository root with Node 26 to 
 
 ### Connect the public API
 
-1. Deploy Django separately with HTTPS, `DEBUG=False`, an explicit API hostname in `ALLOWED_HOSTS` and the production settings described in [the backend guide](backend/README.md). Apply migrations and verify `/api/health/`. Production CORS accepts the origin `https://admoujta.github.io`. The repository path belongs only to the frontend URL.
+1. Follow the [Render and Neon deployment guide](docs/render.md). The Blueprint uses HTTPS, `DEBUG=False` and the exact hostname supplied by Render. Apply migrations and verify `/api/health/`. Production CORS accepts the origin `https://admoujta.github.io`. The repository path belongs only to the frontend URL.
 2. Under **Settings → Secrets and variables → Actions → Variables**, add a **repository variable** named `EXPO_PUBLIC_API_URL` with the full HTTPS address ending in `/api/`. Use a public DNS hostname. This value is bundled into JavaScript. Keep database credentials, signing keys, tokens and passwords exclusively on the backend.
 3. Select **Actions → Deploy Expo Web to GitHub Pages → Run workflow → main** after changing the variable, or push to `main`. The public API URL is read at build time.
 
@@ -576,7 +576,7 @@ Results for the FitLife V3 branch on PostgreSQL and Expo SDK 58
 | Check | Reported result |
 | :--- | :--- |
 | Django `manage.py check` | Passed |
-| Django `manage.py test` | **92/92 passing** |
+| Django `manage.py test` | **95/95 passing** |
 | Django `makemigrations --check --dry-run` | **No changes detected** |
 | TypeScript `npx tsc --noEmit` | **0 errors** |
 | ESLint `npx expo lint` | **0 errors** |
