@@ -1,0 +1,60 @@
+# FitLife V3 sur Vercel et Neon
+
+Le [site GitHub Pages](https://admoujta.github.io/fitlife-fitness-nutrition/) et les applications EAS du profil `preview` utilisent `https://fitlife-v3-api.vercel.app/api/`. Le [contrôle de santé](https://fitlife-v3-api.vercel.app/api/health/) vérifie le démarrage de Django. Pour tester aussi PostgreSQL, ouvrir une session et relire le profil.
+
+## Architecture et configuration
+
+Le projet Vercel `fitlife-v3-api` reçoit uniquement le contenu suivi de `backend/`. Le [runtime Django](https://vercel.com/docs/frameworks/full-stack/django) identifie `manage.py`, charge `config.wsgi.application` et exécute `collectstatic` pendant la construction. Les fichiers statiques sont servis par le CDN. La fonction s’exécute à Francfort (`fra1`), près de Neon. Render, WhiteNoise, Gunicorn et Docker restent disponibles.
+
+Dans Vercel, définir les trois variables suivantes comme **Sensitive**, uniquement pour **Production**. Ne jamais les placer dans Expo, les journaux de construction ou le dépôt.
+
+| Nom | Valeur attendue |
+| --- | --- |
+| `DATABASE_URL` | URL mutualisée de la base `fitlife` avec hôte Neon contenant `-pooler`. Django impose la vérification complète du certificat et la liaison de canal TLS. |
+| `DJANGO_SECRET_KEY` | Clé Django aléatoire et privée, générée à partir de 64 octets. |
+| `DJANGO_JWT_SIGNING_KEY` | Seconde clé indépendante. Sa rotation invalide les JWT existants et impose une reconnexion. |
+
+Laisser les variables système Vercel activées. Django reconnaît `VERCEL=1`, refuse le mode debug et utilise les hôtes exacts de `VERCEL_PROJECT_PRODUCTION_URL` et `VERCEL_URL`. Ajouter tout domaine personnalisé dans `ALLOWED_HOSTS`. Seule l’origine `https://admoujta.github.io` est autorisée pour CORS en production. Les routes privées exigent toujours une session authentifiée. Les applications mobiles utilisent un JWT.
+
+## Publier une version
+
+1. Tester les migrations sur une base isolée. Depuis un poste de confiance, charger les clés et utiliser temporairement la connexion **directe** Neon comme `DATABASE_URL`, avec `DEBUG=False` et `ALLOWED_HOSTS=fitlife-v3-api.vercel.app`. Laisser `VERCEL` absent pour cette étape. Depuis `backend/`, exécuter `python manage.py migrate --plan`, vérifier le plan et les sauvegardes, puis `python manage.py migrate` si nécessaire. Terminer par `python manage.py migrate --check`. Ne jamais lancer les migrations dans une requête ou une construction Vercel.
+2. Depuis la racine du dépôt, vérifier le commit et le forfait Hobby de l’équipe avant de déployer. Utiliser la CLI authentifiée dans un dossier temporaire privé.
+
+```sh
+git status --short --branch
+stage=$(mktemp -d)
+git archive HEAD:backend | tar -x -C "$stage"
+(
+  cd "$stage" || exit 1
+  vercel link --project fitlife-v3-api --scope adams-projects-5700549a --yes &&
+  vercel deploy --prod --scope adams-projects-5700549a
+)
+```
+
+3. Vérifier la santé, les fichiers statiques, le précontrôle CORS, la connexion JWT et une écriture suivie d’une lecture. En cas de régression, réaffecter le domaine à une version connue et compatible avec le schéma et les clés actuels. Supprimer le dossier temporaire une fois le contrôle terminé, car la CLI peut y écrire un jeton local.
+
+```sh
+curl -fsS https://fitlife-v3-api.vercel.app/api/health/
+curl -fsSI https://fitlife-v3-api.vercel.app/static/admin/css/base.css
+curl -isS -X OPTIONS https://fitlife-v3-api.vercel.app/api/profile/ \
+  -H 'Origin: https://admoujta.github.io' \
+  -H 'Access-Control-Request-Method: PATCH' \
+  -H 'Access-Control-Request-Headers: authorization,content-type'
+```
+
+## Clients Web et mobiles
+
+La seule variable publique requise est `EXPO_PUBLIC_API_URL=https://fitlife-v3-api.vercel.app/api/`. Elle est intégrée au bundle pendant la compilation. Toute modification exige un nouvel export ou une nouvelle compilation.
+
+- **Web** — Utiliser la variable de dépôt GitHub Actions puis lancer `deploy-pages.yml` sur `main`. Une PR exécute les validations sans publier le site.
+- **Android** — Utiliser la variable de projet EAS dans l’environnement `preview`. Lancer `npx eas-cli@latest build --platform android --profile preview` après contrôle du quota gratuit. Vérifier la signature, l’installation et la connexion avant de remplacer le QR code et les deux liens du README.
+- **iOS** — Le profil `preview` partage l’URL de l’API. Une installation sur iPhone exige une compilation signée et un appareil provisionné. L’APK concerne uniquement Android.
+
+## Limites opérationnelles
+
+- [Vercel Hobby](https://vercel.com/docs/plans/hobby) convient à cet usage académique non commercial. Surveiller les quotas Vercel, Neon et EAS. En cas d’épuisement, attendre leur renouvellement sans activer de facturation.
+- Les [limites des fonctions](https://vercel.com/docs/functions/limitations) incluent la durée d’exécution et une taille de requête de 4,5 Mo sur Hobby. Les démarrages à froid de la fonction ou de Neon peuvent ralentir la première requête.
+- Ne rien conserver sur disque entre deux requêtes. Les données persistantes et le cache partagé des produits résident dans Neon. Une panne ou une limitation d’Open Food Facts peut nécessiter une saisie manuelle.
+- Les notifications sont planifiées sur le téléphone. Leur déclenchement ne dépend pas d’un processus permanent sur Vercel.
+- Django active HSTS pendant une heure. L’avertissement `security.W021` concerne le préchargement HSTS, laissé désactivé sur le sous-domaine hébergé.
