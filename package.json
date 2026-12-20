@@ -35,6 +35,7 @@
     "android": "expo start --android",
     "ios": "expo start --ios",
     "web": "expo start --web",
+    "build:pages": "node scripts/build-pages.mjs",
     "lint": "expo lint"
   },
   "private": true,

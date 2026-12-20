@@ -107,11 +107,11 @@ MIDDLEWARE = [
 ]
 
 
-# Autoriser seulement les origines de développement.
+# Une origine CORS ne comprend pas le chemin du projet GitHub Pages.
 CORS_ALLOWED_ORIGINS = [
     "http://localhost:8081",
     "http://127.0.0.1:8081",
-] if DEBUG else []
+] if DEBUG else ["https://admoujta.github.io"]
 
 CORS_ALLOW_ALL_ORIGINS = False
 

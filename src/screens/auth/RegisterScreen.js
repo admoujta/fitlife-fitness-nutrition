@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { View } from 'react-native';
 import { router } from 'expo-router';
 import { registerAccount } from '../../services/accountService';
-import { AccountPage, Field, NameFields, EmailField } from '../../components/account/AccountUI';
+import { AccountPage, webPreview, Field, NameFields, EmailField } from '../../components/account/AccountUI';
 import { Button, Feedback, PageIntro, T, ProgressBar } from '../../components/ui';
 import { Celebration } from '../../components/ui/Success';
 import { useMutation } from '../../hooks/useMutation';
@@ -22,7 +22,7 @@ export default function RegisterScreen() {
   function field(key) {
     return {
       value: form[key],
-      editable: !busy,
+      editable: !busy && !webPreview,
       onChangeText: (value) => {
         setForm((previous) => ({ ...previous, [key]: value }));
         setError('');
@@ -91,7 +91,14 @@ export default function RegisterScreen() {
         onSubmitEditing={submit}
       />
       <Feedback message={error} error />
-      <Button label="Créer mon compte" accent="fitness" icon="arrow-forward" busy={busy} onPress={submit} />
+      <Button
+        label="Créer mon compte"
+        accent="fitness"
+        icon="arrow-forward"
+        busy={busy}
+        disabled={webPreview}
+        onPress={submit}
+      />
       <Button label="Se connecter" secondary disabled={busy} onPress={() => router.replace('/connexion')} />
     </AccountPage>
   );

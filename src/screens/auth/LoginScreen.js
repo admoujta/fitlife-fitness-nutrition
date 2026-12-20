@@ -2,7 +2,7 @@ import React, { useState, useRef } from 'react';
 import { View } from 'react-native';
 import { router } from 'expo-router';
 import { useAuth } from '../../context/AuthContext';
-import { AccountPage, Field } from '../../components/account/AccountUI';
+import { AccountPage, webPreview, Field } from '../../components/account/AccountUI';
 import { Button, Feedback, PageIntro, T } from '../../components/ui';
 import { authErrorMessage } from './authMessages';
 
@@ -43,7 +43,7 @@ export default function LoginScreen() {
         label="Nom d’utilisateur"
         icon="at"
         autoComplete="username"
-        editable={!busy}
+        editable={!busy && !webPreview}
         value={username}
         onChangeText={(v) => {
           setUsername(v);
@@ -55,7 +55,7 @@ export default function LoginScreen() {
         icon="lock-closed-outline"
         secret
         autoComplete="current-password"
-        editable={!busy}
+        editable={!busy && !webPreview}
         value={password}
         onChangeText={(v) => {
           setPassword(v);
@@ -64,7 +64,7 @@ export default function LoginScreen() {
         onSubmitEditing={submit}
       />
       <Feedback message={error} error />
-      <Button label="Se connecter" icon="arrow-forward" busy={busy} onPress={submit} />
+      <Button label="Se connecter" icon="arrow-forward" busy={busy} disabled={webPreview} onPress={submit} />
       <Button
         secondary
         label="Créer mon compte"
