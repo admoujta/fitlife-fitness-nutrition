@@ -17,6 +17,8 @@ import { Icon, IconButton, T, row } from '../ui';
 import { Reveal } from '../ui/motion';
 import { useFitTheme } from '../../context/ThemeContext';
 
+export const webPreview = Platform.OS === 'web' && !__DEV__ && !process.env.EXPO_PUBLIC_API_URL;
+
 export function Sprint({ style }) {
   const { theme } = useFitTheme();
   return (
@@ -93,6 +95,12 @@ export function AccountPage({ children, back = false, welcome = false }) {
                   paddingBottom: 12,
                 }}
               >
+                {webPreview && (welcome || back) && (
+                  <T kind="small" color="primary">
+                    Aperçu en lecture seule · Connexion et inscription indisponibles tant que le serveur est
+                    hors ligne.
+                  </T>
+                )}
                 {children}
               </Reveal>
             </View>
