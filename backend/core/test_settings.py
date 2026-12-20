@@ -52,6 +52,32 @@ class EnvironmentSettingsTests(SimpleTestCase):
         self.assertIn("localhost", config["ALLOWED_HOSTS"])
         self.assertEqual(config["SIMPLE_JWT"]["SIGNING_KEY"], config["SECRET_KEY"])
 
+    def test_pages_cors_is_restricted_to_the_production_origin(self):
+        production = self.load_settings()
+        development = self.load_settings(DEBUG="True")
+        pages = "https://admoujta.github.io"
+        self.assertFalse(production["CORS_ALLOW_ALL_ORIGINS"])
+        self.assertEqual(production["CORS_ALLOWED_ORIGINS"], [pages])
+        self.assertEqual(development["CORS_ALLOWED_ORIGINS"], [
+            "http://localhost:8081", "http://127.0.0.1:8081",
+        ])
+        with self.settings(CORS_ALLOWED_ORIGINS=production["CORS_ALLOWED_ORIGINS"]):
+            for origin in (pages, "https://other.github.io", "http://localhost:8081"):
+                response = self.client.options(
+                    "/api/profile/reminders/", secure=True, HTTP_ORIGIN=origin,
+                    HTTP_ACCESS_CONTROL_REQUEST_METHOD="PUT",
+                    HTTP_ACCESS_CONTROL_REQUEST_HEADERS="authorization,content-type",
+                )
+                if origin == pages:
+                    self.assertEqual(response["Access-Control-Allow-Origin"], pages)
+                    self.assertIn("authorization", response["Access-Control-Allow-Headers"])
+                    self.assertIn("PUT", response["Access-Control-Allow-Methods"])
+                else:
+                    self.assertNotIn("Access-Control-Allow-Origin", response)
+            self.assertEqual(self.client.get(
+                "/api/profile/reminders/", secure=True, HTTP_ORIGIN=pages,
+            ).status_code, 401)
+
     def test_trusted_proxy_option_must_be_enabled_explicitly(self):
         config = self.load_settings(TRUST_PROXY_SSL_HEADER="True")
         self.assertEqual(
