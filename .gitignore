@@ -32,6 +32,7 @@ yarn-error.*
 
 # Local environment files and committed templates
 .env
+*.env
 .env.*
 !.env.example
 

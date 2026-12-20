@@ -11,6 +11,7 @@ Database: PostgreSQL
 from datetime import timedelta
 from pathlib import Path
 
+import certifi
 import environ
 from django.core.exceptions import ImproperlyConfigured
 
@@ -27,7 +28,9 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 # ============================================================
 
 env = environ.Env()
-environ.Env.read_env(BASE_DIR / ".env")
+render_hostname = env("RENDER_EXTERNAL_HOSTNAME", default="")
+if not render_hostname:
+    environ.Env.read_env(BASE_DIR / ".env")
 
 
 def read_secret(name, *, default=None):
@@ -43,11 +46,15 @@ def read_secret(name, *, default=None):
 
 
 DEBUG = env.bool("DEBUG", default=False)
+if render_hostname and DEBUG:
+    raise ImproperlyConfigured("DEBUG must be False on Render.")
 SECRET_KEY = read_secret("DJANGO_SECRET_KEY")
 ALLOWED_HOSTS = env.list(
     "ALLOWED_HOSTS",
     default=["localhost", "127.0.0.1", "[::1]"] if DEBUG else [],
 )
+if render_hostname and render_hostname not in ALLOWED_HOSTS:
+    ALLOWED_HOSTS.append(render_hostname)
 if not ALLOWED_HOSTS or "*" in ALLOWED_HOSTS:
     raise ImproperlyConfigured("Set ALLOWED_HOSTS to an explicit list of hosts.")
 
@@ -97,6 +104,7 @@ MIDDLEWARE = [
 
     # CORS — Expo Web / React Native Web
     "corsheaders.middleware.CorsMiddleware",
+    "whitenoise.middleware.WhiteNoiseMiddleware",
 
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
@@ -114,6 +122,7 @@ CORS_ALLOWED_ORIGINS = [
 ] if DEBUG else ["https://admoujta.github.io"]
 
 CORS_ALLOW_ALL_ORIGINS = False
+CSRF_TRUSTED_ORIGINS = [] if DEBUG else ["https://admoujta.github.io"]
 
 
 # ============================================================
@@ -160,6 +169,20 @@ except ValueError:
     raise ImproperlyConfigured("DATABASE_URL is malformed.") from None
 if not database["NAME"]:
     raise ImproperlyConfigured("DATABASE_URL must include a database name.")
+
+host = database.get("HOST", "")
+if render_hostname and not host.endswith(".neon.tech"):
+    raise ImproperlyConfigured("Render requires a Neon DATABASE_URL.")
+if host.endswith(".neon.tech"):
+    # Verify the Neon proxy certificate on both direct and pooled connections.
+    database.setdefault("OPTIONS", {}).update(
+        sslmode="verify-full",
+        sslrootcert=certifi.where(),
+        channel_binding="require",
+        connect_timeout=10,
+    )
+    if host.split(".")[0].endswith("-pooler"):
+        database["DISABLE_SERVER_SIDE_CURSORS"] = True
 
 DATABASES = {"default": database}
 
@@ -213,8 +236,13 @@ USE_TZ = True
 # 10. STATIC FILES
 # ============================================================
 
-STATIC_URL = "static/"
+STATIC_URL = "/static/"
 STATIC_ROOT = BASE_DIR / "staticfiles"
+if not DEBUG:
+    STORAGES = {
+        "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
+        "staticfiles": {"BACKEND": "whitenoise.storage.CompressedManifestStaticFilesStorage"},
+    }
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
