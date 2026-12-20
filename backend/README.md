@@ -2,6 +2,8 @@
 
 Le backend utilise Django 5.2, Django REST Framework et PostgreSQL 17. Docker Compose lance PostgreSQL. Django s’exécute dans un environnement virtuel Python sur la machine de développement.
 
+Voir le [guide de déploiement sur Render avec Neon](../docs/render.md) pour la production.
+
 ## Installation locale
 
 Depuis la racine du dépôt, avec Python 3.13 et Docker Compose v2.
@@ -40,10 +42,11 @@ Le catalogue d’exercices peut être initialisé avec `python manage.py seed_ex
 | `DEBUG` | `True` dans le fichier d’exemple | `False` par défaut |
 | `ALLOWED_HOSTS` | Liste séparée par des virgules, avec l’IP de développement si nécessaire | Noms d’hôte explicites, sans schéma, port ni joker `*` |
 | `POSTGRES_PASSWORD` | Mot de passe interpolé par Compose | Géré par l’environnement PostgreSQL |
-| `DATABASE_URL` | URL PostgreSQL du rôle `fitlife`, hôte `127.0.0.1`, port `5433`, base `fitlife` | URL du serveur PostgreSQL de production avec la configuration TLS du fournisseur |
+| `DATABASE_URL` | URL PostgreSQL du rôle `fitlife`, hôte `127.0.0.1`, port `5433`, base `fitlife` | URL mutualisée Neon avec vérification TLS du serveur |
+| `DIRECT_DATABASE_URL` | Inutile avec Docker | URL directe vers la même base, réservée aux migrations sur Render |
 | `TRUST_PROXY_SSL_HEADER` | Désactivé | Activez uniquement derrière un proxy de confiance qui remplace `X-Forwarded-Proto` |
 
-Django lit `backend/.env` en complément des variables de processus. La configuration de production redirige vers HTTPS, sécurise les cookies, active HSTS pendant une heure, sous-domaines inclus, et sert les réponses DRF en JSON. Utilisez un serveur WSGI ou ASGI de production et servez les fichiers statiques de l’admin depuis `STATIC_ROOT` après `python manage.py collectstatic`. Configurez la limitation des tentatives de connexion et de renouvellement au niveau du proxy. [Liste de contrôle de déploiement Django](https://docs.djangoproject.com/en/5.2/howto/deployment/checklist/)
+En local, Django lit `backend/.env` en complément des variables de processus. Sur Render, Django ignore ce fichier et ajoute `RENDER_EXTERNAL_HOSTNAME` à la liste des hôtes autorisés. La configuration de production redirige vers HTTPS, sécurise les cookies, active HSTS pendant une heure, sous-domaines inclus, et sert les réponses DRF en JSON. Utilisez un serveur WSGI ou ASGI de production et servez les fichiers statiques de l’admin depuis `STATIC_ROOT` après `python manage.py collectstatic`. Configurez la limitation des tentatives de connexion et de renouvellement au niveau du proxy. [Liste de contrôle de déploiement Django](https://docs.djangoproject.com/en/5.2/howto/deployment/checklist/)
 
 Toute instance ayant utilisé l’ancienne clé Django publiée doit recevoir une nouvelle clé et une clé JWT indépendante avant d’être exposée. Les sessions signées avec la clé retirée et les jetons signés avec l’ancienne clé de signature nécessitent une nouvelle connexion.
 

@@ -23,6 +23,43 @@ class EnvironmentSettingsTests(SimpleTestCase):
         with patch.dict(os.environ, values, clear=True), patch("environ.Env.read_env"):
             return runpy.run_path(str(Path(settings.BASE_DIR) / "config" / "settings.py"))
 
+    def test_render_uses_specific_hostname_tls_and_pooled_cursor_settings(self):
+        host = "fitlife-test.onrender.com"
+        config = self.load_settings(
+            ("ALLOWED_HOSTS",),
+            RENDER_EXTERNAL_HOSTNAME=host,
+            TRUST_PROXY_SSL_HEADER="True",
+            DATABASE_URL="postgresql://role@ep-demo-pooler.eu-central-1.aws.neon.tech/fitlife?sslmode=disable",
+        )
+        self.assertEqual(config["ALLOWED_HOSTS"], [host])
+        self.assertEqual(config["CSRF_TRUSTED_ORIGINS"], ["https://admoujta.github.io"])
+        self.assertTrue(config["CSRF_COOKIE_SECURE"])
+        self.assertIn("whitenoise.middleware.WhiteNoiseMiddleware", config["MIDDLEWARE"])
+        self.assertEqual(config["STORAGES"]["staticfiles"]["BACKEND"],
+                         "whitenoise.storage.CompressedManifestStaticFilesStorage")
+        db = config["DATABASES"]["default"]
+        self.assertTrue(db["DISABLE_SERVER_SIDE_CURSORS"])
+        self.assertEqual(db["OPTIONS"]["sslmode"], "verify-full")
+        self.assertTrue(Path(db["OPTIONS"]["sslrootcert"]).is_file())
+        self.assertEqual(db["OPTIONS"]["channel_binding"], "require")
+
+    def test_render_rejects_debug_and_local_database(self):
+        host = "fitlife-test.onrender.com"
+        with self.assertRaisesRegex(ImproperlyConfigured, "DEBUG"):
+            self.load_settings(RENDER_EXTERNAL_HOSTNAME=host, DEBUG="True")
+        with self.assertRaisesRegex(ImproperlyConfigured, "Neon"):
+            self.load_settings(RENDER_EXTERNAL_HOSTNAME=host)
+
+    def test_direct_neon_migration_connection_and_docker_are_distinct(self):
+        config = self.load_settings(
+            DATABASE_URL="postgresql://role@ep-demo.eu-central-1.aws.neon.tech/fitlife"
+        )
+        direct = config["DATABASES"]["default"]
+        self.assertEqual(direct["OPTIONS"]["sslmode"], "verify-full")
+        self.assertFalse(direct.get("DISABLE_SERVER_SIDE_CURSORS", False))
+        local = self.load_settings(DEBUG="True")["DATABASES"]["default"]
+        self.assertNotIn("sslmode", local.get("OPTIONS", {}))
+
     def test_production_defaults(self):
         config = self.load_settings()
 
