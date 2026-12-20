@@ -50,3 +50,6 @@ yarn-error.*
 /backend/staticfiles/
 __pycache__/
 *.py[cod]
+
+# Local Vercel project metadata
+.vercel/

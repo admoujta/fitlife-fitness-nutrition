@@ -153,3 +153,32 @@ class EnvironmentSettingsTests(SimpleTestCase):
 
         self.assertIn("DATABASE_URL", str(error.exception))
         self.assertNotIn(marker, str(error.exception))
+
+    def test_vercel_uses_exact_hosts_https_and_short_lived_connections(self):
+        public = "fitlife-test.vercel.app"
+        deployment = "fitlife-test-123.vercel.app"
+        config = self.load_settings(
+            ("ALLOWED_HOSTS",),
+            VERCEL="1",
+            VERCEL_PROJECT_PRODUCTION_URL=public,
+            VERCEL_URL=deployment,
+            DATABASE_URL="postgresql://role@ep-demo-pooler.eu-central-1.aws.neon.tech/fitlife",
+        )
+        self.assertEqual(config["ALLOWED_HOSTS"], [public, deployment])
+        self.assertEqual(config["SECURE_PROXY_SSL_HEADER"], ("HTTP_X_FORWARDED_PROTO", "https"))
+        self.assertEqual(config["CORS_ALLOWED_ORIGINS"], ["https://admoujta.github.io"])
+        db = config["DATABASES"]["default"]
+        self.assertEqual(db["CONN_MAX_AGE"], 0)
+        self.assertTrue(db["DISABLE_SERVER_SIDE_CURSORS"])
+        self.assertEqual(db["OPTIONS"]["sslmode"], "verify-full")
+
+    def test_vercel_rejects_debug_local_and_unpooled_connections(self):
+        with self.assertRaisesRegex(ImproperlyConfigured, "DEBUG"):
+            self.load_settings(VERCEL="1", DEBUG="True")
+        with self.assertRaisesRegex(ImproperlyConfigured, "Neon"):
+            self.load_settings(VERCEL="1")
+        with self.assertRaisesRegex(ImproperlyConfigured, "pooled"):
+            self.load_settings(
+                VERCEL="1",
+                DATABASE_URL="postgresql://role@ep-demo.eu-central-1.aws.neon.tech/fitlife",
+            )
