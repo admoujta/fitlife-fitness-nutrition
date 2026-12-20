@@ -11,7 +11,7 @@
 ![Django](https://img.shields.io/badge/Django-5.2-047857?style=flat-square)
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-17-336791?style=flat-square)
 
-[**Aperçu Web**](https://admoujta.github.io/fitlife-fitness-nutrition/) · [**Installer sur Android**](#android) · [**Démarrage local**](#installation) · [**API**](docs/api.md) · [**Équipe**](#equipe)
+[**FitLife Web**](https://admoujta.github.io/fitlife-fitness-nutrition/) · [**Installer sur Android**](#android) · [**Démarrage local**](#installation) · [**API**](docs/api.md) · [**Équipe**](#equipe)
 
 </div>
 
@@ -33,28 +33,37 @@ FitLife relie les gestes du quotidien aux objectifs de la semaine. Enregistre un
 <table>
 <tr>
 <td align="center" width="32%">
-<a href="https://expo.dev/accounts/admoujta/projects/fitlife-fitness-nutrition/builds/55a2106a-de8e-4111-b792-e79700a9dc4e"><img src="docs/images/fitlife-android.png" width="210" alt="Scanner pour ouvrir la page d’installation Android sur Expo"></a>
+<a href="https://expo.dev/accounts/admoujta/projects/fitlife-fitness-nutrition/builds/c3fa5ee7-84dd-4dbe-9696-6f33d30bb4a7"><img src="docs/images/fitlife-android.png" width="210" alt="Scanner pour ouvrir la page d’installation Android sur Expo"></a>
 <br><strong>Android · APK de test</strong>
 </td>
 <td>
 
-**[Ouvrir la page d’installation Expo](https://expo.dev/accounts/admoujta/projects/fitlife-fitness-nutrition/builds/55a2106a-de8e-4111-b792-e79700a9dc4e)**
+**[Ouvrir la page d’installation Expo](https://expo.dev/accounts/admoujta/projects/fitlife-fitness-nutrition/builds/c3fa5ee7-84dd-4dbe-9696-6f33d30bb4a7)**
 
 1. Sur Android, scanne le QR code ou ouvre le lien.
 2. Télécharge l’APK depuis la page du projet Expo.
 3. Ouvre le fichier et confirme l’installation de FitLife.
 
-Cette version fonctionne sans Expo Go. Le QR code correspond à la compilation Android n° 1 du profil `preview`.
+Cette version fonctionne sans Expo Go. Le QR code correspond à la compilation Android n° 2 du profil `preview` (v3.0.0). Expo indique une expiration de l’artefact le 3 janvier 2027.
 
 </td>
 </tr>
 </table>
 
-> [!IMPORTANT]
-> **Connexion à l’API** — Une erreur de connexion a été signalée sur cette version Android. L’accès aux comptes depuis cet APK reste à valider. Pour tester les parcours avec une base de données, utilise le [démarrage local](#installation) sur ordinateur.
+L’APK et [FitLife Web](https://admoujta.github.io/fitlife-fitness-nutrition/) utilisent la même [API Django sur Vercel](https://fitlife-v3-api.vercel.app/api/health/). Utilise le même compte pour retrouver tes séances, tes repas et tes objectifs. Pour cette démonstration académique, privilégie des données de test.
 
-- **Web** — [GitHub Pages](https://admoujta.github.io/fitlife-fitness-nutrition/) propose un aperçu en lecture seule si aucune API publique n’est configurée.
-- **iPhone** — Le QR code distribue uniquement la version Android. Le projet iOS peut être compilé sur Mac avec Xcode. La validation sur appareil physique reste à faire.
+- **Android** — Connexion, reprise de session et recherche par saisie du code-barres vérifiées sur un émulateur Android 15.
+- **iPhone** — Le profil EAS `preview` utilise aussi l’API publique. L’installation sur iPhone nécessite une compilation iOS signée.
+
+<details>
+<summary>Vérifier le fichier APK n° 2</summary>
+
+Empreinte SHA-256 de l’APK signé
+
+```text
+c954d3fbf982d0304c9bc0f07008e8f1d7af55083fab20b099385c85b9328c35
+```
+</details>
 
 ## Parcours utilisateur
 
@@ -85,8 +94,8 @@ Avec une API disponible et un compte de test, suis ce parcours pour vérifier qu
 ```mermaid
 flowchart LR
     A["Expo · React Native<br/>Android / iOS / Web"] --> B["Client Axios<br/>Session JWT"]
-    B --> C["API Django REST"]
-    C --> D[("PostgreSQL")]
+    B --> C["API Django REST · Vercel"]
+    C --> D[("PostgreSQL · Neon")]
     C -->|Code-barres| E["Open Food Facts"]
 ```
 
@@ -160,7 +169,7 @@ Ouvre [FitLife Web](http://localhost:8081) et crée ton compte. Vérifie [la san
 | Le scanner ne lit aucun produit | Vérifie la permission caméra, puis essaie la saisie manuelle du code-barres. |
 | Le rappel ne se déclenche pas | Vérifie l’autorisation système, le jour et l’heure du rappel sur le téléphone. |
 
-Le [guide Render et Neon](docs/render.md) décrit la publication du serveur. Pour le Web, configure séparément la variable GitHub Actions `EXPO_PUBLIC_API_URL` avec l’adresse HTTPS terminée par `/api/`, puis reconstruis GitHub Pages.
+Le [guide Vercel et Neon](docs/vercel.md) décrit le déploiement de production. GitHub Actions et EAS `preview` utilisent `EXPO_PUBLIC_API_URL=https://fitlife-v3-api.vercel.app/api/`. Les secrets restent côté serveur. Le [guide Render](docs/render.md) reste disponible.
 
 </details>
 
@@ -179,7 +188,7 @@ npm run lint
 npx expo-doctor
 ```
 
-La validation de préparation au déploiement a rapporté **95 tests Django et 49 tests JavaScript réussis**. Les essais sur téléphone restent nécessaires pour la caméra, les notifications et la connexion au serveur depuis une version installée.
+La validation de cette version comprend **97 tests Django et 49 tests JavaScript réussis**, ainsi que les exports Web, Android et iOS. Le parcours de scan a été testé dans Chrome avec une vidéo simulée et une requête réelle à Open Food Facts. La caméra et les notifications restent à valider sur téléphone physique.
 
 <a id="equipe"></a>
 
@@ -199,7 +208,7 @@ Pour contribuer, crée une branche depuis `develop`, ajoute les tests liés au c
 
 ## Documentation et sources
 
-- [Contrat API](docs/api.md) · [Configuration Django](backend/README.md) · [Déploiement](docs/render.md)
+- [Contrat API](docs/api.md) · [Configuration Django](backend/README.md) · [Vercel et Neon](docs/vercel.md) · [Render](docs/render.md)
 - [Identité visuelle et écrans V2](docs/fitlife-v2.md) · [Compte et profil](docs/auth-integration.md) · [Fonctionnalités mobiles V3](docs/fitlife-v3.md)
 - Les aliments de référence proviennent de [USDA FoodData Central](https://fdc.nal.usda.gov/). Les fiches scannées utilisent les données des [contributeurs Open Food Facts](https://world.openfoodfacts.org/terms-of-use) sous ODbL, avec les images sous CC BY-SA.
 
