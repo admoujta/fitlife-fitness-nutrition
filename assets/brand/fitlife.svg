@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="1024" height="1024">
+  <title>FitLife</title>
+  <defs>
+    <linearGradient id="stride" x2=".7" y2="1">
+      <stop stop-color="#B399FF"/>
+      <stop offset=".55" stop-color="#8B5CF6"/>
+      <stop offset="1" stop-color="#6237E6"/>
+    </linearGradient>
+  </defs>
+  <path fill="url(#stride)" d="M10 44 26 23Q30 18 37 18H91L71 44H58L37 104Q35 110 28 110H7L30 44Z"/>
+  <path fill="#C4FF47" d="M47 88 56 61H72L83 72 117 41 85 94Q82 99 77 95L64 83 56 88Z"/>
+  <circle fill="#22D3EE" cx="106" cy="25" r="13"/>
+</svg>

@@ -36,7 +36,7 @@ class FoodListView(generics.ListAPIView):
     serializer_class = FoodSerializer
 
     def get_queryset(self):
-        foods = Food.objects.all()
+        foods = Food.visible_to(self.request.user)
         search = self.request.query_params.get("search", "").strip()
         return foods.filter(Q(name__icontains=search) | Q(display_name_fr__icontains=search)) if search else foods
 
@@ -53,7 +53,9 @@ class RecentFoodView(generics.ListAPIView):
 
 class FoodDetailView(generics.RetrieveAPIView):
     permission_classes = [permissions.IsAuthenticated]
-    queryset = Food.objects.all()
+    def get_queryset(self):
+        return Food.visible_to(self.request.user)
+
     serializer_class = FoodSerializer
 
 
@@ -118,7 +120,7 @@ class FavoriteFoodView(APIView):
     permission_classes = [permissions.IsAuthenticated]
 
     def put(self, request, pk):
-        food = get_object_or_404(Food, pk=pk)
+        food = get_object_or_404(Food.visible_to(request.user), pk=pk)
         FoodFavorite.objects.get_or_create(user=request.user, food=food)
         return Response({"favorite": True})
 

@@ -25,6 +25,12 @@ class MealEntrySerializer(serializers.ModelSerializer):
         fields = ("id", "food", "food_name", "food_name_fr", "meal_type", "quantity_grams", "consumed_at", "calories", "protein", "carbs", "fat")
         read_only_fields = ("id", "food_name", "food_name_fr", "calories", "protein", "carbs", "fat")
 
+    def get_fields(self):
+        fields = super().get_fields()
+        request = self.context.get("request")
+        fields["food"].queryset = Food.visible_to(request.user) if request and request.user.is_authenticated else Food.objects.none()
+        return fields
+
     def validate_quantity_grams(self, value):
         if value <= Decimal("0") or value > Decimal("100000"):
             raise serializers.ValidationError("Quantity must be greater than 0 and at most 100000 grams.")

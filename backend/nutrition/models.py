@@ -6,6 +6,14 @@ from django.db import models
 
 
 class Food(models.Model):
+    # Existing reference foods remain public to signed-in users.
+    owner = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True,
+                              on_delete=models.CASCADE, related_name="private_foods")
+
+    @classmethod
+    def visible_to(cls, user):
+        return cls.objects.filter(models.Q(owner__isnull=True) | models.Q(owner=user))
+
     name = models.CharField(max_length=150, unique=True)
     display_name_fr = models.CharField(max_length=150, blank=True, default="")
     source_reference = models.CharField(max_length=120, blank=True, default="")
@@ -57,3 +65,28 @@ class FoodFavorite(models.Model):
         constraints = [
             models.UniqueConstraint(fields=["user", "food"], name="nutrition_unique_food_favorite"),
         ]
+
+
+class ProductCache(models.Model):
+    barcode = models.CharField(primary_key=True, max_length=14)
+    product = models.JSONField(null=True)
+    expires_at = models.DateTimeField()
+
+
+class LookupBudget(models.Model):
+    # One rolling window shared across API processes using this PostgreSQL database.
+    requests = models.JSONField(default=list)
+
+
+class ProductScan(models.Model):
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="scans")
+    barcode = models.CharField(max_length=14)
+    product = models.JSONField()
+    food = models.OneToOneField(Food, null=True, on_delete=models.CASCADE)
+    scanned_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["user", "barcode"], name="unique_scan_per_account")
+        ]
+        ordering = ["-scanned_at"]

@@ -4,7 +4,13 @@
 
 <br />
 
-# 🏋️‍♂️ FITLIFE
+<img src="assets/brand/mark.png" width="88" alt="FitLife" />
+
+# FITLIFE V3
+
+**[Web demo on GitHub Pages](https://admoujta.github.io/fitlife-fitness-nutrition/)** · [Deployment guide](#github-pages)
+
+The demo becomes available after the first deployment from `main`. While Django runs locally, the public site offers a read-only preview.
 
 ### TRAIN SMARTER · EAT BETTER · PROGRESS EVERY DAY
 
@@ -22,7 +28,7 @@
 
 [![Project Status](https://img.shields.io/badge/STATUS-IN_DEVELOPMENT-F59E0B?style=flat-square)](#development-status)
 [![Team](https://img.shields.io/badge/TEAM-5_STUDENTS-16A34A?style=flat-square)](#team--collaboration)
-[![Platform](https://img.shields.io/badge/PLATFORMS-iOS_%7C_Android-64748B?style=flat-square)](#getting-started)
+[![Platform](https://img.shields.io/badge/PLATFORMS-iOS_%7C_Android_%7C_Web-64748B?style=flat-square)](#getting-started)
 
 **[Overview](#overview) · [Features](#features) · [Architecture](#architecture) · [Installation](#getting-started) · [Team Tasks](#-detailed-tasks-by-module) · [API Reference](#-api-reference) · [Roadmap](#roadmap)**
 
@@ -45,6 +51,10 @@ Make it simpler to **plan**, **track**, and **review** healthy routines — with
 
 ## Midnight Neon
 
+**[FitLife V3 guide and screenshots](docs/fitlife-v3.md)** · [Original vector logo](assets/brand/fitlife.svg)
+
+Open **Profile → Notifications** to schedule seven types of local reminders. Use **Nutrition → Scanner** to scan or enter a barcode, check the nutrients for your portion and add a meal. Product data comes from [Open Food Facts contributors](https://world.openfoodfacts.org/terms-of-use) under ODbL, with images under CC BY-SA. The [V3 deployment guide](docs/fitlife-v3.md) covers attribution, registration and mobile permissions.
+
 [Auth integration and screenshots](docs/auth-integration.md) · [Before and after, setup and design system](docs/fitlife-v2.md) · [API reference](docs/api.md)
 
 The authenticated app opens in dark mode. Use the header to select the light or system theme. The five tabs share the same Axios client and PostgreSQL data.
@@ -55,9 +65,9 @@ FitLife is an **in-progress mobile application** with integrated Fitness, Nutrit
 
 | Area | Current implementation | Next step |
 | :--- | :--- | :--- |
-| 🔐 **Account & profile** | Registration, JWT login, personal profile and activity summary | Native device verification |
+| 🔐 **Account & profile** | Registration, JWT login, personal profile, activity summary and reminder schedules | Native device verification |
 | 🏋️ **Workout tracking** | Exercise filters, live sessions, recovery timer, set history, volume and weekly summary | Physical device testing (M2) |
-| 🥗 **Nutrition journal** | French food search, recent foods, favorites, meal CRUD, calories and macros | Expand the reference food catalogue and validate on a real device (M3) |
+| 🥗 **Nutrition journal** | French food search, barcode scanner, personal labels, favorites, meals and macros | Expand the reference food catalogue and validate on a real device (M3) |
 | 📊 **Progress dashboard** | Personal goals, weight, hydration, milestones and 7/30/90-day analytics | Physical device testing (M4) |
 | 💾 **Session handling** | Shared Axios client, automatic JWT refresh, logout and Expo SecureStore on native platforms | Native session restoration testing |
 | 🌐 **REST integration** | Django REST Framework + PostgreSQL with health, JWT, Nutrition, Workouts and Goals APIs | Real-device validation |
@@ -113,19 +123,22 @@ fitlife-fitness-nutrition/
 │   ├── navigation/          # Protected stacks and floating tabs
 │   ├── screens/
 │   │   ├── auth/, profile/, dashboard/, progress/, workouts/
-│   │   └── nutrition/       # NutritionScreen.js
+│   │   └── nutrition/       # Journal, barcode capture and product preview
 │   ├── components/nutrition/
-│   └── services/            # Shared API client + nutritionService.js
+│   ├── reminders/           # Local schedules and platform adapters
+│   └── services/            # Shared Axios client and API services
 ├── backend/
 │   ├── config/              # Django configuration and routes
-│   ├── accounts/            # Registration and personal profile
+│   ├── accounts/            # Registration, personal profile and reminders
 │   ├── core/                # Health and shared API tests
-│   ├── nutrition/           # Foods, meals, calculations, migrations, tests
+│   ├── nutrition/           # Foods, meals, scans and product cache
+│   ├── progress/            # Goals, hydration, weight and analytics
+│   ├── workouts/            # Exercises, sessions and sets
 │   ├── .env.example         # Safe template; keep .env local
 │   ├── manage.py
 │   └── requirements.txt
-├── docs/api.md              # Shared authentication and Expo API contract
-├── tests/apiClient.test.mjs # Shared HTTP client tests
+├── docs/                    # API contract, setup and V3 screenshots
+├── tests/                   # JavaScript unit and integration tests
 ├── compose.yaml             # PostgreSQL 17
 ├── App.js
 ├── index.js
@@ -136,8 +149,7 @@ fitlife-fitness-nutrition/
 └── package-lock.json
 ```
 
-The structure above reflects the **`develop` branch as of December 15, 2026**, after PRs #5, #7, and #12. Other domain applications must not be marked as present until their changes are merged.
-
+<a id="getting-started"></a>
 
 ## ✦ Getting started
 
@@ -222,7 +234,7 @@ Then:
 npx expo start --clear
 ```
 
-Scan the QR code using a compatible Expo Go installation or open an available simulator. Restart Expo after changing `.env.local`.
+Scan the QR code using a compatible Expo Go installation or open an available simulator. Restart Expo after changing `.env.local`. Verify the splash screen, platform icons, camera and local reminders in a fresh native build. Production bundles require an HTTPS API URL.
 
 Create an account or sign in with a Django username and password. Open the avatar above the five tabs to edit your profile, review your activity, change the theme or sign out. A full web reload requires signing in again.
 
@@ -236,6 +248,7 @@ From `backend/`, with the virtual environment active:
 python manage.py check
 python manage.py test
 python manage.py makemigrations --check --dry-run
+python manage.py migrate --check
 ```
 
 From the **repository root**:
@@ -244,9 +257,29 @@ From the **repository root**:
 npx tsc --noEmit
 npx expo lint
 node --experimental-test-module-mocks --test tests/*.test.mjs
+npx expo-doctor
+npx expo export --platform all
 ```
 
-The integration run passed 82 Django tests and 40 JavaScript tests. See [the validation report](docs/auth-integration.md) for browser coverage and device limitations.
+The Pages integration passed 92 Django tests and 49 JavaScript tests. See [the V3 validation report](docs/fitlife-v3.md) for device limitations.
+
+## GitHub Pages
+
+[Deploy Expo Web](.github/workflows/deploy-pages.yml) checks pull requests into `develop` and `main`. Every push to `main` tests and exports the site, then publishes only `dist/` to [the project URL](https://admoujta.github.io/fitlife-fitness-nutrition/). Keep **Settings → Pages → Source** set to **GitHub Actions**. The `github-pages` deployment environment is restricted to `main`.
+
+### Public preview
+
+GitHub Pages serves the Web app. Django and PostgreSQL run separately. Without a public API URL, the welcome, registration and login screens are accessible in read-only mode. The forms accept no credentials. For full local testing, use the [development setup](#getting-started).
+
+Run `npm ci` and `npm run build:pages` from the repository root with Node 26 to reproduce the Pages export. The build ignores local dotenv files. Only this command sets the [Expo base path](https://docs.expo.dev/guides/publishing-websites/#github-pages) to `/fitlife-fitness-nutrition`. Expo Router generates static HTML for direct links and reloads. The build copies the custom missing-route document to `404.html` and checks the asset paths. A reload of a private URL still requires signing in because the browser session is held in memory.
+
+### Connect the public API
+
+1. Deploy Django separately with HTTPS, `DEBUG=False`, an explicit API hostname in `ALLOWED_HOSTS` and the production settings described in [the backend guide](backend/README.md). Apply migrations and verify `/api/health/`. Production CORS accepts the origin `https://admoujta.github.io`. The repository path belongs only to the frontend URL.
+2. Under **Settings → Secrets and variables → Actions → Variables**, add a **repository variable** named `EXPO_PUBLIC_API_URL` with the full HTTPS address ending in `/api/`. Use a public DNS hostname. This value is bundled into JavaScript. Keep database credentials, signing keys, tokens and passwords exclusively on the backend.
+3. Select **Actions → Deploy Expo Web to GitHub Pages → Run workflow → main** after changing the variable, or push to `main`. The public API URL is read at build time.
+
+With Django connected, the Web app can edit reminder preferences. Local notification delivery and testing require the mobile app. The scanner requests camera access on demand over HTTPS. Users can enter a barcode manually if the browser lacks camera access.
 
 ## ✦ Development status
 
@@ -538,16 +571,16 @@ See [the API reference](docs/api.md) for Workouts, analytics, hydration, weight 
 
 ### Automated validation
 
-Results for the account integration branch on PostgreSQL and Expo SDK 58
+Results for the FitLife V3 branch on PostgreSQL and Expo SDK 58
 
 | Check | Reported result |
 | :--- | :--- |
 | Django `manage.py check` | Passed |
-| Django `manage.py test` | **82/82 passing** |
+| Django `manage.py test` | **92/92 passing** |
 | Django `makemigrations --check --dry-run` | **No changes detected** |
 | TypeScript `npx tsc --noEmit` | **0 errors** |
 | ESLint `npx expo lint` | **0 errors** |
-| JavaScript tests | **40/40 passing** |
+| JavaScript tests | **49/49 passing** |
 | Expo Web / iOS / Android | Production bundles exported |
 | Physical device / simulator execution | **Not yet validated** |
 

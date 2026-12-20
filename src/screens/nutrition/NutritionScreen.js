@@ -1,3 +1,4 @@
+import { MEALS } from './meals';
 import { router, useLocalSearchParams } from 'expo-router';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useFitTheme } from '../../context/ThemeContext';
@@ -64,13 +65,6 @@ const categories = [
   ['Œufs et laitages', /^(œuf|lait |yaourt|cheddar|mozzarella|babeurre)/i],
   ['Boissons', /^(eau|café|thé|jus)/i],
 ];
-const MEALS = [
-  { value: 'breakfast', label: 'Petit-déjeuner', icon: 'sunny-outline' },
-  { value: 'lunch', label: 'Déjeuner', icon: 'restaurant-outline' },
-  { value: 'dinner', label: 'Dîner', icon: 'moon-outline' },
-  { value: 'snack', label: 'Collation', icon: 'nutrition-outline' },
-];
-
 export default function NutritionScreen() {
   const params = useLocalSearchParams();
   const { theme } = useFitTheme();
@@ -287,7 +281,18 @@ export default function NutritionScreen() {
   return (
     <>
       <Screen refreshing={loading} onRefresh={refresh}>
-        <PageIntro title="Nutrition" />
+        <PageIntro
+          title="Nutrition"
+          action={
+            <Button
+              label="Scanner"
+              icon="scan-outline"
+              secondary
+              disabled={action.busy}
+              onPress={() => router.push({ pathname: '/scanner', params: { day: date } })}
+            />
+          }
+        />
         <View>
           <View style={row}>
             <IconButton
