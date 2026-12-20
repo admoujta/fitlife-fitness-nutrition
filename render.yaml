@@ -1,0 +1,31 @@
+# yaml-language-server: $schema=https://render.com/schema/render.yaml.json
+services:
+  - type: web
+    name: fitlife-api
+    runtime: python
+    plan: free
+    region: frankfurt
+    branch: main
+    rootDir: backend
+    autoDeployTrigger: commit
+    healthCheckPath: /api/health/
+    buildCommand: >-
+      python -m pip install -r requirements.txt &&
+      python manage.py check --deploy &&
+      python manage.py collectstatic --noinput
+    startCommand: bash start-render.sh
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.13.18"
+      - key: DEBUG
+        value: "False"
+      - key: TRUST_PROXY_SSL_HEADER
+        value: "True"
+      - key: DATABASE_URL
+        sync: false
+      - key: DIRECT_DATABASE_URL
+        sync: false
+      - key: DJANGO_SECRET_KEY
+        sync: false
+      - key: DJANGO_JWT_SIGNING_KEY
+        sync: false
