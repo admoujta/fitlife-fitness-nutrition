@@ -4,29 +4,102 @@
 
 <img src="assets/brand/logo.png" width="128" alt="Logo FitLife" />
 
-# FitLife V3
+# FitLife • V3.0.0
 
 **Ton activité. Ton alimentation. Ta progression.**
 
-Application mobile et web de suivi sportif et nutritionnel · Projet académique EMSI Casablanca
+Application multiplateforme de suivi sportif et nutritionnel
 
-![Release](https://img.shields.io/badge/Version-3.0.0-8B5CF6?style=for-the-badge)
-![Web](https://img.shields.io/badge/Web-GitHub%20Pages-090B14?style=for-the-badge&logo=github)
-![Android](https://img.shields.io/badge/Android-APK-3DDC84?style=for-the-badge&logo=android&logoColor=white)
-![API](https://img.shields.io/badge/API-Vercel-090B14?style=for-the-badge&logo=vercel)
+**EMSI Casablanca · Projet de développement mobile · 2026–2027**
 
-[![Ouvrir FitLife Web](https://img.shields.io/badge/OUVRIR-FITLIFE%20WEB-8B5CF6?style=for-the-badge)](https://admoujta.github.io/fitlife-fitness-nutrition/)
-[![Installer FitLife Android](https://img.shields.io/badge/INSTALLER-ANDROID-16A34A?style=for-the-badge&logo=android&logoColor=white)](https://expo.dev/accounts/admoujta/projects/fitlife-fitness-nutrition/builds/c3fa5ee7-84dd-4dbe-9696-6f33d30bb4a7)
+[![Version](https://img.shields.io/badge/Release-v3.0.0-8B5CF6?style=flat-square)](https://github.com/admoujta/fitlife-fitness-nutrition/releases/tag/v3.0.0)
+![Expo](https://img.shields.io/badge/Expo-SDK%2058-090B14?style=flat-square&logo=expo)
+![Django](https://img.shields.io/badge/Django-5.2-092E20?style=flat-square&logo=django)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-17-4169E1?style=flat-square&logo=postgresql&logoColor=white)
+![Tests](https://img.shields.io/badge/Tests-146%20valid%C3%A9s-16A34A?style=flat-square)
+[![API](https://img.shields.io/badge/API-Health%20check-090B14?style=flat-square&logo=vercel)](https://fitlife-v3-api.vercel.app/api/health/)
 
-[Installation](#android) · [Fonctionnalités](#parcours-utilisateur) · [Architecture](#architecture) · [Développement](#installation) · [Tests](#vérifications) · [Équipe](#equipe)
+[![Ouvrir FitLife Web](https://img.shields.io/badge/WEB-Ouvrir%20FitLife-8B5CF6?style=for-the-badge&logo=googlechrome&logoColor=white)](https://admoujta.github.io/fitlife-fitness-nutrition/)
+[![Android APK](https://img.shields.io/badge/ANDROID-T%C3%A9l%C3%A9charger%20APK-16A34A?style=for-the-badge&logo=android&logoColor=white)](https://github.com/admoujta/fitlife-fitness-nutrition/releases/download/v3.0.0/FitLife-v3.0.0.apk)
+[![iOS IPA](https://img.shields.io/badge/iOS-T%C3%A9l%C3%A9charger%20IPA-21262D?style=for-the-badge&logo=apple&logoColor=white)](https://github.com/admoujta/fitlife-fitness-nutrition/releases/download/v3.0.0/FitLife-v3.0.0-unsigned.ipa)
+
+[Release GitHub](https://github.com/admoujta/fitlife-fitness-nutrition/releases/tag/v3.0.0) · [Installation mobile](#android) · [Fonctionnalités](#parcours-utilisateur) · [Architecture](#architecture) · [Développement](#installation) · [Tests](#vérifications) · [Équipe](#equipe)
+
+<sub>Android : APK signé · iOS : IPA à signer sur ordinateur · Web : accès immédiat</sub>
 
 </div>
+
+<a id="android"></a>
+
+## Télécharger & découvrir
+
+**Une seule application, trois plateformes, un compte partagé.** Les fichiers de la version 3.0.0 sont publiés dans [GitHub Releases](https://github.com/admoujta/fitlife-fitness-nutrition/releases/tag/v3.0.0).
+
+<div align="center">
+
+| Android | iOS (iPhone) | Web |
+| :---: | :---: | :---: |
+| <a href="https://github.com/admoujta/fitlife-fitness-nutrition/releases/download/v3.0.0/FitLife-v3.0.0.apk"><img src="docs/images/fitlife-android.png" width="190" alt="QR téléchargement APK Android v3.0.0" /></a> | <a href="https://github.com/admoujta/fitlife-fitness-nutrition/releases/download/v3.0.0/FitLife-v3.0.0-unsigned.ipa"><img src="docs/images/fitlife-ios.png" width="190" alt="QR téléchargement IPA iOS v3.0.0 non signé" /></a> | <a href="https://admoujta.github.io/fitlife-fitness-nutrition/"><img src="docs/images/fitlife-web.png" width="190" alt="QR accès FitLife Web" /></a> |
+| [Télécharger l’APK](https://github.com/admoujta/fitlife-fitness-nutrition/releases/download/v3.0.0/FitLife-v3.0.0.apk) | [Télécharger l’IPA](https://github.com/admoujta/fitlife-fitness-nutrition/releases/download/v3.0.0/FitLife-v3.0.0-unsigned.ipa) | [Ouvrir FitLife Web](https://admoujta.github.io/fitlife-fitness-nutrition/) |
+| 119 Mo · APK signé | 13,1 Mo · IPA non signé | Sans installation |
+| Test sur téléphone confirmé | Test sur iPhone 14 confirmé | Déployé sur GitHub Pages |
+
+</div>
+
+> [!IMPORTANT]
+> Le fichier iOS téléchargé doit être signé avec un profil Apple valide avant son installation. Le QR iOS donne accès au fichier IPA, pas à une installation directe depuis Safari. Consulte le guide ci-dessous.
+
+### Android — installation directe
+
+1. Scanne le QR Android puis télécharge l’APK depuis GitHub Releases.
+2. Ouvre le fichier et autorise temporairement l’installation depuis la source utilisée si Android le demande.
+3. Lance FitLife et crée un compte ou connecte-toi.
+
+L’APK de production (build 2) est signé et contient l’adresse HTTPS publique. Aucun serveur local ni Expo Go n’est nécessaire.
+
+### iOS — installation de test
+
+Le fichier IPA non signé permet une installation de développement après signature personnelle sur un ordinateur. Le parcours a été confirmé par le responsable du projet sur son iPhone 14.
+
+1. Télécharge l’IPA sur un Mac ou un PC.
+2. Utilise un outil de signature de confiance, par exemple [Sideloadly](https://sideloadly.io/), avec ton propre compte Apple.
+3. Connecte l’iPhone, signe et installe l’application.
+4. Active le mode développeur et approuve le certificat de développement si iOS te le demande.
+5. Ouvre FitLife et connecte-toi.
+
+Une signature personnelle gratuite doit généralement être renouvelée tous les sept jours. Le fichier n’est pas distribué sur l’App Store. Les conditions d’installation sur d’autres appareils restent à vérifier.
+
+**[Guide complet Android et iOS, dépannage et intégrité](docs/installation-mobile.md)**
+
+### Web — accès immédiat
+
+Scanne le QR Web ou [ouvre l’application](https://admoujta.github.io/fitlife-fitness-nutrition/) sur ton navigateur. Les comptes et données de production sont partagés avec les versions mobiles.
+
+<details>
+<summary><strong>Vérifier l’intégrité des téléchargements (SHA-256)</strong></summary>
+
+Les fichiers d’origine de la release peuvent être contrôlés avant installation. Télécharge également [SHA256SUMS.txt](https://github.com/admoujta/fitlife-fitness-nutrition/releases/download/v3.0.0/SHA256SUMS.txt).
+
+| Fichier | Empreinte SHA-256 publiée |
+| --- | --- |
+| `FitLife-v3.0.0.apk` | `c954d3fbf982d0304c9bc0f07008e8f1d7af55083fab20b099385c85b9328c35` |
+| `FitLife-v3.0.0-unsigned.ipa` | `9fcfd0894e1404b87b620e870e5795a1112e283854e61ad16a4965ac822869ba` |
+
+Depuis le dossier contenant les fichiers (macOS ou Linux) :
+
+```bash
+shasum -a 256 -c SHA256SUMS.txt
+```
+
+La signature personnelle de l’IPA modifie ensuite son empreinte.
+
+</details>
 
 ## Le projet
 
 FitLife réunit le suivi des entraînements, le journal alimentaire et les objectifs personnels dans une interface commune. Le tableau de bord rend les données du quotidien accessibles, tandis que les historiques aident à consulter l’évolution de son activité sur plusieurs périodes.
 
-L’application React Native utilise une API Django REST partagée et une base PostgreSQL distante. Les utilisateurs peuvent accéder à leurs données depuis le navigateur et la version Android distribuée, avec le même compte.
+L’application React Native utilise une API Django REST partagée et une base PostgreSQL distante. Les utilisateurs peuvent accéder à leurs données depuis le navigateur, Android et une installation iOS signée, avec le même compte.
 
 <div align="center">
 
@@ -37,52 +110,6 @@ L’application React Native utilise une API Django REST partagée et une base P
 <sub>Midnight Neon · Captures Web des versions V2 et V3 · <a href="docs/fitlife-v3.md">Galerie des fonctionnalités mobiles</a></sub>
 
 </div>
-
-<a id="android"></a>
-
-## Accéder à FitLife
-
-| Plateforme | Accès | Disponibilité |
-| --- | --- | --- |
-| Web | [Ouvrir FitLife](https://admoujta.github.io/fitlife-fitness-nutrition/) | En ligne |
-| Android | [Installer l’APK signé](https://expo.dev/accounts/admoujta/projects/fitlife-fitness-nutrition/builds/c3fa5ee7-84dd-4dbe-9696-6f33d30bb4a7) | Version 3.0.0, build 2 |
-| API REST | [Contrôle de santé](https://fitlife-v3-api.vercel.app/api/health/) | HTTPS |
-| iOS | [Guide de compilation](docs/fitlife-v3.md#installation) | Compilation signée sur iPhone à réaliser |
-
-<table>
-<tr>
-<td align="center" width="30%">
-<a href="https://expo.dev/accounts/admoujta/projects/fitlife-fitness-nutrition/builds/c3fa5ee7-84dd-4dbe-9696-6f33d30bb4a7"><img src="docs/images/fitlife-android.png" width="210" alt="QR code du build Android 2" /></a>
-<p><strong>Scanner pour installer</strong></p>
-</td>
-<td>
-
-### FitLife sur Android
-
-1. Scanne le QR code avec ton téléphone ou ouvre le lien d’installation.
-2. Télécharge le fichier APK puis confirme l’installation.
-3. Crée un compte ou connecte-toi avec le compte utilisé sur le Web.
-
-L’APK inclut l’adresse HTTPS de production. Expo Go et les serveurs locaux ne sont pas nécessaires. L’équipe a confirmé le fonctionnement sur mobile le 20 décembre 2026, après validation de l’application Web.
-
-**Important** — Expo indique que l’artefact du build 2 expire le 3 janvier 2027. Conserve une copie du fichier APK avant cette date. Un futur build nécessitera un nouveau lien et un nouveau QR code.
-
-</td>
-</tr>
-</table>
-
-<details>
-<summary><strong>Vérifier l’intégrité de l’APK</strong></summary>
-
-Empreinte SHA-256 du fichier signé (build 2).
-
-```text
-c954d3fbf982d0304c9bc0f07008e8f1d7af55083fab20b099385c85b9328c35
-```
-
-Depuis le dossier de téléchargement, calcule l’empreinte avec `shasum -a 256 FitLife-v3.0.0-preview-2.apk` si le fichier porte ce nom.
-
-</details>
 
 ## La V3 en chiffres
 
@@ -134,7 +161,9 @@ Avec une API disponible et un compte de test, suis ce parcours pour vérifier qu
 ```mermaid
 flowchart TD
     W["Web · GitHub Pages"] --> C["Client Axios · HTTPS / JWT"]
-    M["Mobile · React Native / Expo"] --> C
+    R["Android · APK signé"] --> M["Mobile · React Native / Expo"]
+    I["iOS · IPA signé localement"] --> M
+    M --> C
     C --> A["Django REST · Vercel"]
     A -->|TLS| D[("PostgreSQL · Neon")]
     A -->|Recherche code-barres| O["Open Food Facts"]
@@ -147,7 +176,7 @@ flowchart TD
 | Backend | Python 3.13, Django 5.2, Django REST Framework | Validation et logique métier |
 | Authentification | Simple JWT, Expo SecureStore | Session et contrôle des accès |
 | Base de données | PostgreSQL 17, Neon | Persistance relationnelle et isolation des comptes |
-| Infrastructure | Vercel Hobby, GitHub Pages, EAS Build | API HTTPS, publication Web et distribution Android |
+| Infrastructure | Vercel Hobby, GitHub Pages, EAS Build | API HTTPS, publication Web et distribution des artefacts via GitHub Releases |
 | Développement | Docker Compose, GitHub Actions | Environnements reproductibles et contrôles automatisés |
 
 Les écrans utilisent un client HTTP partagé. Django limite l’accès aux données au compte authentifié. Les préférences de rappel sont synchronisées avec le serveur. Sur mobile, la planification des rappels est confiée au système selon les autorisations accordées.
@@ -252,7 +281,7 @@ Ouvre [FitLife Web](http://localhost:8081) et crée ton compte. Vérifie [la san
 | Symptôme | Vérification |
 | --- | --- |
 | L’APK s’ouvre mais la connexion échoue | Depuis le téléphone, teste le chemin `/api/health/` du serveur HTTPS. Sur un téléphone physique, `127.0.0.1` désigne le téléphone lui-même. |
-| Le Web fonctionne mais l’APK utilise une ancienne API | Vérifie `EXPO_PUBLIC_API_URL` dans l’environnement EAS `preview`. Après correction, génère un nouvel APK et remplace le lien et le QR code ensemble. |
+| Le Web fonctionne mais l’APK utilise une ancienne API | Vérifie `EXPO_PUBLIC_API_URL` dans l’environnement EAS `preview`. Après correction, publie une nouvelle version de l’APK et actualise le QR code correspondant. |
 | Compose indique que le mot de passe manque | Vérifie `POSTGRES_PASSWORD` et lance Compose avec `--env-file backend/.env`. |
 | Le scanner ne lit aucun produit | Vérifie la permission caméra, puis essaie la saisie manuelle du code-barres. |
 | Le rappel ne se déclenche pas | Vérifie l’autorisation système, le jour et l’heure du rappel sur le téléphone. |
@@ -263,7 +292,7 @@ Le [guide Vercel et Neon](docs/vercel.md) décrit le déploiement de production.
 
 ## Vérifications
 
-Dernière validation de la livraison V3, décembre 2026. Les résultats automatisés sont documentés dans la [PR de mise en production #38](https://github.com/admoujta/fitlife-fitness-nutrition/pull/38).
+Dernière validation documentée de la livraison V3, 20 décembre 2026. Les résultats automatisés sont documentés dans la [PR de mise en production #38](https://github.com/admoujta/fitlife-fitness-nutrition/pull/38).
 
 | Contrôle | Résultat |
 | --- | --- |
@@ -274,9 +303,10 @@ Dernière validation de la livraison V3, décembre 2026. Les résultats automati
 | Exports Web, Android et iOS | Réussis |
 | API publique | Authentification JWT, isolation entre comptes et persistance vérifiées |
 | Android 15 | Installation et connexion vérifiées sur émulateur |
-| Web hébergé et test mobile | Fonctionnement confirmé par le responsable du projet |
+| Web hébergé | Fonctionnement confirmé par le responsable du projet |
+| Android physique | Installation et accès à l’API publique confirmés par le responsable du projet |
 | Caméra et notifications natives | Validation détaillée sur téléphone à compléter |
-| iOS physique | Compilation signée et essai à réaliser |
+| iOS physique | Installation directe Xcode et installation de l’IPA après signature personnelle confirmées sur iPhone 14 par le responsable du projet |
 
 <details>
 <summary><strong>Reproduire les contrôles</strong></summary>
@@ -308,9 +338,11 @@ Le contrôle de santé confirme que Django répond. La connexion, une écriture 
 
 - **Web** — GitHub Actions construit le site avec `EXPO_PUBLIC_API_URL` configurée et publie GitHub Pages depuis `main`.
 - **Backend** — Vercel exécute Django en région Francfort (`fra1`) et utilise la connexion PostgreSQL Neon avec TLS. Les migrations sont exécutées séparément selon le [guide de production](docs/vercel.md).
-- **Android** — Le profil EAS `preview` produit un APK signé. Après changement d’URL ou de configuration native, reconstruire l’APK et mettre à jour son lien.
+- **Android** — Le profil EAS `preview` produit un APK signé. Après changement d’URL ou de configuration native, reconstruire l’APK et publier une nouvelle release avec ses empreintes et QR codes.
+- **iOS** — Compilation native Xcode et IPA non signé pour test après signature personnelle. Le guide d’installation détaille les limites de cette distribution.
+- **Versions** — Les fichiers distribués sont associés à un tag GitHub et accompagnés d’un manifeste SHA-256. Les QR codes pointent vers les fichiers de la version 3.0.0.
 - **Sécurité** — Requêtes HTTPS, JWT, contrôles de propriété, CORS de production et secrets conservés exclusivement côté serveur. Les variables `EXPO_PUBLIC_*` sont publiques.
-- **Limites** — Les offres gratuites peuvent provoquer un délai de démarrage. L’audit du déploiement signale trois alertes npm modérées dans la chaîne SVG. Le test détaillé de la caméra, des notifications et d’iOS reste à compléter.
+- **Limites** — Les offres gratuites peuvent provoquer un délai de démarrage. L’audit du déploiement signale trois alertes npm modérées dans la chaîne SVG. Les essais détaillés de la caméra et des notifications sur appareils physiques ainsi que la validation sur d’autres modèles iOS restent à compléter.
 
 <a id="equipe"></a>
 
@@ -332,6 +364,7 @@ Pour contribuer, crée une branche depuis `develop`, ajoute les tests liés au c
 
 ## Documentation et sources
 
+- [Installation mobile Android / iOS](docs/installation-mobile.md) · [Release v3.0.0](https://github.com/admoujta/fitlife-fitness-nutrition/releases/tag/v3.0.0)
 - [Contrat API](docs/api.md) · [Configuration Django](backend/README.md) · [Vercel et Neon](docs/vercel.md) · [Render](docs/render.md)
 - [Identité visuelle et écrans V2](docs/fitlife-v2.md) · [Compte et profil](docs/auth-integration.md) · [Fonctionnalités mobiles V3](docs/fitlife-v3.md)
 - Les aliments de référence proviennent de [USDA FoodData Central](https://fdc.nal.usda.gov/). Les fiches scannées utilisent les données des [contributeurs Open Food Facts](https://world.openfoodfacts.org/terms-of-use) sous ODbL, avec les images sous CC BY-SA.
