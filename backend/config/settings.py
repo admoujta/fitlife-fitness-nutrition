@@ -29,7 +29,8 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 
 env = environ.Env()
 render_hostname = env("RENDER_EXTERNAL_HOSTNAME", default="")
-if not render_hostname:
+on_vercel = env.bool("VERCEL", default=False)
+if not render_hostname and not on_vercel:
     environ.Env.read_env(BASE_DIR / ".env")
 
 
@@ -46,15 +47,22 @@ def read_secret(name, *, default=None):
 
 
 DEBUG = env.bool("DEBUG", default=False)
-if render_hostname and DEBUG:
-    raise ImproperlyConfigured("DEBUG must be False on Render.")
+if (render_hostname or on_vercel) and DEBUG:
+    raise ImproperlyConfigured("DEBUG must be False on Render and Vercel.")
 SECRET_KEY = read_secret("DJANGO_SECRET_KEY")
 ALLOWED_HOSTS = env.list(
     "ALLOWED_HOSTS",
     default=["localhost", "127.0.0.1", "[::1]"] if DEBUG else [],
 )
-if render_hostname and render_hostname not in ALLOWED_HOSTS:
-    ALLOWED_HOSTS.append(render_hostname)
+platform_hosts = [render_hostname]
+if on_vercel:
+    platform_hosts.extend([
+        env("VERCEL_PROJECT_PRODUCTION_URL", default=""),
+        env("VERCEL_URL", default=""),
+    ])
+for hostname in platform_hosts:
+    if hostname and hostname not in ALLOWED_HOSTS:
+        ALLOWED_HOSTS.append(hostname)
 if not ALLOWED_HOSTS or "*" in ALLOWED_HOSTS:
     raise ImproperlyConfigured("Set ALLOWED_HOSTS to an explicit list of hosts.")
 
@@ -65,7 +73,7 @@ SECURE_HSTS_SECONDS = 0 if DEBUG else 3600
 SECURE_HSTS_INCLUDE_SUBDOMAINS = not DEBUG
 
 # Enable only behind a trusted proxy that replaces X-Forwarded-Proto.
-if not DEBUG and env.bool("TRUST_PROXY_SSL_HEADER", default=False):
+if not DEBUG and env.bool("TRUST_PROXY_SSL_HEADER", default=on_vercel):
     SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 
 
@@ -171,8 +179,8 @@ if not database["NAME"]:
     raise ImproperlyConfigured("DATABASE_URL must include a database name.")
 
 host = database.get("HOST", "")
-if render_hostname and not host.endswith(".neon.tech"):
-    raise ImproperlyConfigured("Render requires a Neon DATABASE_URL.")
+if (render_hostname or on_vercel) and not host.endswith(".neon.tech"):
+    raise ImproperlyConfigured("Render and Vercel require a Neon DATABASE_URL.")
 if host.endswith(".neon.tech"):
     # Verify the Neon proxy certificate on both direct and pooled connections.
     database.setdefault("OPTIONS", {}).update(
@@ -183,6 +191,12 @@ if host.endswith(".neon.tech"):
     )
     if host.split(".")[0].endswith("-pooler"):
         database["DISABLE_SERVER_SIDE_CURSORS"] = True
+
+if on_vercel:
+    # Release the pooled connection at the end of each serverless request.
+    if not host.split(".")[0].endswith("-pooler"):
+        raise ImproperlyConfigured("Vercel requires a pooled Neon DATABASE_URL.")
+    database["CONN_MAX_AGE"] = 0
 
 DATABASES = {"default": database}
 

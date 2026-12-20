@@ -9,14 +9,16 @@
     "scheme": "fitlife",
     "ios": {
       "supportsTablet": true,
-      "icon": "./assets/brand/icon.png"
+      "icon": "./assets/brand/icon.png",
+      "bundleIdentifier": "com.admoujta.fitlife"
     },
     "android": {
       "adaptiveIcon": {
         "backgroundColor": "#090B14",
         "foregroundImage": "./assets/brand/adaptive.png",
         "monochromeImage": "./assets/brand/monochrome.png"
-      }
+      },
+      "package": "com.admoujta.fitlife"
     },
     "web": {
       "favicon": "./assets/brand/favicon.png"
@@ -50,6 +52,11 @@
           "barcodeScannerEnabled": true
         }
       ]
-    ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "0d344723-67fa-4f4b-a61b-ba89658ff6af"
+      }
+    }
   }
 }

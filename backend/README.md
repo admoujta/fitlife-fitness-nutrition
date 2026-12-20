@@ -2,7 +2,7 @@
 
 Le backend utilise Django 5.2, Django REST Framework et PostgreSQL 17. Docker Compose lance PostgreSQL. Django s’exécute dans un environnement virtuel Python sur la machine de développement.
 
-Voir le [guide de déploiement sur Render avec Neon](../docs/render.md) pour la production.
+La production utilise [Vercel et Neon](../docs/vercel.md). Le [guide Render](../docs/render.md) reste disponible.
 
 ## Installation locale
 
