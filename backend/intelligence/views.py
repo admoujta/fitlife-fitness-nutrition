@@ -8,7 +8,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework_simplejwt.authentication import JWTAuthentication
 
-from . import coach, providers, quota, vision
+from . import coach, demo, providers, quota, vision
 from .models import Conversation, MealAnalysis, Message
 from .serializers import (
     AnalysisSerializer, Confirmation, ConversationInput, ConversationSerializer, MessageInput,
@@ -46,8 +46,18 @@ class Status(PrivateView):
             provider = providers.get_provider()
         except providers.Unavailable:
             return Response({"configured": False, "provider": None, "remaining": 0})
-        return Response({"configured": True, "provider": provider.name,
-                         "remaining": quota.remaining(request.user)})
+        status = {"configured": True, "provider": provider.name, "demo": provider.demo,
+                  "remaining": quota.remaining(request.user)}
+        if provider.demo:
+            status["prompts"] = demo.PROMPTS
+        return Response(status)
+
+
+class SamplePhoto(PrivateView):
+    def get(self, request):
+        if not providers.get_provider().demo:
+            raise providers.Unavailable()
+        return Response({"image": demo.photo()})
 
 
 class Conversations(PrivateView):
@@ -80,9 +90,14 @@ class Messages(PrivateView):
 
     def post(self, request, pk):
         thread = get_object_or_404(Conversation, user=request.user, pk=pk)
-        values = self.validated(MessageInput)
-        values.pop("consent")
         provider = providers.get_provider()
+        if provider.demo:
+            example = self.validated(demo.Question)
+            lang = example["language"]
+            values = {"content": demo.PROMPTS[example["prompt"]][lang], "language": lang, "share_context": False}
+        else:
+            values = self.validated(MessageInput)
+            values.pop("consent")
         quota.reserve(request.user)
         answer = coach.reply(provider, thread, **values)
         # Never hold database locks while waiting for an external API.
@@ -104,10 +119,10 @@ class Vision(PrivateView):
         return Response(AnalysisSerializer(analyses, many=True).data)
 
     def post(self, request):
-        values = self.validated(PhotoInput)
         provider = providers.get_provider()
+        values = self.validated(demo.Sample if provider.demo else PhotoInput)
         quota.reserve(request.user)
-        image = vision.sanitize_photo(values["image"])
+        image = demo.photo() if provider.demo else vision.sanitize_photo(values["image"])
         items = vision.detect(provider, image, values["language"])
         analysis = MealAnalysis.objects.create(user=request.user, items=items)
         return Response(AnalysisSerializer(analysis).data, status=201)

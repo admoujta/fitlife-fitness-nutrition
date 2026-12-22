@@ -9,6 +9,7 @@ from progress.models import Goal
 from workouts.guides import GUIDES
 from workouts.models import Exercise, WorkoutSession
 
+from . import demo
 from .copy import ARABIC_MOVEMENTS, line
 from .providers import InvalidResponse, object_schema
 
@@ -134,15 +135,23 @@ def render_program(sessions, movements, language, tr):
 def reply(provider, conversation, content, language, share_context):
     # Apply the six-message window before removing turns that contain personal facts.
     messages = list(conversation.messages.order_by("-pk")[:6])
+    if provider.demo and (share_context or content not in demo.APPROVED):
+        raise InvalidResponse()
     facts = context(conversation.user) if share_context else {}
     movements = catalog(facts)
+    history = demo.history(messages) if provider.demo else [
+        {"role": msg.role, "content": msg.content} for msg in reversed(messages)
+        if share_context or not msg.shared_context
+    ]
     result = provider.generate(
-        instructions=INSTRUCTIONS, schema=schema(movements), data={
+        instructions=INSTRUCTIONS + (" This is a fictional demo. Never choose history or history_program. "
+                                     "Prior questions describe the desired workout. No profile is available."
+                                     if provider.demo else ""),
+        schema=schema(movements), data={
             "language": language, "last_question": content,
-            "history": [{"role": msg.role, "content": msg.content} for msg in reversed(messages)
-                        if share_context or not msg.shared_context],
+            "history": history,
             "training": facts,
-            "catalog": {name: ex.equipment for name, ex in movements.items()},
+            "catalog": list(movements) if provider.demo else {name: ex.equipment for name, ex in movements.items()},
         },
     )
     if result.keys() != {"topic", "tips", "follow_up", "sessions"}:
@@ -150,6 +159,11 @@ def reply(provider, conversation, content, language, share_context):
     topic, tips, question = result["topic"], result["tips"], result["follow_up"]
     if (topic not in TOPICS or question not in QUESTIONS or not isinstance(tips, list)
             or len(tips) > 3 or any(tip not in TIPS for tip in tips)):
+        raise InvalidResponse()
+
+    if provider.demo and topic in ("history", "history_program"):
+        raise InvalidResponse()
+    if topic not in ("program", "history_program") and result["sessions"] != []:
         raise InvalidResponse()
 
     def tr(key, **values):
