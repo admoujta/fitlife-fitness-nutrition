@@ -1,4 +1,7 @@
 // Local Web integration test. Setup and safeguards are in docs/ai.md.
+import core from '../src/i18n/messages.js';
+import v4 from '../src/i18n/v4.js';
+import { makeLocale } from '../src/i18n/format.js';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
@@ -13,9 +16,16 @@ const origin = 'https://local.example';
 const username = 'qa_' + randomUUID().slice(0, 8);
 const password = randomUUID();
 let stage = 'PostgreSQL local';
-const server = spawn('backend/.venv/bin/python', ['scripts/ai_web_server.py'], {
-  stdio: ['pipe', 'pipe', 'ignore'],
-});
+const gemini = process.argv[3] === '--gemini';
+const language = gemini ? process.argv[4] || 'fr' : 'fr';
+const { t } = makeLocale(language, { ...core, ...v4 });
+const server = spawn(
+  'backend/.venv/bin/python',
+  ['scripts/ai_web_server.py', ...(gemini ? ['--gemini'] : [])],
+  {
+    stdio: ['pipe', 'pipe', 'ignore'],
+  },
+);
 const exit = once(server, 'exit');
 let browser, context, page;
 
@@ -66,14 +76,25 @@ try {
       if (request.method() === 'POST') {
         if (path.endsWith('/messages/')) {
           sends.push(request.postDataJSON());
-          if (sends.length === 1) return await route.abort('internetdisconnected');
-          if (sends.length === 2) return await route.fulfill({ status: 429, json: {} });
+          if (!gemini && sends.length === 1) return await route.abort('internetdisconnected');
+          if (!gemini && sends.length === 2) return await route.fulfill({ status: 429, json: {} });
         }
         if (path === '/api/ai/vision/') photos.push(request.postDataJSON());
         if (path.endsWith('/confirm/')) confirmations.push(request.postDataJSON());
       }
       const response = await route.fetch({ url: base + path + url.search, maxRedirects: 0 });
-      if (path === '/api/auth/token/') auth = (await response.json()).access;
+      if (path === '/api/auth/token/') {
+        auth = (await response.json()).access;
+        if (language !== 'fr') {
+          const preference = await fetch(base + '/api/preferences/', {
+            method: 'PATCH',
+            headers: { Authorization: 'Bearer ' + auth, 'Content-Type': 'application/json' },
+            body: JSON.stringify({ language }),
+            redirect: 'error',
+          });
+          assert.equal(preference.status, 200);
+        }
+      }
       if (response.status() >= 400 && !(path.endsWith('/messages/') && response.status() === 504)) {
         errors.push('HTTP ' + response.status());
       }
@@ -109,123 +130,170 @@ try {
   await field('Nom d’utilisateur').last().fill(username);
   await field('Mot de passe').last().fill(password);
   await click('Se connecter');
-  await wait('Performance');
-  stage = 'Coach sans clé';
-  await click('Coach', 'tab');
-  await wait('IA indisponible. Aucune clé active sur le serveur.');
-  await click('Construire mon programme');
-  await click('Haltères');
-  await click('Préparer la question');
-  assert.ok(await control('Envoyer').isDisabled());
-  await click('Actualiser');
-  await wait(/20 demandes restantes/);
-  stage = 'Consentement Coach';
-  assert.ok(await control('Envoyer').isDisabled());
-  assert.equal(sends.length, 0);
-  const share = page.getByRole('checkbox', { name: /Partager mon niveau/ });
-  const consent = page.getByRole('checkbox', { name: /Autoriser OpenAI/ });
-  await share.click();
-  assert.equal(await share.isChecked(), true);
-  assert.ok(await control('Envoyer').isDisabled());
-  await consent.click();
-  const question = await field('Message').inputValue();
-  assert.match(question, /Haltères/);
-  for (const message of [
-    'Connexion indisponible. Vérifie le réseau puis réessaie.',
-    'Limite de requêtes atteinte. Réessaie plus tard.',
-    'Le serveur met trop de temps à répondre.',
-  ]) {
-    stage = 'Reprise après ' + message;
+  await wait(t('Performance'));
+  if (gemini) {
+    stage = 'Questions de démonstration';
+    await click(t('Coach'), 'tab');
+    await wait(t('Démo gratuite · Google Gemini'));
+    assert.equal(await page.locator('html').getAttribute('dir'), language === 'ar' ? 'rtl' : 'ltr');
+    const accept = page.getByRole('checkbox', { name: /Google/ });
+    assert.equal(await field(t('Message')).count(), 0);
+    assert.equal(await page.getByText(/OpenAI|Partager mon niveau/).count(), 0);
+    const { prompts } = await get('ai/status/');
+    await click(prompts.plan[language]);
+    assert.ok(await control(t('Envoyer')).isDisabled());
+    await accept.click();
+    await click(t('Envoyer'));
+    await wait(/(?:Squat|قرفصاء) · 2 × 5/);
+    stage = 'Question de suivi';
+    await click(prompts.short[language]);
+    assert.ok(await control(t('Envoyer')).isDisabled());
+    await accept.click();
+    await click(t('Envoyer'));
+    await page
+      .getByText(/(?:Squat|قرفصاء) · 2 × 5/)
+      .nth(1)
+      .waitFor();
+    assert.deepEqual(
+      sends,
+      ['plan', 'short'].map((prompt) => ({ prompt, language, consent: true, google_demo: true })),
+    );
+    stage = 'Photo publique';
+    await click(t('Nutrition'), 'tab');
+    await click(t('Analyser une photo'));
+    await click(t('Voir la photo de démonstration'));
+    await wait(t('Photo publique redimensionnée'));
+    assert.equal(await page.getByText(/OpenAI|Prendre une photo|Choisir dans la galerie/).count(), 0);
+    assert.ok(await control(t('Analyser')).isDisabled());
+    assert.equal(photos.length, 0);
+    await accept.click();
+    await click(t('Analyser'));
+    await wait(new RegExp(t('Estimation IA') + '.*' + t('Faible')));
+    assert.deepEqual(photos, [{ language, google_demo: true, consent: true, sample: 'apple' }]);
+    assert.equal((await get('nutrition/entries/')).length, 0);
+    assert.deepEqual(errors, []);
+    console.log(
+      language,
+      'Gemini OK · questions, suivi, consentements, photo publique et aucune écriture au journal',
+    );
+  } else {
+    stage = 'Coach sans clé';
+    await click('Coach', 'tab');
+    await wait('IA indisponible. Aucune clé active sur le serveur.');
+    await click('Construire mon programme');
+    await click('Haltères');
+    await click('Préparer la question');
+    assert.ok(await control('Envoyer').isDisabled());
+    await click('Actualiser');
+    await wait(/20 demandes restantes/);
+    stage = 'Consentement Coach';
+    assert.ok(await control('Envoyer').isDisabled());
+    assert.equal(sends.length, 0);
+    const share = page.getByRole('checkbox', { name: /Partager mon niveau/ });
+    const consent = page.getByRole('checkbox', { name: /Autoriser OpenAI/ });
+    await share.click();
+    assert.equal(await share.isChecked(), true);
+    assert.ok(await control('Envoyer').isDisabled());
+    await consent.click();
+    const question = await field('Message').inputValue();
+    assert.match(question, /Haltères/);
+    for (const message of [
+      'Connexion indisponible. Vérifie le réseau puis réessaie.',
+      'Limite de requêtes atteinte. Réessaie plus tard.',
+      'Le serveur met trop de temps à répondre.',
+    ]) {
+      stage = 'Reprise après ' + message;
+      await click('Envoyer');
+      await wait(message);
+      assert.equal(await field('Message').inputValue(), question);
+    }
+    stage = 'Programme validé';
     await click('Envoyer');
-    await wait(message);
-    assert.equal(await field('Message').inputValue(), question);
+    await wait(/Squat · 2 × 5/);
+
+    assert.equal(await share.isChecked(), false);
+    assert.equal(sends.length, 4);
+    assert.ok(sends.every((send) => send.share_context && send.consent));
+    stage = 'Deuxième conversation';
+    await click('Nouvelle conversation');
+    await field('Message').fill('Conseils de récupération');
+    assert.ok(await control('Envoyer').isDisabled());
+    await consent.click();
+    await click('Envoyer');
+    await wait(/Si tu manques d’énergie/);
+    assert.equal(sends[4].share_context, false);
+    assert.equal((await get('ai/conversations/')).length, 2);
+    stage = 'Historique privé';
+    await click('Conversations');
+    await page
+      .getByText(/^Conversation du /)
+      .last()
+      .click();
+    await wait(/Squat · 2 × 5/);
+    assert.equal(await consent.isChecked(), false);
+    console.log('Coach OK · absence de clé, consentement, panne, quota, délai, reprise et historique');
+
+    stage = 'Aperçu caméra Web';
+    await click('Nutrition', 'tab');
+    await click('Analyser une photo');
+    await select('Prendre une photo');
+    assert.ok(await control('Analyser').isDisabled());
+    await click('Retirer la photo');
+    assert.equal(photos.length, 0);
+    stage = 'Galerie et consentement';
+    await select('Choisir dans la galerie');
+    const photoConsent = page.getByRole('checkbox', { name: /envoi de cette photo/ });
+    await photoConsent.click();
+    await photoConsent.click();
+    assert.ok(await control('Analyser').isDisabled());
+    assert.equal(photos.length, 0);
+    await photoConsent.click();
+    await click('Analyser');
+    await wait(/Estimation IA.*Faible/);
+    assert.equal(photos.length, 1);
+    assert.ok(photos[0].consent && photos[0].image.startsWith('/9j/') && photos[0].image.length <= 2000000);
+    assert.equal((await get('nutrition/entries/')).length, 0);
+    stage = 'Modification et catalogue';
+    assert.equal(await field('Portion (g)').count(), 2);
+    await field('Aliment').first().fill('Pomme cuite');
+    await field('Portion (g)').first().fill('0');
+    await wait('Vérifie les valeurs saisies.');
+    await field('Portion (g)').first().fill('130,5');
+    await field('kcal').first().fill('62');
+    await click('Remplacer par un aliment du catalogue');
+    await field('Aliment').last().fill('Banane');
+    await click('Rechercher');
+    await page.getByText('Banane crue', { exact: true }).last().click();
+    await wait('USDA');
+    stage = 'Refus de confirmation';
+    await click('Ajouter au journal');
+    await click('Annuler');
+    assert.equal(confirmations.length, 0);
+    assert.equal((await get('nutrition/entries/')).length, 0);
+    stage = 'Confirmation et totaux';
+    await click('Ajouter au journal');
+    await click('Confirmer');
+    await wait('Analyse ajoutée au journal.');
+    assert.equal(confirmations.length, 1);
+    assert.equal(confirmations[0].confirm, true);
+    const entries = await get('nutrition/entries/');
+    assert.equal(entries.length, 2);
+    const apple = entries.find((item) => item.food_name_fr === 'Pomme cuite');
+    assert.equal(Number(apple.quantity_grams), 130.5);
+    assert.equal(Number(apple.calories), 80.91);
+    assert.ok(apple.source_reference.startsWith('ai:'));
+    assert.ok(entries.some((item) => item.source_reference.startsWith('USDA')));
+    stage = 'Historique Vision';
+    await click('Nouvelle photo');
+    await click('Historique');
+    await page.getByText('Pomme cuite · Banane crue', { exact: true }).last().click();
+    await wait('Analyse ajoutée au journal.');
+    assert.ok(!(await control('Ajouter au journal').isVisible()));
+    assert.deepEqual(errors, []);
+    console.log(
+      'Vision OK · sélecteur caméra Web et galerie, JPEG, consentement, correction, USDA, confirmation et historique',
+    );
   }
-  stage = 'Programme validé';
-  await click('Envoyer');
-  await wait(/Squat · 2 × 5/);
-
-  assert.equal(await share.isChecked(), false);
-  assert.equal(sends.length, 4);
-  assert.ok(sends.every((send) => send.share_context && send.consent));
-  stage = 'Deuxième conversation';
-  await click('Nouvelle conversation');
-  await field('Message').fill('Conseils de récupération');
-  assert.ok(await control('Envoyer').isDisabled());
-  await consent.click();
-  await click('Envoyer');
-  await wait(/Si tu manques d’énergie/);
-  assert.equal(sends[4].share_context, false);
-  assert.equal((await get('ai/conversations/')).length, 2);
-  stage = 'Historique privé';
-  await click('Conversations');
-  await page
-    .getByText(/^Conversation du /)
-    .last()
-    .click();
-  await wait(/Squat · 2 × 5/);
-  assert.equal(await consent.isChecked(), false);
-  console.log('Coach OK · absence de clé, consentement, panne, quota, délai, reprise et historique');
-
-  stage = 'Aperçu caméra Web';
-  await click('Nutrition', 'tab');
-  await click('Analyser une photo');
-  await select('Prendre une photo');
-  assert.ok(await control('Analyser').isDisabled());
-  await click('Retirer la photo');
-  assert.equal(photos.length, 0);
-  stage = 'Galerie et consentement';
-  await select('Choisir dans la galerie');
-  const photoConsent = page.getByRole('checkbox', { name: /envoi de cette photo/ });
-  await photoConsent.click();
-  await photoConsent.click();
-  assert.ok(await control('Analyser').isDisabled());
-  assert.equal(photos.length, 0);
-  await photoConsent.click();
-  await click('Analyser');
-  await wait(/Estimation IA.*Faible/);
-  assert.equal(photos.length, 1);
-  assert.ok(photos[0].consent && photos[0].image.startsWith('/9j/') && photos[0].image.length <= 2000000);
-  assert.equal((await get('nutrition/entries/')).length, 0);
-  stage = 'Modification et catalogue';
-  assert.equal(await field('Portion (g)').count(), 2);
-  await field('Aliment').first().fill('Pomme cuite');
-  await field('Portion (g)').first().fill('0');
-  await wait('Vérifie les valeurs saisies.');
-  await field('Portion (g)').first().fill('130,5');
-  await field('kcal').first().fill('62');
-  await click('Remplacer par un aliment du catalogue');
-  await field('Aliment').last().fill('Banane');
-  await click('Rechercher');
-  await page.getByText('Banane crue', { exact: true }).last().click();
-  await wait('USDA');
-  stage = 'Refus de confirmation';
-  await click('Ajouter au journal');
-  await click('Annuler');
-  assert.equal(confirmations.length, 0);
-  assert.equal((await get('nutrition/entries/')).length, 0);
-  stage = 'Confirmation et totaux';
-  await click('Ajouter au journal');
-  await click('Confirmer');
-  await wait('Analyse ajoutée au journal.');
-  assert.equal(confirmations.length, 1);
-  assert.equal(confirmations[0].confirm, true);
-  const entries = await get('nutrition/entries/');
-  assert.equal(entries.length, 2);
-  const apple = entries.find((item) => item.food_name_fr === 'Pomme cuite');
-  assert.equal(Number(apple.quantity_grams), 130.5);
-  assert.equal(Number(apple.calories), 80.91);
-  assert.ok(apple.source_reference.startsWith('ai:'));
-  assert.ok(entries.some((item) => item.source_reference.startsWith('USDA')));
-  stage = 'Historique Vision';
-  await click('Nouvelle photo');
-  await click('Historique');
-  await page.getByText('Pomme cuite · Banane crue', { exact: true }).last().click();
-  await wait('Analyse ajoutée au journal.');
-  assert.ok(!(await control('Ajouter au journal').isVisible()));
-  assert.deepEqual(errors, []);
-  console.log(
-    'Vision OK · sélecteur caméra Web et galerie, JPEG, consentement, correction, USDA, confirmation et historique',
-  );
 } catch (error) {
   // Playwright call logs may include authentication headers. Never print the error object.
   console.error('Échec QA IA ·', stage, '·', error.name);

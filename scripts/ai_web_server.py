@@ -27,6 +27,11 @@ if connection.settings_dict["HOST"] != "127.0.0.1":
     sys.exit(1)
 
 
+gemini = sys.argv[1:] == ["--gemini"]
+if gemini:
+    os.environ.update(FITLIFE_AI_PROVIDER="gemini", FITLIFE_AI_KEY="x" * 40)
+
+
 class FixtureTransport:
     """Static test fixtures for the provider's HTTP boundary, never imported by Django."""
     timeout = True
@@ -35,6 +40,19 @@ class FixtureTransport:
         self.answer = None
 
     def request(self, method, path, body, headers):
+        if gemini:
+            parts = json.loads(body)["contents"][0]["parts"]
+            if len(parts) > 1:
+                assert parts[1]["inlineData"]["mimeType"] == "image/jpeg"
+                self.answer = {"items": [
+                    dict(name="Pomme", grams=105, calories=53, protein=0.3, carbs=14, fat=0.2, confidence="low"),
+                ]}
+            else:
+                assert not json.loads(parts[0]["text"])["training"]
+                self.answer = dict(topic="program", tips=[], follow_up="none", sessions=[
+                    [dict(name="Squat", sets=2, effort="easy")],
+                ])
+            return
         content = json.loads(body)["messages"][1]["content"]
         if len(content) > 1:
             assert content[1]["image_url"]["url"].startswith("data:image/jpeg;base64,")
@@ -54,6 +72,10 @@ class FixtureTransport:
 
     def getresponse(self):
         result = Mock(status=200)
+        if gemini:
+            candidate = {"finishReason": "STOP", "content": {"parts": [{"text": json.dumps(self.answer)}]}}
+            result.read.return_value = json.dumps({"candidates": [candidate]}).encode()
+            return result
         choice = {"finish_reason": "stop", "message": {"content": json.dumps(self.answer)}}
         result.read.return_value = json.dumps({"choices": [choice]}).encode()
         return result
@@ -65,7 +87,7 @@ class FixtureTransport:
 def serve(environ, start_response):
     # The first status check exercises the genuinely disabled provider.
     response = application(environ, start_response)
-    if environ["PATH_INFO"] == "/api/ai/status/":
+    if not gemini and environ["PATH_INFO"] == "/api/ai/status/":
         os.environ.update(FITLIFE_AI_PROVIDER="openai", FITLIFE_AI_KEY="sk-" + "x" * 40)
     return response
 
