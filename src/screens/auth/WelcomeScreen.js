@@ -1,3 +1,4 @@
+import { useLocale } from '../../i18n';
 import React from 'react';
 import { View, useWindowDimensions } from 'react-native';
 import { router } from 'expo-router';
@@ -7,10 +8,11 @@ import { useAuth } from '../../context/AuthContext';
 import { useFitTheme } from '../../context/ThemeContext';
 
 export default function WelcomeScreen() {
+  const { t } = useLocale();
   const { message } = useAuth();
   const { theme } = useFitTheme();
   const { width } = useWindowDimensions();
-  const size = width >= 880 ? 49 : width < 380 ? 34 : 39;
+  const size = width >= 880 ? 43 : width < 380 ? 29 : 33;
   const title = { fontSize: size, lineHeight: size * 1.15, letterSpacing: -1.7 };
   return (
     <AccountPage welcome>
@@ -18,26 +20,31 @@ export default function WelcomeScreen() {
         <View style={[row, { gap: 8 }]}>
           <View style={{ width: 24, height: 3, borderRadius: 4, backgroundColor: theme.fitness }} />
           <T kind="eyebrow" color="fitness">
-            Fitness & nutrition
+            {t('Coach, nutrition et sommeil')}
           </T>
         </View>
         <T kind="display" style={title}>
-          Ton rythme.{'\n'}
-          <T kind="display" style={title} color="primary">
-            Tes progrès.
+          {t('Entraîne-toi.')} {t('Récupère.')}
+          {'\n'}
+          <T kind="display" style={title} color="fitness">
+            {t('À ton rythme.')}
           </T>
         </T>
-        <T color="muted">Planifie tes séances, note tes repas et suis tes progrès au fil des jours.</T>
+        <T color="muted">
+          {t(
+            'Du premier exercice à la dernière nuit de sommeil, retrouve ton activité dans un seul journal.',
+          )}
+        </T>
       </View>
-      <Feedback message={message} error />
+      <Feedback message={t(message)} error />
       <View style={{ gap: 10 }}>
         <Button
-          label="Créer mon compte"
+          label={t('Créer mon compte')}
           icon="arrow-forward"
           accent="fitness"
           onPress={() => router.push('/inscription')}
         />
-        <Button label="Se connecter" secondary onPress={() => router.push('/connexion')} />
+        <Button label={t('Se connecter')} secondary onPress={() => router.push('/connexion')} />
       </View>
     </AccountPage>
   );

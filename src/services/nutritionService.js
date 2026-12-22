@@ -11,7 +11,7 @@ import { ApiError } from './apiErrors.js';
  * @typedef {{ food: NutritionId, meal_type: MealType, quantity_grams: DecimalText | number,
  *   consumed_at?: string }} MealPayload
  * @typedef {{ calories: number, protein: number, carbs: number, fat: number }} Macros
- * @typedef {Macros & { id: NutritionId, food: NutritionId, food_name: string, food_name_fr?: string,
+ * @typedef {Macros & { id: NutritionId, food: NutritionId, food_name: string, food_name_fr?: string, source_reference?: string,
  *   meal_type: MealType, quantity_grams: DecimalText, consumed_at: string }} MealEntry
  * @typedef {{ date: JournalDate, entries_count: number, totals: Macros }} DailySummary
  */

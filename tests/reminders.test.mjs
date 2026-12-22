@@ -2,9 +2,9 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { defaults, types, weekPlan, reconcile } from '../src/reminders/plan.js';
 
-test('seven disabled defaults and ISO weekdays map to Expo local weekly triggers', () => {
+test('eight disabled defaults and ISO weekdays map to Expo local weekly triggers', () => {
   const rows = Object.keys(types).map(defaults);
-  assert.equal(rows.length, 7);
+  assert.equal(rows.length, 8);
   assert.equal(weekPlan(1, rows, 'UTC').size, 0);
   const plan = weekPlan(1, [{ ...rows[0], enabled: true, weekdays: [1, 7], local_time: '08:05' }], 'UTC');
   assert.deepEqual(

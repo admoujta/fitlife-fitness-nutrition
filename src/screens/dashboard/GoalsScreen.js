@@ -1,3 +1,4 @@
+import { useLocale } from '../../i18n';
 import { useFitTheme } from '../../context/ThemeContext';
 import { Reveal } from '../../components/ui/motion';
 import { Celebration } from '../../components/ui/Success';
@@ -31,7 +32,6 @@ import {
   row,
 } from '../../components/ui';
 import { goalRangeMessage, parseGoalFields } from './dashboardValues';
-import { number } from '../../constants/format';
 import { useMutation } from '../../hooks/useMutation';
 import useDashboardLoad from './useDashboardLoad';
 
@@ -50,6 +50,7 @@ function GoalCounter({
   optional = false,
   initial,
 }) {
+  const { t, number } = useLocale();
   const { theme } = useFitTheme();
   const [editing, edit] = useState(value === '');
   const weight = unit === 'kg';
@@ -78,13 +79,13 @@ function GoalCounter({
           <T kind="metric">
             {value === '' || !Number.isFinite(target) ? '—' : number(target, 2)}{' '}
             <T kind="label" color="muted">
-              {unit}
+              {t(unit)}
             </T>
           </T>
         </View>
         <IconButton
           icon={editing ? 'chevron-up' : 'pencil-outline'}
-          label={editing ? 'Réduire ' + title : 'Modifier ' + title}
+          label={editing ? t('Réduire ') + title : t('Modifier ') + title}
           color="goals"
           onPress={() => edit(!editing)}
         />
@@ -95,13 +96,13 @@ function GoalCounter({
             <IconButton
               color="goals"
               icon="remove"
-              label={'Diminuer ' + title}
+              label={t('Diminuer ') + title}
               onPress={() => change(-step)}
               disabled={disabled}
             />
             <Input
               accessibilityLabel={title}
-              placeholder={optional ? 'Facultatif' : unit}
+              placeholder={optional ? t('Facultatif') : t(unit)}
               value={value}
               onChangeText={setValue}
               keyboardType={weight ? 'decimal-pad' : 'number-pad'}
@@ -111,14 +112,14 @@ function GoalCounter({
             <IconButton
               color="goals"
               icon="add"
-              label={'Augmenter ' + title}
+              label={t('Augmenter ') + title}
               onPress={() => change(step)}
               disabled={disabled}
             />
           </View>
           <T color="muted" kind="small">
-            {number(min)} à {number(max)} {unit}
-            {optional ? ' · Vide pour désactiver' : ''}
+            {number(min)} {t('à')} {number(max)} {t(unit)}
+            {optional ? t(' · Vide pour désactiver') : ''}
           </T>
         </>
       )}
@@ -127,13 +128,13 @@ function GoalCounter({
           <ProgressBar value={progress} color={accent} />
           <View style={row}>
             <T kind="label" color="muted" style={{ flex: 1 }}>
-              {number(current, weight ? 2 : 0)} / {number(target, 2)} {unit}
+              {number(current, weight ? 2 : 0)} / {number(target, 2)} {t(unit)}
             </T>
             <T kind="label" color={accent}>
               {reached
-                ? '✓ Atteint'
+                ? t('✓ Atteint')
                 : weight
-                  ? number(Math.abs(current - target), 2) + ' kg d’écart'
+                  ? number(Math.abs(current - target), 2) + t(' kg d’écart')
                   : number(100 * progress, 0) + ' %'}
             </T>
           </View>
@@ -141,12 +142,12 @@ function GoalCounter({
       )}
       {unit === 'séances' && value === '0' && (
         <T color="muted" kind="small">
-          Objectif sportif désactivé.
+          {t('Objectif sportif désactivé.')}
         </T>
       )}
       {weight && current == null && (
         <T color="muted" kind="small">
-          Ajoute une mesure dans Progression.
+          {t('Ajoute une mesure dans Progression.')}
         </T>
       )}
     </Card>
@@ -154,20 +155,21 @@ function GoalCounter({
 }
 
 function Badges({ earned }) {
+  const { t } = useLocale();
   const { theme } = useFitTheme();
   const badges = [
-    ['first_workout', 'Première séance', 'barbell'],
-    ['first_meal', 'Premier repas', 'restaurant'],
-    ['weekly_goal', 'Premier objectif sportif atteint', 'trophy'],
-    ['five_workouts', '5 séances', 'medal'],
-    ['ten_workouts', '10 séances', 'ribbon'],
-    ['active_week', 'Semaine active', 'flash'],
+    ['first_workout', t('Première séance'), 'barbell'],
+    ['first_meal', t('Premier repas'), 'restaurant'],
+    ['weekly_goal', t('Premier objectif sportif atteint'), 'trophy'],
+    ['five_workouts', t('5 séances'), 'medal'],
+    ['ten_workouts', t('10 séances'), 'ribbon'],
+    ['active_week', t('Semaine active'), 'flash'],
   ];
   return (
     <Card>
       <SectionHeader
-        title="Mes badges"
-        detail="Semaine active · trois jours d’entraînement sur les sept derniers jours"
+        title={t('Mes badges')}
+        detail={t('Semaine active · trois jours d’entraînement sur les sept derniers jours')}
       />
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', rowGap: 16 }}>
         {badges.map(([key, title, icon], i) => (
@@ -201,6 +203,7 @@ function Badges({ earned }) {
 }
 
 export default function GoalsScreen() {
+  const { t, number } = useLocale();
   const [calories, setCalories] = useState('');
   const [workouts, setWorkouts] = useState('');
   const [water, setWater] = useState('');
@@ -311,20 +314,20 @@ export default function GoalsScreen() {
     saved?.weekly_workout_target > 0 && fitness?.completed_sessions >= saved.weekly_workout_target;
   return (
     <Screen refreshing={loading} onRefresh={refresh}>
-      <PageIntro title="Mes objectifs" />
+      <PageIntro icon="flag" accent="goals" title={t('Mes objectifs')} />
       {loading ? (
         <>
           <Skeleton height={190} />
           <Skeleton height={190} />
         </>
       ) : loadError || data?.goals.status === 'rejected' ? (
-        <ErrorState message="Impossible de charger tes objectifs." retry={refresh} />
+        <ErrorState message={t('Impossible de charger tes objectifs.')} retry={refresh} />
       ) : (
         <>
           <Columns>
             <GoalCounter
               accent="energy"
-              title="Calories par jour"
+              title={t('Calories par jour')}
               icon="flame-outline"
               value={calories}
               setValue={setCalories}
@@ -337,7 +340,7 @@ export default function GoalsScreen() {
             />
             <GoalCounter
               accent="fitness"
-              title="Séances par semaine"
+              title={t('Séances par semaine')}
               icon="barbell-outline"
               value={workouts}
               setValue={setWorkouts}
@@ -351,7 +354,7 @@ export default function GoalsScreen() {
           </Columns>
           <Button
             accent="goals"
-            label="Valider mes objectifs"
+            label={t('Valider mes objectifs')}
             icon="checkmark-outline"
             onPress={save}
             busy={busy}
@@ -359,24 +362,27 @@ export default function GoalsScreen() {
           />
           <Feedback message={error} error />
           <SuccessToast message={message} clear={setMessage} />
-          {message && reached ? <Celebration title="Objectif sportif atteint !" /> : null}
+          {message && reached ? <Celebration title={t('Objectif sportif atteint !')} /> : null}
           <T kind="small" color="muted">
             {saved
-              ? `Enregistré · ${number(saved.daily_calorie_target, 0)} kcal par jour · ${saved.weekly_workout_target} séance${saved.weekly_workout_target > 1 ? 's' : ''} par semaine`
-              : 'Aucun objectif enregistré.'}
+              ? t('Enregistré · {energy} kcal par jour · séances par semaine {sessions}', {
+                  energy: number(saved.daily_calorie_target, 0),
+                  sessions: number(saved.weekly_workout_target, 0),
+                })
+              : t('Aucun objectif enregistré.')}
           </T>
         </>
       )}
       {!loading && data && (
         <>
-          <SectionHeader title="Suivi facultatif" />
+          <SectionHeader title={t('Suivi facultatif')} />
           {data.targets.status === 'rejected' ? (
-            <ErrorState message="Objectifs de suivi indisponibles." retry={refresh} />
+            <ErrorState message={t('Objectifs de suivi indisponibles.')} retry={refresh} />
           ) : (
             <>
               <Columns>
                 <GoalCounter
-                  title="Eau par jour"
+                  title={t('Eau par jour')}
                   accent="water"
                   icon="water"
                   value={water}
@@ -390,7 +396,7 @@ export default function GoalsScreen() {
                   optional
                 />
                 <GoalCounter
-                  title="Poids cible"
+                  title={t('Poids cible')}
                   accent="goals"
                   icon="scale"
                   value={weight}
@@ -406,7 +412,7 @@ export default function GoalsScreen() {
                 />
               </Columns>
               <Button
-                label="Enregistrer le suivi"
+                label={t('Enregistrer le suivi')}
                 secondary
                 accent="goals"
                 icon="checkmark-outline"

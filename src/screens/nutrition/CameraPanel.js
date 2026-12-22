@@ -1,3 +1,4 @@
+import { useLocale } from '../../i18n';
 import React, { useEffect, useState } from 'react';
 import { Animated, AppState, Linking, Platform, StyleSheet, View } from 'react-native';
 import { CameraView, useCameraPermissions } from 'expo-camera';
@@ -64,6 +65,7 @@ function Frame({ active }) {
 }
 
 export default function CameraPanel({ onScan }) {
+  const { t } = useLocale();
   const focused = useIsFocused();
   const [foreground, setForeground] = useState(AppState.currentState !== 'background');
   const [permission, request, check] = useCameraPermissions();
@@ -128,12 +130,12 @@ export default function CameraPanel({ onScan }) {
           ]}
         >
           <T kind="small" color="#FFFFFF">
-            {active ? 'Centre le code dans le cadre' : 'Codes EAN, UPC et GTIN'}
+            {active ? t('Centre le code dans le cadre') : t('Codes EAN, UPC et GTIN')}
           </T>
         </View>
         {active && (
           <IconButton
-            label={torch ? 'Éteindre la lampe' : 'Allumer la lampe'}
+            label={torch ? t('Éteindre la lampe') : t('Allumer la lampe')}
             icon={torch ? 'flash' : 'flash-outline'}
             onPress={() => setTorch(!torch)}
             style={{ position: 'absolute', right: 12, top: 12 }}
@@ -142,13 +144,13 @@ export default function CameraPanel({ onScan }) {
       </LinearGradient>
       {message ? (
         <T accessibilityRole="alert" color="muted">
-          {message}
+          {t(message)}
         </T>
       ) : null}
       {active ? (
         <Button
           secondary
-          label="Arrêter la caméra"
+          label={t('Arrêter la caméra')}
           onPress={() => {
             enable(false);
             setTorch(false);
@@ -156,11 +158,11 @@ export default function CameraPanel({ onScan }) {
         />
       ) : permission?.canAskAgain === false && !permission?.granted && Platform.OS !== 'web' ? (
         <Button
-          label="Réglages de la caméra"
+          label={t('Réglages de la caméra')}
           onPress={() => Linking.openSettings().catch(() => show('Ouvre les réglages de ton appareil.'))}
         />
       ) : (
-        <Button label="Activer la caméra" icon="camera-outline" onPress={open} />
+        <Button label={t('Activer la caméra')} icon="camera-outline" onPress={open} />
       )}
     </View>
   );

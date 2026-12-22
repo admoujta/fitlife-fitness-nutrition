@@ -1,3 +1,4 @@
+import { useLocale } from '../../i18n';
 import { router, useLocalSearchParams } from 'expo-router';
 import React, { useCallback, useState } from 'react';
 import { View } from 'react-native';
@@ -19,17 +20,19 @@ import {
   row,
 } from '../../components/ui';
 import { ActivityHeatmap, MacroChart, DailyChart } from '../../components/charts';
-import { durationLabel, number } from '../../constants/format';
 import { WaterPanel, WeightPanel } from '../progress/TrackingPanels';
 import useDashboardLoad from './useDashboardLoad';
 
-function compare(current, previous, unit) {
-  if (current == null || previous == null) return 'Comparaison indisponible';
-  const diff = current - previous;
-  return `${diff > 0 ? '+' : ''}${number(diff, 1)} ${unit} vs période précédente`;
-}
-
 function AnalyticsPanel({ period }) {
+  const { t, number, durationLabel } = useLocale();
+  function compare(current, previous, unit, singular = unit) {
+    if (current == null || previous == null) return t('Comparaison indisponible');
+    const diff = current - previous;
+    return t('{delta} {unit} par rapport à la période précédente', {
+      delta: (diff > 0 ? '+' : '') + number(diff, 1),
+      unit: Math.abs(diff) === 1 ? singular : unit,
+    });
+  }
   const load = useCallback(
     async (signal) => {
       const [analytics, goals, weekly] = await Promise.allSettled([
@@ -53,7 +56,7 @@ function AnalyticsPanel({ period }) {
       </>
     );
   if (error || !analytics)
-    return <ErrorState message="Impossible de récupérer les statistiques." retry={refresh} />;
+    return <ErrorState message={t('Impossible de récupérer les statistiques.')} retry={refresh} />;
   const { totals, previous, daily } = analytics;
   const current = daily.at(-1)?.calories;
   return (
@@ -61,91 +64,99 @@ function AnalyticsPanel({ period }) {
       <Columns>
         <Card tone="primarySoft">
           <View style={row}>
-            <Metric label="Calories moyennes" value={totals.average_calories} unit="kcal/j" />
-            <Metric label="Jours renseignés" value={totals.recorded_days} unit={`/ ${period}`} />
+            <Metric label={t('Calories moyennes')} value={totals.average_calories} unit={t('kcal/j')} />
+            <Metric label={t('Jours renseignés')} value={totals.recorded_days} unit={'/ ' + number(period)} />
           </View>
           <T kind="small" color="muted">
-            {compare(totals.average_calories, previous.average_calories, 'kcal/j')}
+            {compare(totals.average_calories, previous.average_calories, t('kcal/j'))}
           </T>
         </Card>
         <Card>
           <View style={row}>
-            <Metric label="Séances terminées" value={totals.completed_sessions} />
-            <Metric label="Durée totale" value={durationLabel(totals.total_duration_minutes)} />
+            <Metric label={t('Séances terminées')} value={totals.completed_sessions} />
+            <Metric label={t('Durée totale')} value={durationLabel(totals.total_duration_minutes)} />
           </View>
           <T kind="small" color="muted">
-            {compare(totals.completed_sessions, previous.completed_sessions, 'séances')}
+            {compare(totals.completed_sessions, previous.completed_sessions, t('séances'), t('séance'))}
           </T>
         </Card>
       </Columns>
       <Columns>
         <Card>
           <SectionHeader
-            title="Évolution des calories"
-            detail="Journées UTC · moyenne calculée sur les jours renseignés"
+            title={t('Évolution des calories')}
+            detail={t('Journées UTC · moyenne calculée sur les jours renseignés')}
           />
           <DailyChart days={daily} />
           <T kind="label" color="muted">
-            {number(totals.total_calories, 0)} kcal enregistrées sur la période.
+            {number(totals.total_calories, 0)} {t('kcal enregistrées sur la période.')}
           </T>
         </Card>
         <Card>
-          <SectionHeader title="Activité sportive" detail="Séances terminées par jour" />
+          <SectionHeader title={t('Activité sportive')} detail={t('Séances terminées par jour')} />
           <DailyChart days={daily} field="workouts" color="fitness" />
         </Card>
       </Columns>
       <Columns>
         <Card>
-          <SectionHeader title="Jours actifs" detail="Une nuance par type de suivi · repas, séance, eau" />
+          <SectionHeader
+            title={t('Jours actifs')}
+            detail={t('Une nuance par type de suivi · repas, séance, eau')}
+          />
           <ActivityHeatmap days={daily} />
         </Card>
         <Card>
-          <SectionHeader title="Macronutriments" detail="Grammes et part énergétique sur la période" />
+          <SectionHeader
+            title={t('Macronutriments')}
+            detail={t('Grammes et part énergétique sur la période')}
+          />
           <MacroChart totals={totals} />
         </Card>
       </Columns>
       <Card>
-        <SectionHeader title="Progression vers tes objectifs" />
+        <SectionHeader title={t('Progression vers tes objectifs')} />
         {goal ? (
           <>
             <T kind="label">
-              Calories aujourd’hui · {number(current, 0)} / {goal.daily_calorie_target} kcal
+              {t('Calories aujourd’hui ·')} {number(current, 0)} / {number(goal.daily_calorie_target, 0)}{' '}
+              {t('kcal')}
             </T>
             {current != null && <ProgressBar value={current / goal.daily_calorie_target} />}
             <T kind="label">
-              Séances de la semaine · {weekly?.completed_sessions ?? '—'} /{' '}
-              {goal.weekly_workout_target || 'désactivé'}
+              {t('Séances de la semaine ·')} {number(weekly?.completed_sessions, 0)} /{' '}
+              {goal.weekly_workout_target ? number(goal.weekly_workout_target, 0) : t('désactivé')}
             </T>
             {goal.weekly_workout_target > 0 && weekly && (
               <ProgressBar value={weekly.completed_sessions / goal.weekly_workout_target} />
             )}
           </>
         ) : (
-          <T color="muted">Aucun objectif disponible. Définis-le dans l’onglet Objectifs.</T>
+          <T color="muted">{t('Aucun objectif disponible. Définis-le dans l’onglet Objectifs.')}</T>
         )}
         <T kind="small" color="muted">
-          Les objectifs sportifs sont comparés à la semaine ISO courante.
+          {t('Les objectifs sportifs sont comparés à la semaine ISO courante.')}
         </T>
       </Card>
       {data.goals.status === 'rejected' || data.weekly.status === 'rejected' ? (
-        <ErrorState message="Certaines données d’objectifs sont indisponibles." retry={refresh} />
+        <ErrorState message={t('Certaines données d’objectifs sont indisponibles.')} retry={refresh} />
       ) : null}
     </>
   );
 }
 
 export default function ProgressScreen() {
+  const { t, number } = useLocale();
   const params = useLocalSearchParams();
   const section = params.section || 'analytics';
   const [period, setPeriod] = useState(7);
   return (
     <Screen compact={section !== 'analytics'}>
-      <PageIntro title="Ma progression" />
+      <PageIntro icon="analytics" accent="water" title={t('Ma progression')} />
       <Chips
         values={[
-          { value: 'analytics', label: 'Statistiques' },
-          { value: 'water', label: 'Hydratation' },
-          { value: 'weight', label: 'Poids' },
+          { value: 'analytics', label: t('Statistiques') },
+          { value: 'water', label: t('Hydratation') },
+          { value: 'weight', label: t('Poids') },
         ]}
         value={section}
         onChange={(value) => router.setParams({ section: value })}
@@ -153,7 +164,7 @@ export default function ProgressScreen() {
       {section === 'analytics' ? (
         <>
           <Chips
-            values={[7, 30, 90].map((value) => ({ value, label: `${value} jours` }))}
+            values={[7, 30, 90].map((value) => ({ value, label: t('{n} jours', { n: number(value) }) }))}
             value={period}
             onChange={setPeriod}
           />

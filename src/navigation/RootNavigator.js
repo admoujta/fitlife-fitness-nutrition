@@ -1,5 +1,6 @@
 import React from 'react';
 import { ActivityIndicator, View, Image } from 'react-native';
+import { useLocale } from '../i18n';
 import { Stack, ThemeProvider, DarkTheme, DefaultTheme } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useAuth } from '../context/AuthContext';
@@ -9,6 +10,7 @@ import { Button, ErrorState } from '../components/ui';
 import { AppearanceFade } from './Chrome';
 
 export default function RootNavigator() {
+  const { t } = useLocale();
   const { status, message, checkSession, signOut } = useAuth();
   const { theme, reducedMotion } = useFitTheme();
   const base = theme.dark ? DarkTheme : DefaultTheme;
@@ -44,11 +46,11 @@ export default function RootNavigator() {
             />
           </Reveal>
           {status === 'loading' ? (
-            <ActivityIndicator accessibilityLabel="Vérification de la session" color={theme.primary} />
+            <ActivityIndicator accessibilityLabel={t('Vérification de la session')} color={theme.primary} />
           ) : (
             <>
               <ErrorState message={message} retry={checkSession} />
-              <Button secondary label="Changer de compte" onPress={signOut} />
+              <Button secondary label={t('Changer de compte')} onPress={signOut} />
             </>
           )}
         </View>

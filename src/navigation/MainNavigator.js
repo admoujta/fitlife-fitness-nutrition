@@ -14,6 +14,8 @@ export default function MainNavigator() {
         <Stack.Screen name="profil" />
         <Stack.Screen name="notifications" />
         <Stack.Screen name="scanner" />
+        <Stack.Screen name="sommeil" />
+        <Stack.Screen name="vision" />
       </Stack>
     </ConfirmProvider>
   );

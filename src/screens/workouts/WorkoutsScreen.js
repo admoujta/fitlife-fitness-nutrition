@@ -17,7 +17,7 @@ import {
   T,
   row,
 } from '../../components/ui';
-import { dayLabel, durationLabel } from '../../constants/format';
+import { useLocale } from '../../i18n';
 import { uiError } from '../../hooks/useMutation';
 
 const filters = [
@@ -27,6 +27,7 @@ const filters = [
 ];
 
 export default function WorkoutsScreen() {
+  const { t, number, dayLabel, durationLabel } = useLocale();
   const navigation = useNavigation();
   const { theme } = useFitTheme();
   const { width } = useWindowDimensions();
@@ -95,7 +96,7 @@ export default function WorkoutsScreen() {
     return (
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={`Ouvrir ${item.title}`}
+        accessibilityLabel={t('Ouvrir') + ' ' + item.title}
         onPress={() => navigation.navigate('detail', { sessionId: item.id })}
       >
         {(index === 0 || sessions[index - 1].started_at.slice(0, 10) !== item.started_at.slice(0, 10)) && (
@@ -111,7 +112,7 @@ export default function WorkoutsScreen() {
             <View style={{ flex: 1, gap: 4 }}>
               <T kind="section">{item.title}</T>
               <T kind="small" color="muted">
-                {item.status === 'completed' ? 'Terminée' : 'En cours'}
+                {t(item.status === 'completed' ? 'Terminée' : 'En cours')}
               </T>
             </View>
             <View style={{ alignItems: 'flex-end', gap: 3 }}>
@@ -119,10 +120,10 @@ export default function WorkoutsScreen() {
                 {durationLabel(item.duration_minutes)}
               </T>
               <T kind="small" color="muted">
-                {item.sets.length} série{item.sets.length > 1 ? 's' : ''}
+                {number(item.sets.length)} {t(item.sets.length === 1 ? 'série' : 'séries')}
               </T>
             </View>
-            <Icon name="chevron-forward" size={18} />
+            <Icon name={'chevron-forward'} size={18} />
           </View>
         </Card>
       </Pressable>
@@ -150,7 +151,7 @@ export default function WorkoutsScreen() {
       onEndReachedThreshold={0.3}
       ListHeaderComponent={
         <View style={{ gap: 14, marginBottom: 12 }}>
-          <PageIntro title="Entraînements" />
+          <PageIntro icon="barbell" accent="fitness" title={t('Entraînements')} />
           <ImageBackground
             imageStyle={{
               width: '100%',
@@ -171,17 +172,14 @@ export default function WorkoutsScreen() {
                 gap: 15,
               }}
             >
-              <T kind="eyebrow" color="#C4FF47">
-                Cette semaine
-              </T>
+              <T kind="eyebrow" color="#AAFF45">{t('Cette semaine')}</T>
               {summary ? (
                 <View style={{ gap: 4 }}>
                   <T kind="display" color="#FFFFFF" style={{ fontSize: 36, lineHeight: 46 }}>
                     {durationLabel(summary.total_duration_minutes)}
                   </T>
                   <T color="#F8FAFC">
-                    {summary.completed_sessions} séance{summary.completed_sessions > 1 ? 's' : ''} terminée
-                    {summary.completed_sessions > 1 ? 's' : ''}
+                    {t('Séances terminées')} · {number(summary.completed_sessions)}
                   </T>
                 </View>
               ) : loading ? (
@@ -190,11 +188,11 @@ export default function WorkoutsScreen() {
                 <ErrorState message={summaryError} retry={() => load()} />
               )}
               <Button
-                label="Démarrer une séance"
+                label={t('Démarrer une séance')}
                 accent="fitness"
                 icon="play"
                 onPress={() => navigation.navigate('seance')}
-                style={{ alignSelf: 'flex-start' }}
+                style={{ alignSelf: 'flex-start', maxWidth: '100%' }}
               />
             </LinearGradient>
           </ImageBackground>
@@ -203,42 +201,40 @@ export default function WorkoutsScreen() {
               <View style={row}>
                 <Icon name="play-circle-outline" size={28} />
                 <View style={{ flex: 1 }}>
-                  <T kind="label" color="primary">
-                    Séance en cours
-                  </T>
+                  <T kind="label" color="primary">{t('Séance en cours')}</T>
                   <T kind="section">{active.title}</T>
                 </View>
               </View>
               <Button
-                label="Reprendre la séance"
+                label={t('Reprendre la séance')}
                 icon="play-outline"
                 onPress={() => navigation.navigate('seance', { sessionId: active.id })}
               />
             </Card>
           )}
           <Button
-            label="Explorer les exercices"
-            icon="grid-outline"
+            label={t('Explorer les exercices en 3D')}
+            icon="cube-outline"
             secondary
             accent="fitness"
             onPress={() => navigation.navigate('exercices')}
           />
-          <SectionHeader title="Historique" />
-          <Chips values={filters} value={filter} onChange={setFilter} accent="fitness" />
+          <SectionHeader title={t('Historique')} />
+          <Chips values={filters.map(item => ({ ...item, label: t(item.label) }))} value={filter} onChange={setFilter} accent="fitness" />
           {!!error && <ErrorState message={error} retry={() => load()} />}
           {loading && sessions.length === 0 && <Skeleton />}
           {!loading && !error && !sessions.length && (
             <EmptyState
-              title="Aucune séance"
+              title={t('Aucune séance')}
               icon="barbell-outline"
-              message="Ton historique apparaîtra ici."
+              message={t('Ton historique apparaîtra ici.')}
             />
           )}
         </View>
       }
       ListFooterComponent={
         more && !error ? (
-          <Button label="Charger la suite" secondary busy={loading} onPress={() => load(page)} />
+          <Button label={t('Charger la suite')} secondary busy={loading} onPress={() => load(page)} />
         ) : null
       }
     />

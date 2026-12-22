@@ -22,11 +22,12 @@ export const RADIUS = {
 };
 
 // Midnight Neon is isolated from the legacy account palette above.
+export const neon = { midnight: '#090B14', lime: '#AAFF45', violet: '#8B5CF6', cyan: '#00D9FF', pink: '#FF4081' };
 export const gradients = {
-  primary: ['#8755F0', '#6522CB'],
-  fitness: ['#C4FF47', '#60ED99'],
-  energy: ['#FF7849', '#FF4D9D'],
-  water: ['#22D3EE', '#347BFA'],
+  primary: ['#7440DC', '#6522CB'],
+  fitness: ['#AAFF45', '#60ED99'],
+  energy: ['#FF7849', '#FF4081'],
+  water: ['#00D9FF', '#347BFA'],
   goals: ['#D72275', '#A21A71'],
 };
 export const lightTheme = {
@@ -58,28 +59,28 @@ export const lightTheme = {
 export const darkTheme = {
   dark: true,
   background: '#090B14',
-  surface: '#15192B',
+  surface: '#141829',
   surfaceAlt: '#1D2238',
   text: '#F8FAFC',
   muted: '#A1AEC5',
-  border: '#293149',
-  primary: '#B49AFF',
+  border: '#2B3249',
+  primary: '#BFABFF',
   primaryDark: '#E9E0FF',
   primarySoft: '#2A204B',
   onPrimary: '#FFFFFF',
-  fitness: '#C4FF47',
+  fitness: '#AAFF45',
   energy: '#FF7849',
-  water: '#22D3EE',
-  goals: '#FF4D9D',
+  water: '#00D9FF',
+  goals: '#FF4081',
   error: '#FF879D',
   errorSoft: '#412034',
   success: '#34D399',
-  protein: '#B49AFF',
+  protein: '#BFABFF',
   carbs: '#FF7849',
-  fat: '#22D3EE',
+  fat: '#00D9FF',
   track: '#303751',
-  glass: '#15192BEB',
-  hero: ['#2D2051', '#181B32', '#101422'],
+  glass: '#141829EB',
+  hero: ['#302454', '#181B32', '#101422'],
 };
 export const motion = { press: 120, enter: 320, stats: 680, switch: 230 };
 export const SPACE = { xs: 4, sm: 8, md: 12, lg: 16, xl: 20, xxl: 24, section: 32 };

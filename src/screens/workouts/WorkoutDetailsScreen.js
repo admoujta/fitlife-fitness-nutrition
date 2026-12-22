@@ -20,12 +20,13 @@ import {
   row,
 } from '../../components/ui';
 import { useConfirm } from '../../components/ui/Confirm';
-import { dayLabel, number } from '../../constants/format';
+import { useLocale } from '../../i18n';
 import { useMutation } from '../../hooks/useMutation';
 import useDashboardLoad from '../dashboard/useDashboardLoad';
 import { clockLabel, elapsedSeconds, setName, workoutMetrics } from './workoutValues';
 
 export default function WorkoutDetailsScreen() {
+  const { t, number, dayLabel, locale } = useLocale();
   const navigation = useNavigation();
   const params = useLocalSearchParams();
   const confirmAction = useConfirm();
@@ -53,7 +54,7 @@ export default function WorkoutDetailsScreen() {
   if (error || !session)
     return (
       <Screen>
-        <ErrorState message="Séance introuvable ou indisponible." retry={refresh} />
+        <ErrorState message={t('Séance introuvable ou indisponible.')} retry={refresh} />
       </Screen>
     );
   const metrics = workoutMetrics(session.sets);
@@ -66,9 +67,9 @@ export default function WorkoutDetailsScreen() {
 
   function remove() {
     confirmAction(
-      'Supprimer la séance ?',
-      'Toutes les séries de cette séance seront supprimées.',
-      'Supprimer',
+      t('Supprimer la séance ?'),
+      t('Toutes les séries de cette séance seront supprimées.'),
+      t('Supprimer'),
       () =>
         mutation.run(async () => {
           await deleteWorkoutSession(session.id);
@@ -82,52 +83,50 @@ export default function WorkoutDetailsScreen() {
     <Screen compact refreshing={loading} onRefresh={refresh}>
       <PageIntro
         title={session.title}
-        subtitle={`${dayLabel(session.started_at.slice(0, 10))} · ${new Date(session.started_at).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}`}
+        subtitle={`${dayLabel(session.started_at.slice(0, 10))} · ${new Date(session.started_at).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })}`}
       />
       <Card tone="primarySoft">
         {finished && String(params.celebrate) === 'true' ? (
-          <Celebration title="Séance terminée !" />
+          <Celebration title={t('Séance terminée !')} />
         ) : (
           <View style={row}>
             <Icon name={finished ? 'checkmark-circle-outline' : 'play-circle-outline'} size={30} />
             <T kind="section" style={{ flex: 1 }}>
-              {finished ? 'Séance terminée' : 'Séance en cours'}
+              {t(finished ? 'Séance terminée' : 'Séance en cours')}
             </T>
           </View>
         )}
         <View style={row}>
           <Metric
-            label="Durée"
+            label={t('Durée')}
             value={
               finished
                 ? clockLabel(elapsedSeconds(session.started_at, Date.parse(session.ended_at)))
-                : 'En cours'
+                : t('En cours')
             }
           />
         </View>
         <View style={row}>
-          <Metric label="Exercices" value={metrics.exerciseCount} />
-          <Metric label="Séries" value={metrics.setCount} />
+          <Metric label={t('Exercices')} value={metrics.exerciseCount} />
+          <Metric label={t('Séries')} value={metrics.setCount} />
         </View>
         <View style={row}>
-          <Metric label="Répétitions" value={metrics.reps} />
-          <Metric label="Volume soulevé" value={number(metrics.volume, 2)} unit="kg" />
+          <Metric label={t('Répétitions')} value={metrics.reps} />
+          <Metric label={t('Volume soulevé')} value={number(metrics.volume, 2)} unit={t('kg')} />
         </View>
         {metrics.volume == null && (
-          <T color="muted" kind="small">
-            Le volume est calculable pour les séries avec poids et répétitions.
-          </T>
+          <T color="muted" kind="small">{t('Le volume est calculable pour les séries avec poids et répétitions.')}</T>
         )}
         {session.week && session.goal?.weekly_workout_target > 0 && (
           <T kind="label" color="fitness">
-            {session.week.completed_sessions} / {session.goal.weekly_workout_target} séances cette semaine
+            {number(session.week.completed_sessions)} / {number(session.goal.weekly_workout_target)} {t('séances cette semaine')}
           </T>
         )}
         {!!session.notes && <T color="muted">{session.notes}</T>}
       </Card>
       {finished && (
         <Button
-          label="Retour à l’accueil"
+          label={t('Retour à l’accueil')}
           icon="home-outline"
           accent="fitness"
           onPress={() => {
@@ -138,29 +137,29 @@ export default function WorkoutDetailsScreen() {
       )}
       {!finished && (
         <Button
-          label="Reprendre la séance"
+          label={t('Reprendre la séance')}
           icon="play-outline"
           onPress={() => navigation.navigate('seance', { sessionId: session.id })}
         />
       )}
-      <SectionHeader title="Exercices réalisés" />
+      <SectionHeader title={t('Exercices réalisés')} />
       {!session.sets.length && (
         <Card>
-          <EmptyState icon="barbell-outline" title="Aucune série enregistrée" />
+          <EmptyState icon="barbell-outline" title={t('Aucune série enregistrée')} />
         </Card>
       )}
       {[...grouped.entries()].map(([id, sets]) => (
         <Card key={id}>
           <SectionHeader
-            title={setName(sets[0])}
-            detail={`${sets.length} série${sets.length > 1 ? 's' : ''}`}
+            title={t(setName(sets[0]))}
+            detail={t('Séries') + ' · ' + number(sets.length)}
           />
           {sets.map((set) => (
-            <View key={set.id} style={row}>
-              <T kind="label">Série {set.set_number}</T>
+            <View key={set.id} style={[row, { flexWrap: 'wrap' }]}>
+              <T kind="label">{t('Série')} {number(set.set_number)}</T>
               <T color="muted">
-                {set.reps != null ? `${set.reps} répétitions` : `${set.duration_seconds} s`}
-                {set.weight_kg != null ? ` · ${number(set.weight_kg, 2)} kg` : ''}
+                {set.reps != null ? number(set.reps) + ' ' + t('répétitions') : number(set.duration_seconds) + ' ' + t('s')}
+                {set.weight_kg != null ? ` · ${number(set.weight_kg, 2)} ${t('kg')}` : ''}
               </T>
             </View>
           ))}
@@ -168,7 +167,7 @@ export default function WorkoutDetailsScreen() {
       ))}
       <Feedback message={mutation.error} error />
       <Button
-        label="Supprimer la séance"
+        label={t('Supprimer la séance')}
         icon="trash-outline"
         destructive
         secondary

@@ -45,3 +45,19 @@ export function workoutMetrics(sets) {
       : null,
   };
 }
+
+export const levels = { beginner: 'Débutant', intermediate: 'Intermédiaire', advanced: 'Avancé' };
+
+const fold = (text) => text.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f\u064b-\u065f]/g, '');
+
+export function filterCatalogue(items, { muscle, equipment, favorites, search }, translate) {
+  const words = fold(search.trim()).split(/\s+/);
+  return items.filter(item => {
+    if (favorites && !item.is_favorite) return false;
+    if (equipment && equipment !== item.equipment) return false;
+    const group = item.muscle_group;
+    if (muscle && muscle !== group && !(muscle === 'Arms' && ['Biceps', 'Triceps'].includes(group))) return false;
+    const name = fold([item.name, exerciseName(item), translate(exerciseName(item))].join(' '));
+    return words.every(word => name.includes(word));
+  });
+}

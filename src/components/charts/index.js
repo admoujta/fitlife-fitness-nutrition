@@ -4,7 +4,8 @@ import Svg, { Circle, Line, Rect, Polyline, Path, Defs, LinearGradient, Stop } f
 import { useFitTheme } from '../../context/ThemeContext';
 import { T, ProgressBar, row } from '../ui';
 import { useTween } from '../ui/motion';
-import { dayLabel, number, todayUTC } from '../../constants/format';
+import { useLocale } from '../../i18n';
+import { todayUTC } from '../../constants/format';
 import { fraction, macroShares, activity } from './values';
 
 export function CircularProgress({ value, target, size = 144, color = 'primary', rings, children }) {
@@ -12,7 +13,7 @@ export function CircularProgress({ value, target, size = 144, color = 'primary',
   const progress = useTween(1);
   const data = rings || [{ value, target, color }];
   const mid = size / 2;
-  const width = size < 110 ? 6 : 10;
+  const width = size < 110 ? 6 : size < 150 ? 8 : 10;
   return (
     <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
       <Svg width={size} height={size} style={{ position: 'absolute' }}>
@@ -55,21 +56,22 @@ export function CircularProgress({ value, target, size = 144, color = 'primary',
 }
 
 export function MacroChart({ totals }) {
+  const { t, number } = useLocale();
   const { theme } = useFitTheme();
   const [selected, select] = useState(0);
   const progress = useTween(1);
   const shares = macroShares(totals);
   const items = [
-    ['Protéines', 'protein'],
-    ['Glucides', 'carbs'],
-    ['Lipides', 'fat'],
+    [t('Protéines'), 'protein'],
+    [t('Glucides'), 'carbs'],
+    [t('Lipides'), 'fat'],
   ];
   const length = 2 * Math.PI * 44;
   return (
     <View style={[row, { gap: 17 }]}>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel="Macronutriment suivant"
+        accessibilityLabel={t('Macronutriment suivant')}
         onPress={() => select((selected + 1) % 3)}
         style={{ width: 106, height: 106, alignItems: 'center', justifyContent: 'center' }}
       >
@@ -110,7 +112,9 @@ export function MacroChart({ totals }) {
               <T kind="label" color={selected === i ? key : 'muted'}>
                 {label}
               </T>
-              <T kind="label">{number(totals[key])} g</T>
+              <T kind="label">
+                {number(totals[key])} {t('g')}
+              </T>
             </View>
             <ProgressBar value={shares[i]} color={key} />
           </Pressable>
@@ -121,18 +125,20 @@ export function MacroChart({ totals }) {
 }
 
 function Detail({ day }) {
+  const { t, dayLabel, number } = useLocale();
   return (
     <View style={{ gap: 2 }}>
       <T kind="label">{dayLabel(day.date)}</T>
       <T kind="small" color="muted">
-        {day.calories == null ? 'Sans repas' : number(day.calories) + ' kcal'} · {day.workouts} séance
-        {day.workouts > 1 ? 's' : ''} · {number(day.water_ml, 0)} ml
+        {day.calories == null ? t('Sans repas') : number(day.calories) + ' ' + t('kcal')} ·{' '}
+        {number(day.workouts)} {t('Séances')} · {number(day.water_ml, 0)} {t('ml')}
       </T>
     </View>
   );
 }
 
 export function DailyChart({ days, field = 'calories', color = 'primary', weekly = false }) {
+  const { t, locale } = useLocale();
   const { theme } = useFitTheme();
   const gradient = useId().replace(/[^a-zA-Z0-9]/g, '');
   const [selected, select] = useState(null);
@@ -220,7 +226,7 @@ export function DailyChart({ days, field = 'calories', color = 'primary', weekly
         </Svg>
         <Pressable
           accessibilityRole="adjustable"
-          accessibilityLabel="Jour du graphique"
+          accessibilityLabel={t('Jour du graphique')}
           aria-valuemin={1}
           aria-valuemax={count}
           aria-valuenow={index + 1}
@@ -245,7 +251,7 @@ export function DailyChart({ days, field = 'calories', color = 'primary', weekly
           style={{ position: 'absolute', top: 0, bottom: 0, left: 0, right: 0 }}
         />
       </View>
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+      <View style={{ direction: 'ltr', flexDirection: 'row', justifyContent: 'space-between' }}>
         {labels.map((day) => (
           <T
             key={day.date}
@@ -253,7 +259,10 @@ export function DailyChart({ days, field = 'calories', color = 'primary', weekly
             color={day.date === todayUTC() ? color : 'muted'}
             style={count <= 7 ? { flex: 1, textAlign: 'center' } : null}
           >
-            {count <= 7 ? dayLabel(day.date).slice(0, 3) : day.date.slice(5).split('-').reverse().join('/')}
+            {new Intl.DateTimeFormat(locale, {
+              timeZone: 'UTC',
+              ...(count <= 7 ? { weekday: 'narrow' } : { day: 'numeric', month: 'numeric' }),
+            }).format(new Date(day.date))}
           </T>
         ))}
       </View>
@@ -263,6 +272,7 @@ export function DailyChart({ days, field = 'calories', color = 'primary', weekly
 }
 
 export function ActivityHeatmap({ days }) {
+  const { locale, dayLabel, number } = useLocale();
   const { theme } = useFitTheme();
   const [date, select] = useState(null);
   const day = days.find((item) => item.date === date) || days.at(-1);
@@ -270,7 +280,11 @@ export function ActivityHeatmap({ days }) {
   return (
     <View style={{ gap: 10 }}>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
-        {['L', 'M', 'M', 'J', 'V', 'S', 'D'].map((letter, i) => (
+        {Array.from({ length: 7 }, (_, i) =>
+          new Intl.DateTimeFormat(locale, { weekday: 'narrow', timeZone: 'UTC' }).format(
+            new Date(Date.UTC(2024, 0, 1 + i)),
+          ),
+        ).map((letter, i) => (
           <T key={i} kind="small" color="muted" style={{ width: '14.28%', textAlign: 'center' }}>
             {letter}
           </T>
@@ -296,7 +310,7 @@ export function ActivityHeatmap({ days }) {
               }}
             >
               <T kind="label" style={{ textAlign: 'center' }}>
-                {item.date.slice(-2)}
+                {number(item.date.slice(-2))}
               </T>
             </View>
           </Pressable>
@@ -308,6 +322,7 @@ export function ActivityHeatmap({ days }) {
 }
 
 export function WeightChart({ entries }) {
+  const { t, dayLabel, number } = useLocale();
   const { theme } = useFitTheme();
   const [active, select] = useState(null);
   const [width, setWidth] = useState(320);
@@ -315,7 +330,7 @@ export function WeightChart({ entries }) {
   if (sorted.length < 2)
     return (
       <T color="muted" kind="small">
-        Deux mesures sont nécessaires pour afficher une évolution.
+        {t('Deux mesures sont nécessaires pour afficher une évolution.')}
       </T>
     );
   const values = sorted.map((item) => Number(item.weight_kg));
@@ -351,7 +366,7 @@ export function WeightChart({ entries }) {
         </Svg>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Sélectionner une mesure"
+          accessibilityLabel={t('Sélectionner une mesure')}
           style={{ position: 'absolute', top: 0, left: 0, bottom: 0, right: 0 }}
           onPress={(event) => {
             const x = ((event.nativeEvent.locationX ?? event.nativeEvent.offsetX ?? 0) * 320) / width;
@@ -364,7 +379,7 @@ export function WeightChart({ entries }) {
         />
       </View>
       <T kind="label">
-        {dayLabel(selected.date)} · {number(selected.weight_kg, 2)} kg
+        {dayLabel(selected.date)} · {number(selected.weight_kg, 2)} {t('kg')}
       </T>
     </View>
   );
