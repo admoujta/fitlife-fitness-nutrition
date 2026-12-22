@@ -1,0 +1,21 @@
+# Historique de FitLife
+
+## 4.0.0 en validation · 22 décembre 2026
+
+### Nouveautés
+
+- Onglet Coach, fils privés, suggestions, programmes et contexte sportif facultatif. Fournisseur désactivé à l’installation.
+- Nutrition Vision avec aperçu local, analyse consentie, portions modifiables, substitution par le catalogue, confirmation et historique. Le scanner reste disponible.
+- Modèle 3D original, vue 2D, quatre démonstrations, 39 guides et favoris personnels.
+- Nuits déclarées, graphiques sur 7, 30 et 90 jours et rappel de coucher facultatif.
+- Français, anglais, arabe RTL et préférences par compte. Navigation et composants Midnight Neon actualisés.
+
+### Protection et exploitation
+
+- Révocation du renouvellement JWT, limites de requêtes et compteurs pseudonymisés. Contrôles des images et des sorties du fournisseur.
+- Quatre migrations supplémentaires et réexécution de `seed_exercises` sur la base cible. Les migrations historiques restent intactes.
+- [Rapport et limites](docs/fitlife-v4.md) · [Sécurité](docs/security.md) · [Validation isolée](docs/vercel.md).
+
+## 3.0.0 publiée · 20 décembre 2026
+
+Distribution Android et iOS de test, Web, rappels et scanner Open Food Facts. [Présentation](docs/fitlife-v3.md) · [Fichiers de la version](https://github.com/admoujta/fitlife-fitness-nutrition/releases/tag/v3.0.0).

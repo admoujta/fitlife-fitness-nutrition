@@ -1,4 +1,21 @@
-# FitLife V3 — Guide d’installation mobile
+# Installation mobile de FitLife
+
+## Préparer les essais V4
+
+Les QR et téléchargements existants correspondent à la V3. Les exports Android et iOS de V4 contiennent le code et les ressources. Ils nécessitent encore une compilation native signée pour être installés.
+
+1. Suivre le [démarrage local](../README.md#installation) puis configurer un serveur [de test HTTPS isolé](vercel.md). Garder l’IA désactivée. Pour la configuration publique Expo, renseigner uniquement l’adresse de l’API de test dans `EXPO_PUBLIC_API_URL`.
+2. Utiliser un environnement EAS de test distinct de la diffusion V3 et vérifier sa destination avant la compilation. Le profil `preview` existant peut encore viser la production V3. Prévoir un appareil dédié, car les identifiants d’application sont communs à V3 et V4.
+3. Après validation du projet, des quotas, de la signature et des certificats, les commandes ci-dessous servent à produire des builds internes avec le profil [EAS](https://docs.expo.dev/build/internal-distribution/) du dépôt. Ne pas inclure de clé IA dans la configuration mobile.
+
+```bash
+npx eas-cli@latest build --platform android --profile preview
+npx eas-cli@latest build --platform ios --profile preview
+```
+
+4. Installer l’APK sur Android et la version iOS signée sur un appareil enregistré. Vérifier les permissions caméra, galerie et notifications en cas d’accord, de refus et d’annulation. Contrôler l’aperçu sans envoi, le scanner, le changement de langue, le rappel de coucher, la restauration de session, les gestes 3D, les Safe Areas, les lecteurs d’écran et les animations réduites.
+
+## Installation de la V3 publiée
 
 [← Accueil du projet](../README.md) · [Release v3.0.0](https://github.com/admoujta/fitlife-fitness-nutrition/releases/tag/v3.0.0)
 
