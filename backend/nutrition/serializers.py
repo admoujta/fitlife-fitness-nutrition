@@ -13,6 +13,7 @@ class FoodSerializer(serializers.ModelSerializer):
 
 class MealEntrySerializer(serializers.ModelSerializer):
     consumed_at = serializers.DateTimeField(required=False)
+    source_reference = serializers.CharField(source="food.source_reference", read_only=True)
     food_name = serializers.CharField(source="food.name", read_only=True)
     food_name_fr = serializers.CharField(source="food.display_name_fr", read_only=True)
     calories = serializers.SerializerMethodField()
@@ -22,7 +23,7 @@ class MealEntrySerializer(serializers.ModelSerializer):
 
     class Meta:
         model = MealEntry
-        fields = ("id", "food", "food_name", "food_name_fr", "meal_type", "quantity_grams", "consumed_at", "calories", "protein", "carbs", "fat")
+        fields = ("id", "food", "food_name", "food_name_fr", "source_reference", "meal_type", "quantity_grams", "consumed_at", "calories", "protein", "carbs", "fat")
         read_only_fields = ("id", "food_name", "food_name_fr", "calories", "protein", "carbs", "fat")
 
     def get_fields(self):
