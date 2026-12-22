@@ -17,6 +17,12 @@ Les captures viennent de Chrome sur les exports Expo Web. Les accueils montrent 
 
 [Arabe](screenshots/v4/arabe-v4.png) · [Sommeil en anglais](screenshots/v4/sleep-en.png) · [Vision en arabe](screenshots/v4/vision-ar.png) · [Grand écran](screenshots/v4/bureau-v4.png)
 
+## Mise à jour Gemini
+
+Le [second fournisseur IA](ai.md#google-gemini-en-démonstration-locale) est réservé à une démonstration locale pour adultes, sans profil, texte libre ou photo du membre. Les parcours personnalisés et la caméra décrits ci-dessous restent ceux d’OpenAI. Le fournisseur est sélectionné sur le serveur, sans basculement automatique. Aucune migration supplémentaire.
+
+Le test réel du 22 décembre a renvoyé trois statuts 201. Deux séances proposées en français ont été ramenées à une seule en anglais. Une photo publique de pomme a été reconnue en arabe. Aucune inscription automatique au journal. Les scénarios Chrome avec Gemini simulé ont réussi dans les trois langues, y compris le contrôle RTL. Le scénario OpenAI simulé a également réussi.
+
 ## Parcours livrés et limites
 
 | Parcours | Fonctionnement | Limite de validation |
@@ -58,17 +64,17 @@ Les migrations ont été exercées sur base neuve et sur une base V3 reconstruit
 
 | Contrôle local | Résultat et périmètre |
 | --- | --- |
-| Django et PostgreSQL | 123 tests réussis. Comptes, droits, isolation, migrations, nutrition, progression, rappels, entraînement, sécurité et IA. |
-| JavaScript sous Node 26 | 68 tests réussis sans omission. Sessions concurrentes, erreurs réseau, refus et annulation de caméra simulés, fichiers, rappels, traduction et 3D. |
+| Django et PostgreSQL | 129 tests réussis. Comptes, droits, isolation, migrations, nutrition, progression, rappels, entraînement, sécurité et IA. |
+| JavaScript sous Node 26 | 71 tests réussis sans omission. Sessions concurrentes, erreurs réseau, refus et annulation de caméra simulés, fichiers, rappels, traduction et 3D. |
 | TypeScript et ESLint | `npx tsc --noEmit` et `npx expo lint --no-cache` réussis. Le périmètre strict de [tsconfig.json](../tsconfig.json) couvre les services JavaScript. |
 | Expo Doctor | 20 contrôles réussis sur 20. |
-| Chrome et Django local | [27 écrans ou états × 3 langues × 3 thèmes](i18n.md) donnent 243 passages réussis. Trois formats répartis sur les combinaisons, de 360 × 800 à 1 280 × 820. Aucun débordement horizontal détecté dans les zones contrôlées. |
+| Chrome et Django local avant Gemini | [27 écrans ou états × 3 langues × 3 thèmes](i18n.md) donnent 243 passages réussis. Trois formats répartis sur les combinaisons, de 360 × 800 à 1 280 × 820. Aucun débordement horizontal détecté dans les zones contrôlées. |
 | Chrome et IA simulée | [Scénario reproductible](ai.md#parcours-de-validation-web-sans-frais) réussi avec consentement, absence de clé, indisponibilité, quota, délai, reprise, historique et confirmation de deux aliments corrigés. |
 | Performance 3D | Sur 360 projections Node après chauffe, médiane de 0,288 ms et 95e centile de 0,493 ms. Le test exclut React et le rendu SVG. [Protocole et limites](fitness-v4.md#validation-et-limites). |
 | Construction | Exports Expo Web, Android et iOS réussis. Paquets Hermes d’environ 3,6 Mo par plateforme mobile. Construction Pages réussie après installation npm isolée. |
 | Dépendances et secrets | [Revue OWASP](security.md), aucune alerte sur les versions Python analysées, 15 entrées npm transitives ouvertes et [rotation historique à confirmer](secrets.md). |
 
-**Coûts** — Zéro appel IA externe pendant la validation. L’adaptateur optionnel cible GPT-5.4 mini. Aux [tarifs standard consultés](https://developers.openai.com/api/docs/models/gpt-5.4-mini), un million de jetons d’entrée hors cache coûte 0,75 USD et un million de jetons de sortie 4,50 USD. Les images consomment des jetons d’entrée. Le [guide IA](ai.md) précise les limites, la conservation et les conditions à réexaminer avant toute activation.
+**Coûts** — Trois appels réels Gemini sur un projet Free Tier confirmé, sans activation de facturation. L’adaptateur OpenAI optionnel cible GPT-5.4 mini. Aux [tarifs standard consultés](https://developers.openai.com/api/docs/models/gpt-5.4-mini), un million de jetons d’entrée hors cache coûte 0,75 USD et un million de jetons de sortie 4,50 USD. Les images consomment des jetons d’entrée. Le [guide IA](ai.md) précise les limites, la conservation et les conditions à réexaminer avant toute activation.
 
 ## Validation à reproduire
 
@@ -76,7 +82,7 @@ Les migrations ont été exercées sur base neuve et sur une base V3 reconstruit
 2. Avec un compte fictif, choisir l’arabe puis relancer la session. Enregistrer une nuit de 23 h 15 à 7 h, vérifier 465 minutes et comparer les trois périodes. Vérifier la protection contre le remplacement involontaire d’une nuit.
 3. Faire pivoter la silhouette, sélectionner un muscle, basculer en 2D, ajouter un favori puis créer une séance. Enregistrer une série, terminer la séance et retrouver son bilan. Vérifier les menus et le journal avec un second compte.
 4. Ouvrir Coach et Vision sans clé, vérifier le message explicite et l’absence d’ajout automatique. Pour tester les réponses et la correction, utiliser uniquement le scénario local simulé.
-5. Avant diffusion, confirmer la rotation des secrets, traiter les alertes de dépendances, tester la [préproduction isolée](vercel.md) et les [appareils physiques](installation-mobile.md). Prévoir une revue du traitement des données et du budget avant tout essai IA réel.
+5. Avant diffusion, confirmer la rotation des secrets, traiter les alertes de dépendances, tester la [préproduction isolée](vercel.md) et les [appareils physiques](installation-mobile.md). Prévoir une revue du traitement des données et du budget avant tout élargissement de la démo.
 
 ## Historique de réalisation
 

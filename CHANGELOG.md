@@ -2,6 +2,12 @@
 
 ## 4.0.0 en validation · 22 décembre 2026
 
+### Démonstration Google Gemini
+
+- Ajout de Gemini 3.1 Flash-Lite à côté d’OpenAI. Démonstration locale pour adultes avec cinq questions guidées et une photo publique.
+- Consentement distinct pour Google dans les trois langues. Le serveur exclut le profil, les messages libres et les photos privées. Aucune migration supplémentaire.
+- [Validation réelle et limites](docs/ai.md#résultats-et-reproduction), scénarios Chrome et tests automatisés.
+
 ### Nouveautés
 
 - Onglet Coach, fils privés, suggestions, programmes et contexte sportif facultatif. Fournisseur désactivé à l’installation.

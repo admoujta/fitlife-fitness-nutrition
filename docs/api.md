@@ -29,11 +29,12 @@ Ces routes sont disponibles après migration du backend V4. Le JWT d’accès es
 | `GET, POST /api/ai/conversations/` | Liste ou création d’un fil. |
 | `DELETE /api/ai/conversations/{id}/` | Suppression du fil et de ses messages. |
 | `GET, POST /api/ai/conversations/{id}/messages/` | Lecture ou envoi avec consentement et contexte sportif optionnel. |
+| `GET /api/ai/vision/sample/` | JPEG public de démonstration pour Gemini local uniquement. |
 | `GET, POST /api/ai/vision/` | Historique ou analyse d’un JPEG après consentement. |
 | `DELETE /api/ai/vision/{id}/` | Suppression de l’analyse. |
 | `POST /api/ai/vision/{id}/confirm/` | Confirmation atomique des lignes corrigées, 201. Une seconde confirmation renvoie 409. |
 
-Voir les [schémas, limites, pagination et erreurs IA](ai.md#contrat-http) et les [champs des guides sportifs](fitness-v4.md#api-et-migration). Le journal expose en lecture seule la provenance `source_reference` des aliments. Le préfixe `ai:` désigne une estimation.
+Le mode Gemini accepte uniquement les [questions et photo de démonstration avec consentement Google](ai.md#contrat-de-démonstration). Voir les [schémas, limites, pagination et erreurs IA](ai.md#contrat-http) et les [champs des guides sportifs](fitness-v4.md#api-et-migration). Le journal expose en lecture seule la provenance `source_reference` des aliments. Le préfixe `ai:` désigne une estimation.
 
 ### Exemple de nuit déclarée
 

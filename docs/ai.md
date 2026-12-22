@@ -2,14 +2,48 @@
 
 ## Activer le service
 
-L’IA est désactivée à l’installation. Les historiques, leur suppression et la confirmation d’une analyse existante restent disponibles quand le fournisseur est hors ligne. Aucun achat, abonnement ou appel facturé n’a été effectué pendant la validation V4.
+L’IA est désactivée à l’installation. Les historiques, leur suppression et la confirmation d’une analyse existante restent disponibles quand le fournisseur est hors ligne. La validation V4 a utilisé trois requêtes Gemini sur un projet Free Tier confirmé sans facturation liée. Aucun achat, abonnement ou appel OpenAI réel.
 
 1. Préparer le [backend Django](../backend/README.md) avec `backend/requirements.txt`. La migration additive `intelligence.0001_initial` crée les tables des conversations, messages, analyses et compteurs de requêtes. Appliquer les migrations sur la base de développement et lancer `python manage.py seed_exercises` depuis `backend/`. Les programmes utilisent les exercices présents dans le catalogue.
-2. Laisser `FITLIFE_AI_PROVIDER=disabled` et `FITLIFE_AI_KEY` vide pour une validation sans frais. Après accord explicite sur le budget et le traitement des données, le responsable peut sélectionner `openai` et fournir une clé d’API de projet à portée minimale dans le gestionnaire de secrets du **backend uniquement**. En local, utiliser le fichier ignoré `backend/.env`. Éviter les journaux, commandes contenant la clé, variables Expo et fichiers suivis. Voir [la procédure de rotation](secrets.md).
+2. Laisser `FITLIFE_AI_PROVIDER=disabled` et `FITLIFE_AI_KEY` vide pour les simulations. Pour la démonstration locale Google, suivre la section Gemini. Après accord explicite sur le budget et le traitement des données, le responsable peut sélectionner `openai` et fournir une clé d’API de projet à portée minimale dans le gestionnaire de secrets du **backend uniquement**. En local, utiliser le fichier ignoré `backend/.env`. Éviter les journaux, commandes contenant la clé, variables Expo et fichiers suivis. Voir [la procédure de rotation](secrets.md).
 3. Redémarrer le backend concerné et ouvrir FitLife AI avec un compte de test. L’état `configured` indique la présence d’une configuration reconnue. Seule une requête autorisée vérifie l’accès effectif au modèle. Une clé refusée renvoie une erreur explicite, sans enregistrer de réponse. Pour désactiver les nouveaux appels, remettre le fournisseur à `disabled` et redémarrer le backend.
-4. Pour un autre fournisseur, implémenter `name` et `generate(instructions=…, data=…, schema=…, image=…)` dans un adaptateur enregistré dans [providers.py](../backend/intelligence/providers.py). Fixer l’hôte HTTPS côté serveur et garder le même contrat JSON. Revoir les coûts, les conditions, la notice et le consentement client en cas de changement du destinataire des données.
+4. Pour un autre fournisseur, implémenter `name`, `demo` et `generate(instructions=…, data=…, schema=…, image=…)` dans un adaptateur enregistré dans [providers.py](../backend/intelligence/providers.py). Fixer l’hôte HTTPS côté serveur et garder le même contrat JSON. Revoir les coûts, les conditions, la notice et le consentement client en cas de changement du destinataire des données.
 
-## Coûts et conditions consultés le 21 décembre 2026
+## Google Gemini en démonstration locale
+
+Le modèle fixé côté Django est [Gemini 3.1 Flash-Lite](https://ai.google.dev/gemini-api/docs/models/gemini-3.1-flash-lite). Il accepte texte et image. Le [tarif standard consulté](https://ai.google.dev/gemini-api/docs/pricing#gemini-3.1-flash-lite) indique l’entrée et la sortie gratuites sur le Free Tier. Le même modèle peut coûter de l’argent sur un projet payant. Avant tout essai, vérifier dans [AI Studio](https://aistudio.google.com/projects) le projet associé à la clé et l’absence de facturation liée. Les [plafonds effectifs](https://ai.google.dev/gemini-api/docs/rate-limits) dépendent du projet et peuvent changer. FitLife ne peut pas vérifier le niveau de facturation à partir de la clé seule et ne modifie jamais la facturation.
+
+Les [conditions Google](https://ai.google.dev/gemini-api/terms) limitent cette démonstration de développement à des adultes de 18 ans ou plus dans une [région admise](https://ai.google.dev/gemini-api/docs/available-regions), dont le Maroc. Ne pas proposer cette démo gratuite aux utilisateurs de l’EEE, du Royaume-Uni ou de Suisse, ni dans un service susceptible d’être utilisé par des mineurs. L’attestation dans l’interface repose sur la déclaration de la personne. FitLife ne contrôle pas son âge ou sa localisation. Google peut utiliser les entrées et sorties gratuites pour améliorer ses produits et les faire examiner par des humains. Ne transmettre aucune information personnelle, sensible ou confidentielle.
+
+### Configuration
+
+Dans le fichier ignoré `backend/.env` du poste local, conserver `DEBUG=True`, utiliser une base de développement et définir `FITLIFE_AI_PROVIDER=gemini`. Fournir uniquement dans `FITLIFE_AI_KEY` la clé du projet gratuit. Ne jamais la copier dans un terminal, une variable Expo ou la PR. Relancer le serveur local et ouvrir Coach ou Nutrition puis Vision avec un compte fictif. Le statut doit indiquer **Google Gemini**. Les environnements avec `DEBUG=False` refusent ce fournisseur. Un seul fournisseur est sélectionné à la fois et aucun échec ne déclenche de basculement vers OpenAI. Revenir à `disabled` pour arrêter les appels.
+
+### Limites imposées par le serveur
+
+- Le Coach propose cinq questions guidées en français, anglais et arabe. L’application envoie un identifiant. Django reconstruit la question et les précédentes questions autorisées parmi les six derniers messages. Seuls des textes de référence et les noms des mouvements du catalogue de référence peuvent partir. Aucun titre, identifiant de compte, profil sportif, texte libre ou ancienne réponse ne part vers Google. Une relance reprend les intentions des questions précédentes. Elle ne reproduit pas nécessairement les exercices exacts d’une réponse antérieure.
+- Vision propose une photo publique, consultable avant accord. Django fournit et analyse la même copie réencodée sans métadonnées. Les clés `image`, `content` et `share_context` sont interdites dans les requêtes Gemini. Les résultats restent modifiables et leur ajout au journal exige toujours une confirmation. Aucune correction du membre ne repart chez Google.
+- Photo [Red Apple](https://commons.wikimedia.org/wiki/File:Red_Apple.jpg) d’Abhijit Tembhekar, [CC BY 2.0](https://creativecommons.org/licenses/by/2.0/). La [miniature Wikimedia](../backend/intelligence/red-apple.jpg) de 960 × 870 pixels est redimensionnée par rapport à l’original puis recompressée par FitLife lors du chargement. Sa licence propre s’applique.
+- Chaque envoi requiert le consentement Google et l’attestation de majorité. Le serveur utilise `generateContent` en HTTPS, une clé en en-tête, une [sortie JSON structurée](https://ai.google.dev/gemini-api/docs/generate-content/structured-output) et les mêmes validations métier que pour OpenAI. Les quotas FitLife restent partagés entre fournisseurs. Le serveur respecte le délai numérique `Retry-After` d’un refus 429, borné entre 1 et 86 400 secondes, avec 60 secondes par défaut. Il n’effectue aucune relance automatique.
+
+### Contrat de démonstration
+
+Les routes exigent un JWT. Les requêtes de génération comportent les booléens stricts `consent` et `google_demo`. Une demande destinée à l’autre fournisseur est rejetée avant tout appel externe.
+
+| Requête sous `/api/ai/` | Corps ou résultat |
+| --- | --- |
+| `GET status/` | `demo: true`, fournisseur, quota et questions localisées indexées par `plan`, `short`, `weights`, `recovery` et `habits`. |
+| `POST conversations/{id}/messages/` | `{"prompt":"plan","language":"fr","consent":true,"google_demo":true}` |
+| `GET vision/sample/` | Champ `image` contenant le JPEG public en Base64. Aucun appel à Google. |
+| `POST vision/` | `{"sample":"apple","language":"ar","consent":true,"google_demo":true}` |
+
+### Résultats et reproduction
+
+Le 22 décembre 2026, le [test réel volontaire](../scripts/check-gemini-live.py) a exercé les routes JWT sur une base locale temporaire. Trois réponses HTTP 201 ont passé la validation. Le Coach a proposé deux séances en français, puis une seule après relance en anglais. Vision a identifié la pomme en arabe. Aucune entrée de repas créée. Cet échantillon ne mesure ni la fiabilité générale du modèle ni l’exactitude nutritionnelle.
+
+Pour le reproduire seulement après confirmation du Free Tier, utiliser la configuration locale ci-dessus. Charger dans le processus une `DATABASE_URL` locale sur `127.0.0.1` avec droit de création de bases, puis lancer `backend/.venv/bin/python scripts/check-gemini-live.py --free-tier-confirmed` depuis la racine. Le script crée une base jetable, effectue au plus trois appels espacés de quinze secondes et efface la base. Les tests habituels restent simulés.
+
+## OpenAI · Coûts et conditions consultés le 21 décembre 2026
 
 L’adaptateur utilise l’API Chat Completions et le modèle **GPT-5.4 mini** pour l’entrée texte et image, avec une sortie JSON contrainte. Selon la [fiche du modèle](https://developers.openai.com/api/docs/models/gpt-5.4-mini), le niveau gratuit ne donne pas accès au modèle. Le niveau Build affiche 5 000 requêtes et 2 millions de jetons par minute. Les plafonds propres au projet, ses crédits, sa région et son éligibilité doivent être vérifiés dans son tableau de bord avant activation.
 
@@ -23,7 +57,7 @@ Une demande de 2 000 jetons en entrée sans cache et 400 en sortie coûterait en
 
 Les [conditions du service API](https://openai.com/policies/services-agreement/) couvrent l’intégration dans une application et le traitement des données personnelles. Ne pas transmettre de données médicales protégées sans vérifier l’éligibilité du service et les accords requis. Le [règlement d’utilisation](https://openai.com/policies/usage-policies/) encadre notamment les conseils réservés à des professionnels et les comportements alimentaires dangereux. Garder le produit dans le domaine du bien-être général.
 
-## Trajet des données et consentement
+## OpenAI · Trajet des données et consentement
 
 ```mermaid
 sequenceDiagram
@@ -54,7 +88,7 @@ sequenceDiagram
 
 ## Contrat HTTP
 
-Toutes les routes sont relatives à `/api/ai/` et exigent un JWT d’accès. Les écritures acceptent du JSON. Le champ `language` vaut `fr`, `en` ou `ar`. Les indicateurs de consentement et de confirmation doivent être le booléen JSON `true`.
+Le tableau décrit les routes communes et les corps de génération OpenAI. Pour Gemini, utiliser le contrat de démonstration ci-dessus. Toutes les routes sont relatives à `/api/ai/` et exigent un JWT d’accès. Les écritures acceptent du JSON. Le champ `language` vaut `fr`, `en` ou `ar`. Les indicateurs de consentement et de confirmation doivent être le booléen JSON `true`.
 
 | Route | Contrat |
 | --- | --- |
@@ -86,6 +120,9 @@ Installer Chrome et rendre Playwright disponible dans un dossier de test externe
 ```bash
 EXPO_NO_DOTENV=1 EXPO_PUBLIC_API_URL=https://local.example/api/ npx expo export --platform web --output-dir /tmp/fitlife-ai-web
 NODE_PATH=/chemin/qa/node_modules node scripts/check-ai.mjs /tmp/fitlife-ai-web
+for language in fr en ar; do
+  NODE_PATH=/chemin/qa/node_modules node scripts/check-ai.mjs /tmp/fitlife-ai-web --gemini "$language"
+done
 ```
 
 [Le test](../scripts/check-ai.mjs) intercepte l’origine de test dans Chrome. Le [serveur temporaire](../scripts/ai_web_server.py) crée une base aléatoire, simule le transport HTTPS du fournisseur et détruit sa base en fin de parcours. Le premier état vérifie l’absence de fournisseur. Les suivants contrôlent consentement, délai, reprise, panne, quota, historique et ajout de deux aliments. Le sélecteur reçoit une icône du dépôt. Ce scénario ne mesure ni la caméra d’un téléphone ni l’exactitude d’une estimation.

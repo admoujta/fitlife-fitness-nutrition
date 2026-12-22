@@ -16,7 +16,7 @@ Application multiplateforme de suivi sportif et nutritionnel
 ![Expo](https://img.shields.io/badge/Expo-SDK%2058-090B14?style=flat-square&logo=expo)
 ![Django](https://img.shields.io/badge/Django-5.2-092E20?style=flat-square&logo=django)
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-17-4169E1?style=flat-square&logo=postgresql&logoColor=white)
-![Tests](https://img.shields.io/badge/Tests-191%20valid%C3%A9s-16A34A?style=flat-square)
+![Tests](https://img.shields.io/badge/Tests-200%20valid%C3%A9s-16A34A?style=flat-square)
 [![API](https://img.shields.io/badge/API-Health%20check-090B14?style=flat-square&logo=vercel)](https://fitlife-v3-api.vercel.app/api/health/)
 
 **V4** · [Bilan et galerie avant/après](docs/fitlife-v4.md) · [Installation locale](#installation) · [Changements](CHANGELOG.md)
@@ -39,7 +39,7 @@ Application multiplateforme de suivi sportif et nutritionnel
 | :---: | :---: | :---: | :---: |
 | <img src="docs/screenshots/v4/accueil-v4.png" alt="Accueil V4" width="200"> | <img src="docs/screenshots/v4/sommeil-v4.png" alt="Journal de sommeil" width="200"> | <img src="docs/screenshots/v4/fitness-3d.png" alt="Sélection d’un muscle" width="200"> | <img src="docs/screenshots/v4/arabe-v4.png" alt="Lecture de droite à gauche" width="200"> |
 
-Captures Chrome avec données de test. La fiche 3D utilise une API simulée. La V4 propose six onglets, huit rappels, trois langues et les thèmes clair, sombre ou automatique. Le Coach et Vision sont désactivés par défaut. Les tests de ces modules utilisent un transport simulé, sans facturation.
+Captures Chrome avec données de test. La fiche 3D utilise une API simulée. La V4 propose six onglets, huit rappels, trois langues et les thèmes clair, sombre ou automatique. Le Coach et Vision sont désactivés par défaut. La [démo locale Gemini](docs/ai.md#google-gemini-en-démonstration-locale) utilise cinq questions fictives et une photo publique. L’adaptateur OpenAI reste disponible séparément.
 
 [Coach et Vision](docs/ai.md) · [Moteur 3D](docs/fitness-v4.md) · [Langues et RTL](docs/i18n.md) · [Sécurité](docs/security.md) · [API](docs/api.md)
 
@@ -302,7 +302,7 @@ Le [guide Vercel et Neon](docs/vercel.md) décrit le déploiement de production.
 
 ## Vérifications
 
-**V4 en local** · 123 tests Django, 68 tests JavaScript et 243 vérifications d’états Web ont réussi. TypeScript sur les services, ESLint, Expo Doctor et les exports des trois plateformes ont réussi. Les essais sur appareils physiques et avec un fournisseur actif restent à faire. [Périmètre et limites](docs/fitlife-v4.md).
+**V4 en local** · 129 tests Django et 71 tests JavaScript réussis. La matrice initiale couvre 243 états Web. TypeScript sur les services, ESLint, Expo Doctor et les exports des trois plateformes ont réussi. Trois requêtes réelles Gemini Free Tier et les parcours simulés Chrome ont réussi. Les essais sur appareils physiques restent à faire. [Périmètre et limites](docs/fitlife-v4.md).
 
 <details>
 <summary>Historique des validations V3</summary>
