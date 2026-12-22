@@ -14,6 +14,7 @@ from pathlib import Path
 import certifi
 import environ
 from django.core.exceptions import ImproperlyConfigured
+from corsheaders.defaults import default_headers
 
 
 # ============================================================
@@ -96,6 +97,7 @@ INSTALLED_APPS = [
 
     # FitLife
     "core",
+    "intelligence",
     "accounts.apps.AccountsConfig",
     "nutrition.apps.NutritionConfig",
     "workouts.apps.WorkoutsConfig",
@@ -112,6 +114,7 @@ MIDDLEWARE = [
 
     # CORS — Expo Web / React Native Web
     "corsheaders.middleware.CorsMiddleware",
+    "core.security.ApiProtection",
     "whitenoise.middleware.WhiteNoiseMiddleware",
 
     "django.contrib.sessions.middleware.SessionMiddleware",
@@ -129,6 +132,7 @@ CORS_ALLOWED_ORIGINS = [
     "http://127.0.0.1:8081",
 ] if DEBUG else ["https://admoujta.github.io"]
 
+CORS_ALLOW_HEADERS = (*default_headers, "if-none-match")
 CORS_ALLOW_ALL_ORIGINS = False
 CSRF_TRUSTED_ORIGINS = [] if DEBUG else ["https://admoujta.github.io"]
 
@@ -265,7 +269,12 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 # 11. DJANGO REST FRAMEWORK
 # ============================================================
 
+VERCEL_EDGE = on_vercel
+DATA_UPLOAD_MAX_MEMORY_SIZE = 2100000
 REST_FRAMEWORK = {
+    "DEFAULT_THROTTLE_CLASSES": ["rest_framework.throttling.UserRateThrottle"],
+    "DEFAULT_THROTTLE_RATES": {"user": "600/min"},
+    "NUM_PROXIES": 1 if on_vercel else 0,
     "DEFAULT_RENDERER_CLASSES": [
         "rest_framework.renderers.JSONRenderer",
     ],
