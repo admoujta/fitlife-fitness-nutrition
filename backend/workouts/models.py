@@ -86,3 +86,31 @@ class WorkoutSet(models.Model):
 
     def __str__(self):
         return f"{self.exercise.name} · set {self.set_number}"
+
+
+class ExerciseGuide(models.Model):
+    """Map a reference exercise to the locally bundled articulated model."""
+
+    class Level(models.TextChoices):
+        BEGINNER = "beginner", "Beginner"
+        INTERMEDIATE = "intermediate", "Intermediate"
+        ADVANCED = "advanced", "Advanced"
+
+    exercise = models.OneToOneField(Exercise, on_delete=models.CASCADE, related_name="guide")
+    difficulty = models.CharField(max_length=12, choices=Level.choices)
+    mistake_fr = models.CharField(max_length=180)
+    # Optional animation identifiers refer only to built-in poses, never remote scripts.
+    motion = models.CharField(max_length=20, blank=True, choices=[
+        ("curl", "Curl"), ("lateral_raise", "Lateral raise"), ("front_raise", "Front raise"),
+    ])
+    secondary_groups = models.JSONField(default=list)
+
+
+class ExerciseFavorite(models.Model):
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    exercise = models.ForeignKey(Exercise, on_delete=models.CASCADE)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["user", "exercise"], name="unique_user_exercise_favorite"),
+        ]

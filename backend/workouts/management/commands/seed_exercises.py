@@ -1,6 +1,7 @@
 from django.core.management.base import BaseCommand
 
-from workouts.models import Exercise
+from workouts.guides import GUIDES
+from workouts.models import Exercise, ExerciseGuide
 
 
 # Standard movements; original French descriptions. The reference catalogue
@@ -59,6 +60,7 @@ class Command(BaseCommand):
                     "description_fr": description, "muscle_group": muscle_group, "equipment": equipment},
             )
             created += new
+            ExerciseGuide.objects.get_or_create(exercise=exercise, defaults=GUIDES[name])
             Exercise.objects.filter(pk=exercise.pk, display_name_fr="").update(display_name_fr=french)
             Exercise.objects.filter(pk=exercise.pk, description_fr="").update(description_fr=description)
         self.stdout.write(self.style.SUCCESS(f"Created {created} exercises from {len(EXERCISES)} reference movements."))

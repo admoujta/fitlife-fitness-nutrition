@@ -3,13 +3,25 @@ from collections.abc import Mapping
 from django.utils import timezone
 from rest_framework import serializers
 
-from .models import Exercise, WorkoutSession, WorkoutSet
+from .models import Exercise, ExerciseGuide, WorkoutSession, WorkoutSet
+
+
+class ExerciseGuideSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = ExerciseGuide
+        fields = ("difficulty", "mistake_fr", "secondary_groups", "motion")
+        read_only_fields = fields
 
 
 class ExerciseSerializer(serializers.ModelSerializer):
+    guide = ExerciseGuideSerializer(read_only=True, allow_null=True)
+    is_favorite = serializers.BooleanField(read_only=True)
+
+
     class Meta:
         model = Exercise
-        fields = ("id", "name", "display_name_fr", "description", "description_fr", "muscle_group", "equipment", "created_at")
+        fields = ("id", "name", "display_name_fr", "description", "description_fr", "muscle_group", "equipment",
+                  "created_at", "guide", "is_favorite")
         read_only_fields = fields
 
 

@@ -1,7 +1,7 @@
 from datetime import datetime, time, timedelta, timezone as datetime_timezone
 
 from django.db import transaction
-from django.db.models import Count, DurationField, ExpressionWrapper, F, Max, Sum
+from django.db.models import Count, DurationField, Exists, ExpressionWrapper, F, Max, OuterRef, Sum
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework import filters, generics, permissions, status
@@ -11,7 +11,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework_simplejwt.authentication import JWTAuthentication
 
-from .models import Exercise, WorkoutSession, WorkoutSet
+from .models import Exercise, ExerciseFavorite, WorkoutSession, WorkoutSet
 from .serializers import ExerciseSerializer, WorkoutSessionSerializer, WorkoutSetSerializer
 
 
@@ -24,9 +24,15 @@ class WorkoutAPIViewMixin:
     permission_classes = [permissions.IsAuthenticated]
 
 
-class ExerciseListView(WorkoutAPIViewMixin, generics.ListAPIView):
+class ExerciseMixin(WorkoutAPIViewMixin):
     serializer_class = ExerciseSerializer
-    queryset = Exercise.objects.all()
+
+    def get_queryset(self):
+        favorites = ExerciseFavorite.objects.filter(user=self.request.user, exercise_id=OuterRef("pk"))
+        return Exercise.objects.select_related("guide").annotate(is_favorite=Exists(favorites))
+
+
+class ExerciseListView(ExerciseMixin, generics.ListAPIView):
     filter_backends = [filters.SearchFilter]
     search_fields = ["name", "display_name_fr"]
 
@@ -43,9 +49,22 @@ class ExerciseListView(WorkoutAPIViewMixin, generics.ListAPIView):
         return queryset
 
 
-class ExerciseDetailView(WorkoutAPIViewMixin, generics.RetrieveAPIView):
-    queryset = Exercise.objects.all()
-    serializer_class = ExerciseSerializer
+class ExerciseDetailView(ExerciseMixin, generics.RetrieveAPIView):
+    pass
+
+
+class ExerciseFavoriteView(WorkoutAPIViewMixin, APIView):
+    def put(self, request, pk):
+        if request.data != {}:
+            raise ValidationError("No fields expected.")
+        exercise = get_object_or_404(Exercise, pk=pk)
+        ExerciseFavorite.objects.get_or_create(user=request.user, exercise=exercise)
+        return Response({"is_favorite": True})
+
+    def delete(self, request, pk):
+        exercise = get_object_or_404(Exercise, pk=pk)
+        ExerciseFavorite.objects.filter(user=request.user, exercise=exercise).delete()
+        return Response(status=status.HTTP_204_NO_CONTENT)
 
 
 class ExerciseHistoryView(WorkoutAPIViewMixin, APIView):
