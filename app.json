@@ -2,7 +2,7 @@
   "expo": {
     "name": "FitLife",
     "slug": "fitlife-fitness-nutrition",
-    "version": "3.0.0",
+    "version": "4.0.0",
     "orientation": "portrait",
     "icon": "./assets/brand/icon.png",
     "userInterfaceStyle": "automatic",
@@ -46,10 +46,18 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "Autoriser FitLife \u00e0 scanner les codes-barres alimentaires avec la cam\u00e9ra.",
+          "cameraPermission": "Photographiez un repas ou scannez un code-barres.",
           "recordAudioAndroid": false,
           "microphonePermission": false,
           "barcodeScannerEnabled": true
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Choisissez une photo de repas pour la pr\u00e9visualiser dans FitLife.",
+          "cameraPermission": "Photographiez un repas ou scannez un code-barres.",
+          "microphonePermission": false
         }
       ]
     ],

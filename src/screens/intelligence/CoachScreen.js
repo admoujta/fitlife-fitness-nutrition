@@ -1,0 +1,286 @@
+import React, { useRef, useState } from 'react';
+import { View } from 'react-native';
+import { router } from 'expo-router';
+import {
+  Button,
+  Card,
+  Chips,
+  Feedback,
+  IconButton,
+  Input,
+  PageIntro,
+  Screen,
+  Sheet,
+  T,
+  row,
+} from '../../components/ui';
+import { Touch } from '../../components/ui/motion';
+import { useFitTheme } from '../../context/ThemeContext';
+import { useLocale } from '../../i18n';
+import { useConfirm } from '../../components/ui/Confirm';
+import { askCoach, newThread, getMessages, forget } from '../../services/intelligenceService';
+import { AIStatus, Consent, useSpace } from './Space';
+
+const suggestions = [
+  'Comment évoluent mes séances ?',
+  'Comment récupérer après le sport ?',
+  'Comment garder une habitude régulière ?',
+];
+
+export default function CoachScreen() {
+  const { t, lang, locale, number } = useLocale();
+  const { theme } = useFitTheme();
+  const space = useSpace(false);
+  const { busy, data, refresh, run, ready } = space;
+  const confirm = useConfirm();
+  const [active, setThread] = useState(null);
+  const [messages, setMessages] = useState([]);
+  const [more, setMore] = useState(false);
+  const [text, write] = useState('');
+  const [consent, allow] = useState(false);
+  const [share, personalize] = useState(false);
+  const [history, showHistory] = useState(false);
+  const [planner, plan] = useState(false);
+  const [days, setDays] = useState(3);
+  const [gear, equip] = useState('Sans matériel');
+  const scroll = useRef(null);
+
+  function open(thread = null) {
+    showHistory(false);
+    run(async () => {
+      const rows = thread ? await getMessages(thread.id) : [];
+      setThread(thread);
+      setMessages(rows);
+      setMore(rows.length === 100);
+      allow(false);
+      personalize(false);
+      write('');
+    });
+  }
+
+  function send() {
+    if (!consent || !text.trim() || !ready || busy) return;
+    run(async () => {
+      const thread =
+        active || (await newThread(t('Conversation du {date}', { date: new Date().toLocaleString(locale) })));
+      setThread(thread);
+      try {
+        const rows = await askCoach(thread.id, text.trim(), lang, share, consent);
+        setMessages(rows);
+        setMore(rows.length === 100);
+        write('');
+        personalize(false);
+        requestAnimationFrame(() => scroll.current?.scrollToEnd({ animated: false }));
+      } finally {
+        refresh();
+      }
+    });
+  }
+
+  return (
+    <Screen compact scrollRef={scroll} refreshing={space.loading} onRefresh={refresh}>
+      <PageIntro
+        title="FitLife AI"
+        action={
+          <View style={row}>
+            <IconButton
+              disabled={busy}
+              icon="time-outline"
+              label={t('Conversations')}
+              onPress={() => showHistory(true)}
+            />
+            <IconButton
+              disabled={busy || !active}
+              icon="create-outline"
+              label={t('Nouvelle conversation')}
+              onPress={() => open()}
+            />
+          </View>
+        }
+      />
+      {!active ? (
+        <AIStatus space={space} />
+      ) : (
+        <>
+          <T color="muted" kind="label">
+            {active.title}
+          </T>
+          {more && (
+            <Button
+              label={t('Voir plus')}
+              secondary
+              busy={busy}
+              onPress={() =>
+                run(async () => {
+                  const rows = await getMessages(active.id, messages[0].id);
+                  setMessages([...rows, ...messages]);
+                  setMore(rows.length === 100);
+                })
+              }
+            />
+          )}
+          {messages.map((message) => {
+            const mine = message.role === 'user';
+            return (
+              <View
+                key={message.id}
+                style={{
+                  gap: 6,
+                  alignSelf: mine ? 'flex-end' : 'flex-start',
+                  maxWidth: '94%',
+                  backgroundColor: mine ? theme.primarySoft : theme.surface,
+                  borderRadius: 22,
+                  padding: 16,
+                }}
+              >
+                <T kind="eyebrow" color={mine ? 'primary' : 'water'}>
+                  {mine ? t('Moi') : 'FitLife AI'}
+                </T>
+                <T selectable>{message.content}</T>
+              </View>
+            );
+          })}
+          {!ready && <AIStatus space={space} />}
+        </>
+      )}
+      {!messages.length && (
+        <View style={{ gap: 8 }}>
+          <Button
+            label={t('Construire mon programme')}
+            disabled={busy}
+            onPress={() => plan(true)}
+            icon="barbell"
+            secondary
+            accent="fitness"
+          />
+          {suggestions.map((s) => (
+            <Touch
+              key={s}
+              disabled={busy}
+              onPress={() => write(t(s))}
+              style={{
+                paddingVertical: 10,
+                paddingHorizontal: 14,
+                borderRadius: 14,
+                borderWidth: 1,
+                borderColor: theme.border,
+              }}
+            >
+              <T kind="label">{t(s)}</T>
+            </Touch>
+          ))}
+        </View>
+      )}
+      <Card>
+        <Input
+          accessibilityLabel={t('Message')}
+          multiline
+          placeholder={t('Écris au coach…')}
+          maxLength={1000}
+          editable={!busy}
+          value={text}
+          onChangeText={write}
+        />
+        <Consent
+          value={share}
+          disabled={busy}
+          change={personalize}
+          label={t('Partager mon niveau, mes objectifs et mon activité sportive pour cette réponse')}
+        />
+        <Consent
+          value={consent}
+          disabled={busy}
+          change={allow}
+          label={t(
+            'Autoriser OpenAI à traiter mes messages et les six derniers échanges de cette conversation',
+          )}
+        />
+        <T kind="small" color="muted">
+          {t(
+            'Historique enregistré dans FitLife. OpenAI peut conserver les données jusqu’à 30 jours, sauf exception. Évite les données sensibles. Aucun diagnostic médical.',
+          )}
+        </T>
+        <Feedback message={space.issue} error />
+        <Button
+          busy={busy}
+          disabled={!ready || !text.trim() || !consent}
+          icon="send"
+          label={t('Envoyer')}
+          onPress={send}
+        />
+      </Card>
+      <Button
+        secondary
+        label={t('Ouvrir mes séances')}
+        icon="barbell-outline"
+        onPress={() => router.navigate('/fitness')}
+      />
+      <Sheet visible={planner} title={t('Construire mon programme')} onClose={() => plan(false)}>
+        <T kind="label">{t('Séances par semaine')}</T>
+        <Chips
+          values={[1, 2, 3, 4].map((value) => ({ value, label: number(value) }))}
+          value={days}
+          onChange={setDays}
+        />
+        <Chips
+          values={['Sans matériel', 'Haltères', 'Salle de sport'].map((value) => ({
+            value,
+            label: t(value),
+          }))}
+          value={gear}
+          onChange={equip}
+        />
+        <Button
+          label={t('Préparer la question')}
+          onPress={() => {
+            write(
+              t('Propose un programme de {n} séances par semaine. Matériel choisi · {gear}.', {
+                n: number(days),
+                gear: t(gear),
+              }),
+            );
+            plan(false);
+          }}
+        />
+      </Sheet>
+      <Sheet visible={history} title={t('Conversations')} onClose={() => showHistory(false)}>
+        {!data?.history.length && <T color="muted">{t('Aucune conversation enregistrée.')}</T>}
+        {data?.history.map((thread) => (
+          <View key={thread.id} style={row}>
+            <Touch style={{ flex: 1 }} onPress={() => open(thread)}>
+              <T kind="label">{thread.title}</T>
+              <T kind="small" color="muted">
+                {new Date(thread.updated_at).toLocaleDateString(locale)}
+              </T>
+            </Touch>
+            <IconButton
+              icon="trash-outline"
+              label={t('Supprimer')}
+              onPress={() => {
+                showHistory(false);
+                confirm(
+                  t('Supprimer la conversation ?'),
+                  thread.title,
+                  t('Supprimer'),
+                  () =>
+                    run(async () => {
+                      await forget(thread.id, false);
+                      if (active?.id === thread.id) {
+                        setThread(null);
+                        setMessages([]);
+                        allow(false);
+                        personalize(false);
+                        write('');
+                      }
+                      refresh();
+                    }),
+                  true,
+                );
+              }}
+            />
+          </View>
+        ))}
+      </Sheet>
+    </Screen>
+  );
+}
