@@ -30,3 +30,14 @@ export const analyze = async (image, language, consent) =>
 /** @param {number} id @param {string} meal_type @param {Array<object>} items */
 export const logAnalysis = async (id, meal_type, items) =>
   (await api.post(vision + id + '/confirm/', { confirm: true, meal_type, items })).data;
+
+export const getDemoPhoto = async () => (await api.get(vision + 'sample/')).data.image;
+
+/** @param {number} id @param {string} prompt @param {string} language @param {boolean} consent */
+export const demoCoach = async (id, prompt, language, consent) =>
+  (await api.post(threads + id + '/messages/', { prompt, language, consent, google_demo: consent }, deadline))
+    .data;
+
+/** @param {string} language @param {boolean} consent */
+export const demoVision = async (language, consent) =>
+  (await api.post(vision, { sample: 'apple', language, consent, google_demo: consent }, deadline)).data;

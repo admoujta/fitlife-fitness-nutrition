@@ -1,4 +1,28 @@
 export default {
+  'Démo gratuite · Google Gemini': ['Free demo · Google Gemini', 'عرض مجاني · Google Gemini'],
+  'Choisis une question fictive. Seules les questions prédéfinies sont transmises, sans profil sportif.': [
+    'Choose a fictional question. Only preset questions are shared, without your fitness profile.',
+    'اختر سؤالًا افتراضيًا. تُرسل الأسئلة المحددة مسبقًا فقط دون ملفك الرياضي.',
+  ],
+  'Seule la photo publique de démonstration peut être envoyée.': [
+    'Only the public sample photo can be sent.',
+    'يمكن إرسال صورة العرض العامة فقط.',
+  ],
+  'Voir la photo de démonstration': ['Preview sample photo', 'معاينة صورة العرض'],
+  'FitLife conserve les résultats. Google peut utiliser les échanges pour améliorer ses services et les faire examiner par des personnes.':
+    [
+      'FitLife saves results. Google may use exchanges to improve its services and have humans review them.',
+      'يحفظ FitLife النتائج. قد تستخدم Google المحادثات لتحسين خدماتها وقد يراجعها أشخاص.',
+    ],
+  'Je suis majeur et j’autorise Google à traiter ces questions de démonstration.': [
+    'I am 18 or older and allow Google to process these sample questions.',
+    'أبلغ 18 عامًا على الأقل وأوافق على معالجة Google لأسئلة العرض هذه.',
+  ],
+  'Je suis majeur et j’autorise Google à analyser cette photo publique.': [
+    'I am 18 or older and allow Google to analyze this public photo.',
+    'أبلغ 18 عامًا على الأقل وأوافق على تحليل Google لهذه الصورة العامة.',
+  ],
+  'Photo publique redimensionnée': ['Resized public photo', 'صورة عامة معدلة الحجم'],
   Coach: ['Coach', 'المدرب'],
   Accueil: ['Home', 'الرئيسية'],
   Sport: ['Fitness', 'رياضة'],

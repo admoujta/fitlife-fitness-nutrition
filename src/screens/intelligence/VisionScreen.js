@@ -20,6 +20,7 @@ import { useLocale } from '../../i18n';
 import { analyze, logAnalysis, forget, previousAnalyses } from '../../services/intelligenceService';
 import { searchFoods } from '../../services/nutritionService';
 import { AIStatus, Consent, useSpace } from './Space';
+import { DemoPhoto } from './GeminiDemo';
 import { selectMeal } from './mealPicker';
 import { nutrients, submission, validItem, quantity } from './photo';
 
@@ -126,7 +127,8 @@ export default function VisionScreen() {
         }}
       />
       {!current && <AIStatus space={space} photos />}
-      {!current && !photo && (
+      {!current && data?.demo && <DemoPhoto key={lang} space={space} open={open} />}
+      {!current && data && !data.demo && !photo && (
         <>
           <T color="muted">{t('Cadre uniquement ton repas. Aperçu local avant tout envoi.')}</T>
           <Button label={t('Prendre une photo')} icon="camera" disabled={busy} onPress={() => pick(true)} />
@@ -139,7 +141,7 @@ export default function VisionScreen() {
           />
         </>
       )}
-      {photo && (
+      {photo && data && !data.demo && (
         <Card>
           <Image
             accessibilityLabel={t('Aperçu local')}

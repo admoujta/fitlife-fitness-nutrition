@@ -18,7 +18,8 @@ import { Touch } from '../../components/ui/motion';
 import { useFitTheme } from '../../context/ThemeContext';
 import { useLocale } from '../../i18n';
 import { useConfirm } from '../../components/ui/Confirm';
-import { askCoach, newThread, getMessages, forget } from '../../services/intelligenceService';
+import { DemoCoach } from './GeminiDemo';
+import { askCoach, demoCoach, newThread, getMessages, forget } from '../../services/intelligenceService';
 import { AIStatus, Consent, useSpace } from './Space';
 
 const suggestions = [
@@ -58,14 +59,17 @@ export default function CoachScreen() {
     });
   }
 
-  function send() {
-    if (!consent || !text.trim() || !ready || busy) return;
+  function send(prompt, approved) {
+    if (!ready || busy) return;
+    if (data.demo ? !approved || !data.prompts[prompt] : !consent || !text.trim()) return;
     run(async () => {
       const thread =
         active || (await newThread(t('Conversation du {date}', { date: new Date().toLocaleString(locale) })));
       setThread(thread);
       try {
-        const rows = await askCoach(thread.id, text.trim(), lang, share, consent);
+        const rows = data.demo
+          ? await demoCoach(thread.id, prompt, lang, approved)
+          : await askCoach(thread.id, text.trim(), lang, share, consent);
         setMessages(rows);
         setMore(rows.length === 100);
         write('');
@@ -143,79 +147,92 @@ export default function CoachScreen() {
           {!ready && <AIStatus space={space} />}
         </>
       )}
-      {!messages.length && (
-        <View style={{ gap: 8 }}>
-          <Button
-            label={t('Construire mon programme')}
-            disabled={busy}
-            onPress={() => plan(true)}
-            icon="barbell"
-            secondary
-            accent="fitness"
-          />
-          {suggestions.map((s) => (
-            <Touch
-              key={s}
-              disabled={busy}
-              onPress={() => write(t(s))}
-              style={{
-                paddingVertical: 10,
-                paddingHorizontal: 14,
-                borderRadius: 14,
-                borderWidth: 1,
-                borderColor: theme.border,
-              }}
-            >
-              <T kind="label">{t(s)}</T>
-            </Touch>
-          ))}
-        </View>
+      {data?.demo ? (
+        <DemoCoach key={lang + (active?.id ?? '')} space={space} send={send} />
+      ) : (
+        data && (
+          <>
+            {!messages.length && (
+              <View style={{ gap: 8 }}>
+                <Button
+                  label={t('Construire mon programme')}
+                  disabled={busy}
+                  onPress={() => plan(true)}
+                  icon="barbell"
+                  secondary
+                  accent="fitness"
+                />
+                {suggestions.map((s) => (
+                  <Touch
+                    key={s}
+                    disabled={busy}
+                    onPress={() => write(t(s))}
+                    style={{
+                      paddingVertical: 10,
+                      paddingHorizontal: 14,
+                      borderRadius: 14,
+                      borderWidth: 1,
+                      borderColor: theme.border,
+                    }}
+                  >
+                    <T kind="label">{t(s)}</T>
+                  </Touch>
+                ))}
+              </View>
+            )}
+            <Card>
+              <Input
+                accessibilityLabel={t('Message')}
+                multiline
+                placeholder={t('Écris au coach…')}
+                maxLength={1000}
+                editable={!busy}
+                value={text}
+                onChangeText={write}
+              />
+              <Consent
+                value={share}
+                disabled={busy}
+                change={personalize}
+                label={t('Partager mon niveau, mes objectifs et mon activité sportive pour cette réponse')}
+              />
+              <Consent
+                value={consent}
+                disabled={busy}
+                change={allow}
+                label={t(
+                  'Autoriser OpenAI à traiter mes messages et les six derniers échanges de cette conversation',
+                )}
+              />
+              <T kind="small" color="muted">
+                {t(
+                  'Historique enregistré dans FitLife. OpenAI peut conserver les données jusqu’à 30 jours, sauf exception. Évite les données sensibles. Aucun diagnostic médical.',
+                )}
+              </T>
+
+              <Button
+                busy={busy}
+                disabled={!ready || !text.trim() || !consent}
+                icon="send"
+                label={t('Envoyer')}
+                onPress={() => send()}
+              />
+            </Card>
+          </>
+        )
       )}
-      <Card>
-        <Input
-          accessibilityLabel={t('Message')}
-          multiline
-          placeholder={t('Écris au coach…')}
-          maxLength={1000}
-          editable={!busy}
-          value={text}
-          onChangeText={write}
-        />
-        <Consent
-          value={share}
-          disabled={busy}
-          change={personalize}
-          label={t('Partager mon niveau, mes objectifs et mon activité sportive pour cette réponse')}
-        />
-        <Consent
-          value={consent}
-          disabled={busy}
-          change={allow}
-          label={t(
-            'Autoriser OpenAI à traiter mes messages et les six derniers échanges de cette conversation',
-          )}
-        />
-        <T kind="small" color="muted">
-          {t(
-            'Historique enregistré dans FitLife. OpenAI peut conserver les données jusqu’à 30 jours, sauf exception. Évite les données sensibles. Aucun diagnostic médical.',
-          )}
-        </T>
-        <Feedback message={space.issue} error />
-        <Button
-          busy={busy}
-          disabled={!ready || !text.trim() || !consent}
-          icon="send"
-          label={t('Envoyer')}
-          onPress={send}
-        />
-      </Card>
+      <Feedback message={space.issue} error />
       <Button
         secondary
         label={t('Ouvrir mes séances')}
         icon="barbell-outline"
         onPress={() => router.navigate('/fitness')}
       />
-      <Sheet visible={planner} title={t('Construire mon programme')} onClose={() => plan(false)}>
+      <Sheet
+        visible={planner && !data?.demo}
+        title={t('Construire mon programme')}
+        onClose={() => plan(false)}
+      >
         <T kind="label">{t('Séances par semaine')}</T>
         <Chips
           values={[1, 2, 3, 4].map((value) => ({ value, label: number(value) }))}
