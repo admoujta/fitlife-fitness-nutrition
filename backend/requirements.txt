@@ -13,3 +13,15 @@ certifi==2026.11.20
 gunicorn==27.0.1
 whitenoise==6.12.0
 Pillow==13.0.0
+
+# OpenAPI and locally hosted Swagger UI
+drf-spectacular==0.30.0
+drf-spectacular-sidecar==2026.10.1
+attrs==26.1.0
+inflection==0.6.1
+jsonschema==4.26.0
+jsonschema-specifications==2025.9.1
+PyYAML==6.0.5
+referencing==0.37.0
+rpds-py==2026.12.2
+uritemplate==4.2.0

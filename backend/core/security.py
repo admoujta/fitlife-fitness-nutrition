@@ -1,7 +1,10 @@
+from drf_spectacular.utils import extend_schema_view, extend_schema
+from .schema import record
 from datetime import datetime, timezone
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
+from django.db import OperationalError, InterfaceError
 from django.db.models import F
 from django.http import JsonResponse
 from django.utils import timezone as clock
@@ -12,7 +15,7 @@ from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework_simplejwt.exceptions import InvalidToken, TokenError
-from rest_framework_simplejwt.serializers import TokenRefreshSerializer
+from rest_framework_simplejwt.serializers import TokenObtainPairSerializer, TokenRefreshSerializer
 from rest_framework_simplejwt.tokens import RefreshToken
 from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
 
@@ -75,6 +78,9 @@ class ApiProtection:
                 response = self.get_response(request)
                 if event and response.status_code >= 400:
                     refuse(event)
+        except (OperationalError, InterfaceError):
+            response = JsonResponse({"code": "database_unavailable"}, status=503)
+            response["Retry-After"] = "10"
         except Throttled as exc:
             response = JsonResponse({"code": "rate_limited"}, status=429)
             response["Retry-After"] = str(exc.wait)
@@ -82,10 +88,24 @@ class ApiProtection:
         return response
 
 
+class Credentials(TokenObtainPairSerializer):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["password"] = serializers.CharField(trim_whitespace=False, max_length=4096, write_only=True)
+        self.fields["username"] = serializers.CharField(max_length=150, write_only=True)
+
+
+@extend_schema_view(
+    post=extend_schema(request=Credentials, responses={200: record(access="string", refresh="string")}),
+)
 class Login(TokenObtainPairView):
+    serializer_class = Credentials
+
     def post(self, request, *args, **kwargs):
         name = request.data.get("username") if isinstance(request.data, dict) else None
-        if not isinstance(name, str) or not name.strip():
+        if name is not None and not isinstance(name, str):
+            raise serializers.ValidationError({"username": "Invalid username."})
+        if not name or not name.strip():
             return super().post(request, *args, **kwargs)
         event = reserve("login_account", name.strip().casefold(), 12)
         try:
@@ -106,10 +126,16 @@ class RefreshSerializer(TokenRefreshSerializer):
             raise InvalidToken() from None
 
 
+@extend_schema_view(
+    post=extend_schema(request={"application/json": record(refresh="string")}, responses={200: record(access="string")}),
+)
 class Refresh(TokenRefreshView):
     serializer_class = RefreshSerializer
 
 
+@extend_schema_view(
+    post=extend_schema(request={"application/json": record(refresh="string")}, responses={204: None}),
+)
 class Logout(APIView):
     # Possession of the refresh token authorizes revoking that token only.
     authentication_classes = []
@@ -117,7 +143,7 @@ class Logout(APIView):
 
     def post(self, request):
         raw = request.data.get("refresh") if isinstance(request.data, dict) else None
-        if not isinstance(raw, str):
+        if not isinstance(raw, str) or set(request.data) != {"refresh"}:
             raise serializers.ValidationError({"refresh": "Required."})
         try:
             token = RefreshToken(raw)

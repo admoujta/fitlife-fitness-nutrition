@@ -1,3 +1,5 @@
+from drf_spectacular.views import SpectacularJSONAPIView, SpectacularSwaggerView
+from core.operations import maintenance, ready
 from django.contrib import admin
 from django.urls import include, path
 
@@ -10,6 +12,10 @@ from accounts.reminders import reminders
 
 
 urlpatterns = [
+    path("api/schema/", SpectacularJSONAPIView.as_view(), name="schema"),
+    path("api/docs/", SpectacularSwaggerView.as_view(url_name="schema"), name="swagger"),
+    path("api/ready/", ready, name="ready"),
+    path("api/internal/purge/", maintenance),
     path("api/preferences/", preferences),
     path("api/sleep/", sleep_list),
     path("api/sleep/<str:day>/", sleep_day),

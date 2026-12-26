@@ -25,7 +25,17 @@ class ExerciseSerializer(serializers.ModelSerializer):
         read_only_fields = fields
 
 
-class WorkoutSetSerializer(serializers.ModelSerializer):
+class WorkoutInputSerializer(serializers.ModelSerializer):
+    def to_internal_value(self, data):
+        if isinstance(data, Mapping):
+            writable = {name for name, field in self.fields.items() if not field.read_only}
+            unknown = set(data) - writable
+            if unknown:
+                raise serializers.ValidationError({field: "Field not allowed." for field in sorted(unknown)})
+        return super().to_internal_value(data)
+
+
+class WorkoutSetSerializer(WorkoutInputSerializer):
     exercise_name = serializers.CharField(source="exercise.name", read_only=True)
     exercise_name_fr = serializers.CharField(source="exercise.display_name_fr", read_only=True)
 
@@ -53,7 +63,7 @@ class WorkoutSetSerializer(serializers.ModelSerializer):
         return attrs
 
 
-class WorkoutSessionSerializer(serializers.ModelSerializer):
+class WorkoutSessionSerializer(WorkoutInputSerializer):
     sets = WorkoutSetSerializer(many=True, read_only=True)
     duration_minutes = serializers.SerializerMethodField()
 
@@ -62,20 +72,13 @@ class WorkoutSessionSerializer(serializers.ModelSerializer):
         fields = ("id", "title", "started_at", "ended_at", "status", "notes", "created_at",
                   "updated_at", "duration_minutes", "sets")
         read_only_fields = ("id", "started_at", "ended_at", "created_at", "updated_at", "duration_minutes", "sets")
+        extra_kwargs = {"notes": {"max_length": 8000}}
 
-    def get_duration_minutes(self, obj):
+    def get_duration_minutes(self, obj) -> int | None:
         if not obj.ended_at:
             return None
         seconds = (obj.ended_at - obj.started_at).total_seconds()
         return int((seconds + 30) // 60)
-
-    def to_internal_value(self, data):
-        if not isinstance(data, Mapping):
-            return super().to_internal_value(data)
-        reserved = {"user", "user_id", "started_at", "ended_at", "created_at", "updated_at"}.intersection(data)
-        if reserved:
-            raise serializers.ValidationError({field: "This field is managed by the server." for field in sorted(reserved)})
-        return super().to_internal_value(data)
 
     def validate(self, attrs):
         status = attrs.get("status", getattr(self.instance, "status", WorkoutSession.Status.IN_PROGRESS))

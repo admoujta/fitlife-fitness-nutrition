@@ -32,6 +32,13 @@ class MealEntrySerializer(serializers.ModelSerializer):
         fields["food"].queryset = Food.visible_to(request.user) if request and request.user.is_authenticated else Food.objects.none()
         return fields
 
+    def to_internal_value(self, data):
+        if isinstance(data, dict):
+            writable = {"food", "quantity_grams", "meal_type", "consumed_at"}
+            if not data or set(data) - writable:
+                raise serializers.ValidationError({"detail": "Invalid meal fields."})
+        return super().to_internal_value(data)
+
     def validate_quantity_grams(self, value):
         if value <= Decimal("0") or value > Decimal("100000"):
             raise serializers.ValidationError("Quantity must be greater than 0 and at most 100000 grams.")
@@ -40,14 +47,14 @@ class MealEntrySerializer(serializers.ModelSerializer):
     def _value(self, obj, field):
         return nutrition_for_quantity(getattr(obj.food, field + "_per_100g"), obj.quantity_grams)
 
-    def get_calories(self, obj):
+    def get_calories(self, obj) -> Decimal:
         return self._value(obj, "calories")
 
-    def get_protein(self, obj):
+    def get_protein(self, obj) -> Decimal:
         return self._value(obj, "protein")
 
-    def get_carbs(self, obj):
+    def get_carbs(self, obj) -> Decimal:
         return self._value(obj, "carbs")
 
-    def get_fat(self, obj):
+    def get_fat(self, obj) -> Decimal:
         return self._value(obj, "fat")

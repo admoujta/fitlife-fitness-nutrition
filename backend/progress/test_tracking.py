@@ -128,3 +128,31 @@ class TrackingTests(APITestCase):
             data = activity_analytics(self.owner, 90)
         self.assertEqual(data["totals"]["recorded_days"], 90)
         self.assertEqual(data["totals"]["total_calories"], 108000)
+
+    def test_period_includes_only_declared_nights_measures_and_completed_sets(self):
+        from datetime import time
+        from accounts.models import SleepEntry
+        from workouts.models import WorkoutSet, Exercise
+        day = self.today - timedelta(days=2)
+        for user in [self.owner, self.other]:
+            WeightEntry.objects.create(user=user, date=day, weight_kg=70)
+            SleepEntry.objects.create(user=user, date=day, bedtime=time(23), wake_time=time(7), quality=4)
+            WaterEntry.objects.create(user=user, date=day, amount_ml=350)
+            session = WorkoutSession.objects.create(user=user, title="Fitness")
+            end = timezone.now() - timedelta(days=2)
+            WorkoutSession.objects.filter(pk=session.pk).update(
+                status="completed", started_at=end-timedelta(minutes=20), ended_at=end)
+            exercise = Exercise.objects.create(name=user.username)
+            WorkoutSet.objects.create(workout_session=session, exercise=exercise, set_number=1, reps=5, weight_kg=6)
+            WorkoutSet.objects.create(workout_session=session, exercise=exercise, set_number=2, duration_seconds=25)
+        url = "/api/progress/analytics/?days=7&end="
+        result = self.client.get(url + str(day)).json()
+        values = result["totals"]
+        self.assertEqual([values[k] for k in ("sets", "volume_kg", "set_seconds", "total_duration_minutes")],
+                         [2, 30, 25, 20])
+        self.assertEqual([values[k] for k in ("average_sleep_minutes", "average_water_ml", "average_weight_kg")],
+                         [480, 350, 70])
+        self.assertIsNone(result["previous"]["average_sleep_minutes"])
+        self.assertIsNone(result["daily"][0]["weight_kg"])
+        for invalid in ("0001-01-01", "invalid", "9999-12-31"):
+            self.assertEqual(self.client.get(url + invalid).status_code, 400)

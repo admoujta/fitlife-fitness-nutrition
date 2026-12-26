@@ -1,4 +1,5 @@
 from django.core.management.base import BaseCommand
+from django.db import transaction
 
 from workouts.guides import GUIDES
 from workouts.models import Exercise, ExerciseGuide
@@ -52,6 +53,7 @@ EXERCISES = [
 class Command(BaseCommand):
     help = "Create the exercise reference catalogue and fill missing French labels."
 
+    @transaction.atomic
     def handle(self, *args, **options):
         created = 0
         for name, french, description, muscle_group, equipment in EXERCISES:

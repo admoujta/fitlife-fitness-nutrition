@@ -1,6 +1,8 @@
 from datetime import date, timedelta
 
 from django.utils import timezone
+from drf_spectacular.utils import extend_schema
+from core.schema import days, end, record
 from rest_framework import serializers
 from rest_framework.decorators import api_view, authentication_classes
 from rest_framework.response import Response
@@ -23,6 +25,7 @@ class PreferenceSerializer(StrictSerializer):
         extra_kwargs = {"language": {"required": True}}
 
 
+@extend_schema(request=PreferenceSerializer, responses=PreferenceSerializer)
 @api_view(["GET", "PATCH"])
 @authentication_classes([JWTAuthentication])
 def preferences(request):
@@ -64,6 +67,7 @@ def parse_day(raw):
     return day
 
 
+@extend_schema(parameters=[days, end], responses={200: record(entries="array", nights="integer", average_minutes="number", average_quality="number", awakenings="integer")})
 @api_view(["GET"])
 @authentication_classes([JWTAuthentication])
 def sleep_list(request):
@@ -80,6 +84,8 @@ def sleep_list(request):
     })
 
 
+@extend_schema(methods=["PUT"], request=SleepSerializer, responses={200: SleepSerializer, 201: SleepSerializer, 412: dict})
+@extend_schema(methods=["DELETE"], responses={204: None})
 @api_view(["PUT", "DELETE"])
 @authentication_classes([JWTAuthentication])
 def sleep_day(request, day):
