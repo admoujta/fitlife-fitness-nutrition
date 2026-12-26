@@ -125,7 +125,7 @@ export function AIStatus({ space, photos = false }) {
             {t(
               data?.configured
                 ? 'Limite de requêtes atteinte. Réessaie plus tard.'
-                : 'IA indisponible. Aucune clé active sur le serveur.',
+                : 'IA indisponible pour ce compte.',
             )}
           </T>
           <Button label={t('Actualiser')} secondary onPress={refresh} icon="refresh" />

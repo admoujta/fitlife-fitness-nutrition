@@ -27,6 +27,7 @@ if connection.settings_dict["HOST"] != "127.0.0.1":
     sys.exit(1)
 
 
+paid_mock = sys.argv[1:] == ["--mock-personal"]
 gemini = sys.argv[1:] == ["--gemini"]
 if gemini:
     os.environ.update(FITLIFE_AI_PROVIDER="gemini", FITLIFE_AI_KEY="x" * 40)
@@ -40,7 +41,7 @@ class FixtureTransport:
         self.answer = None
 
     def request(self, method, path, body, headers):
-        if gemini:
+        if gemini or paid_mock:
             parts = json.loads(body)["contents"][0]["parts"]
             if len(parts) > 1:
                 assert parts[1]["inlineData"]["mimeType"] == "image/jpeg"
@@ -52,6 +53,8 @@ class FixtureTransport:
                 self.answer = dict(topic="program", tips=[], follow_up="none", sessions=[
                     [dict(name="Squat", sets=2, effort="easy")],
                 ])
+            if paid_mock and "topic" in self.answer:
+                self.answer.update(reply="Voici une proposition adaptée.", suggestions=["Quelle récupération ?"])
             return
         content = json.loads(body)["messages"][1]["content"]
         if len(content) > 1:
@@ -72,7 +75,7 @@ class FixtureTransport:
 
     def getresponse(self):
         result = Mock(status=200)
-        if gemini:
+        if gemini or paid_mock:
             candidate = {"finishReason": "STOP", "content": {"parts": [{"text": json.dumps(self.answer)}]}}
             result.read.return_value = json.dumps({"candidates": [candidate]}).encode()
             return result
@@ -87,7 +90,14 @@ class FixtureTransport:
 def serve(environ, start_response):
     # The first status check exercises the genuinely disabled provider.
     response = application(environ, start_response)
-    if not gemini and environ["PATH_INFO"] == "/api/ai/status/":
+    if paid_mock and environ["PATH_INFO"] == "/api/auth/register/" and response.status_code == 201:
+        from django.contrib.auth import get_user_model
+        from django.contrib.auth.models import Group
+        user = get_user_model().objects.get(pk=response.data["id"])
+        user.groups.add(Group.objects.get_or_create(name="fitlife-gemini-adults")[0])
+        os.environ.update(FITLIFE_AI_PROVIDER="gemini_paid", FITLIFE_GEMINI_PAID_KEY="x"*40,
+                          FITLIFE_GEMINI_PAID_APPROVED="yes")
+    if not gemini and not paid_mock and environ["PATH_INFO"] == "/api/ai/status/":
         os.environ.update(FITLIFE_AI_PROVIDER="openai", FITLIFE_AI_KEY="sk-" + "x" * 40)
     return response
 

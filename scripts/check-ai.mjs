@@ -16,12 +16,13 @@ const origin = 'https://local.example';
 const username = 'qa_' + randomUUID().slice(0, 8);
 const password = randomUUID();
 let stage = 'PostgreSQL local';
+const personal = process.argv[3] === '--mock-personal';
 const gemini = process.argv[3] === '--gemini';
 const language = gemini ? process.argv[4] || 'fr' : 'fr';
 const { t } = makeLocale(language, { ...core, ...v4 });
 const server = spawn(
   'backend/.venv/bin/python',
-  ['scripts/ai_web_server.py', ...(gemini ? ['--gemini'] : [])],
+  ['scripts/ai_web_server.py', ...(gemini || personal ? [process.argv[3]] : [])],
   {
     stdio: ['pipe', 'pipe', 'ignore'],
   },
@@ -76,8 +77,8 @@ try {
       if (request.method() === 'POST') {
         if (path.endsWith('/messages/')) {
           sends.push(request.postDataJSON());
-          if (!gemini && sends.length === 1) return await route.abort('internetdisconnected');
-          if (!gemini && sends.length === 2) return await route.fulfill({ status: 429, json: {} });
+          if (!gemini && !personal && sends.length === 1) return await route.abort('internetdisconnected');
+          if (!gemini && !personal && sends.length === 2) return await route.fulfill({ status: 429, json: {} });
         }
         if (path === '/api/ai/vision/') photos.push(request.postDataJSON());
         if (path.endsWith('/confirm/')) confirmations.push(request.postDataJSON());
@@ -120,7 +121,7 @@ try {
   const select = async (label) => {
     const chosen = page.waitForEvent('filechooser');
     await click(label);
-    await (await chosen).setFiles('assets/brand/icon.png');
+    await (await chosen).setFiles(process.env.FITLIFE_QA_PHOTO || 'assets/brand/icon.png');
     await wait('Retirer la photo');
   };
 
@@ -131,7 +132,48 @@ try {
   await field('Mot de passe').last().fill(password);
   await click('Se connecter');
   await wait(t('Performance'));
-  if (gemini) {
+  if (personal) {
+    stage = 'Gemini simulé · consentement et programme';
+    await click('Coach', 'tab');
+    await wait(/20 demandes restantes/);
+    await click('Construire mon programme');
+    await click('1');
+    await click('Préparer la question');
+    const consent = page.getByRole('checkbox', { name: /Google Gemini/ });
+    assert.ok(await control('Envoyer').isDisabled());
+    await consent.click();
+    await click('Envoyer');
+    await wait('Quelle récupération ?');
+    assert.equal(sends.length, 1);
+    assert.ok(sends[0].google_paid && sends[0].consent && !sends[0].share_context);
+    assert.deepEqual(sends[0].plan, {days: 1, equipment: 'bodyweight'});
+    stage = 'Planification et démarrage';
+    await click('Planifier ces séances');
+    await click('Confirmer et enregistrer');
+    await wait('Programme planifié');
+    assert.equal((await get('workouts/sessions/')).count, 0);
+    await click('Mes programmes');
+    await click('Démarrer');
+    await wait('Démarrer la séance ?');
+    await click('Démarrer');
+    await wait('Séance en cours');
+    const workouts = await get('workouts/sessions/');
+    assert.equal(workouts.count, 1);
+    assert.deepEqual(workouts.results[0].sets, []);
+    stage = 'Google Gemini simulé · photo privée';
+    await click('Nutrition', 'tab');
+    await click('Analyser une photo');
+    await select('Choisir dans la galerie');
+    assert.ok(await control('Analyser').isDisabled());
+    await page.getByRole('checkbox', { name: /Google Gemini/ }).click();
+    await click('Analyser');
+    await wait(/Estimation IA.*Faible/);
+    assert.equal(photos.length, 1);
+    assert.ok(photos[0].google_paid && photos[0].consent);
+    assert.equal((await get('nutrition/entries/')).length, 0);
+    assert.deepEqual(errors, []);
+    console.log('Gemini personnel simulé OK · consentement, planification, séance, photo');
+  } else if (gemini) {
     stage = 'Questions de démonstration';
     await click(t('Coach'), 'tab');
     await wait(t('Démo gratuite · Google Gemini'));
@@ -179,7 +221,8 @@ try {
   } else {
     stage = 'Coach sans clé';
     await click('Coach', 'tab');
-    await wait('IA indisponible. Aucune clé active sur le serveur.');
+    await wait('IA indisponible pour ce compte.');
+    assert.equal(await page.getByText(/OpenAI|Google Gemini/).count(), 0);
     await click('Construire mon programme');
     await click('Haltères');
     await click('Préparer la question');

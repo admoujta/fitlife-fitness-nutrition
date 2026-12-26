@@ -41,7 +41,9 @@ export default function VisionScreen() {
   const { run, busy, warn, ready, refresh, data } = space;
   const confirm = useConfirm();
   const [photo, preview] = useState(null);
-  const [consent, allow] = useState(false);
+  const [approvedProvider, approve] = useState(null);
+  const consent = !!data?.configured && approvedProvider === data.provider;
+  const allow = (value) => approve(value ? data?.provider : null);
   const [current, review] = useState(null);
   const [meal, setMeal] = useState('lunch');
   const [index, replace] = useState(null);
@@ -86,7 +88,7 @@ export default function VisionScreen() {
   function send() {
     if (!consent || !ready || !photo) return;
     run(async () => {
-      open(await analyze(photo, lang, consent));
+      open(await analyze(photo, lang, consent, data.google_paid));
       refresh();
     });
   }
@@ -128,7 +130,7 @@ export default function VisionScreen() {
       />
       {!current && <AIStatus space={space} photos />}
       {!current && data?.demo && <DemoPhoto key={lang} space={space} open={open} />}
-      {!current && data && !data.demo && !photo && (
+      {!current && data?.configured && !data.demo && !photo && (
         <>
           <T color="muted">{t('Cadre uniquement ton repas. Aperçu local avant tout envoi.')}</T>
           <Button label={t('Prendre une photo')} icon="camera" disabled={busy} onPress={() => pick(true)} />
@@ -149,17 +151,29 @@ export default function VisionScreen() {
             resizeMode="contain"
             style={{ width: '100%', height: 225, borderRadius: 18 }}
           />
-          <Consent
-            value={consent}
-            change={allow}
-            disabled={busy}
-            label={t('J’autorise l’envoi de cette photo à FitLife et OpenAI pour analyse.')}
-          />
-          <T kind="small" color="muted">
-            {t(
-              'FitLife garde les résultats sans la photo. OpenAI peut conserver la demande jusqu’à 30 jours, sauf exception.',
-            )}
-          </T>
+          {data.configured && (
+            <>
+              <Consent
+                value={consent}
+                change={allow}
+                disabled={busy}
+                label={
+                  data.google_paid
+                    ? t('Je suis majeur et j’autorise Google Gemini à analyser cette photo.')
+                    : t('J’autorise l’envoi de cette photo à FitLife et OpenAI pour analyse.')
+                }
+              />
+              <T kind="small" color="muted">
+                {data.google_paid
+                  ? t(
+                      'FitLife conserve le résultat sans la photo. Google traite la demande et peut la conserver pour prévenir les abus.',
+                    )
+                  : t(
+                      'FitLife garde les résultats sans la photo. OpenAI peut conserver la demande jusqu’à 30 jours, sauf exception.',
+                    )}
+              </T>
+            </>
+          )}
           <Button
             label={t('Analyser')}
             icon="sparkles"

@@ -59,3 +59,11 @@ test('Google notices identify the recipient and human review in each language', 
     assert.match(t('Je suis majeur et j’autorise Google à analyser cette photo publique.'), /Google/);
   }
 });
+
+test('approved Google payloads bind consent to provider and workout options', async () => {
+  const plan = { days: 2, equipment: 'bodyweight' };
+  const { body } = await askCoach(4, 'برنامج', 'ar', false, true, true, plan);
+  assert.deepEqual(body, {content: 'برنامج', language: 'ar', share_context: false, consent: true, google_paid: true, plan});
+  assert.equal((await analyze('photo', 'fr', false, true)).body.google_paid, false);
+  assert.equal((await analyze('photo', 'en', true, true)).body.google_paid, true);
+});

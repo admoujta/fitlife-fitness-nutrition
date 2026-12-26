@@ -18,6 +18,7 @@ import { Touch } from '../../components/ui/motion';
 import { useFitTheme } from '../../context/ThemeContext';
 import { useLocale } from '../../i18n';
 import { useConfirm } from '../../components/ui/Confirm';
+import { ProgramList, Schedule } from './Programs';
 import { DemoCoach } from './GeminiDemo';
 import { askCoach, demoCoach, newThread, getMessages, forget } from '../../services/intelligenceService';
 import { AIStatus, Consent, useSpace } from './Space';
@@ -38,11 +39,14 @@ export default function CoachScreen() {
   const [messages, setMessages] = useState([]);
   const [more, setMore] = useState(false);
   const [text, write] = useState('');
-  const [consent, allow] = useState(false);
+  const [approvedProvider, approve] = useState(null);
+  const consent = !!data?.configured && approvedProvider === data.provider;
+  const allow = (value) => approve(value ? data?.provider : null);
   const [share, personalize] = useState(false);
   const [history, showHistory] = useState(false);
   const [planner, plan] = useState(false);
   const [days, setDays] = useState(3);
+  const [preferences, prepare] = useState(null);
   const [gear, equip] = useState('Sans matériel');
   const scroll = useRef(null);
 
@@ -55,6 +59,7 @@ export default function CoachScreen() {
       setMore(rows.length === 100);
       allow(false);
       personalize(false);
+      prepare(null);
       write('');
     });
   }
@@ -69,11 +74,13 @@ export default function CoachScreen() {
       try {
         const rows = data.demo
           ? await demoCoach(thread.id, prompt, lang, approved)
-          : await askCoach(thread.id, text.trim(), lang, share, consent);
+          : await askCoach(thread.id, text.trim(), lang, share, consent, data.google_paid, preferences);
         setMessages(rows);
         setMore(rows.length === 100);
+        prepare(null);
         write('');
         personalize(false);
+        allow(false);
         requestAnimationFrame(() => scroll.current?.scrollToEnd({ animated: false }));
       } finally {
         refresh();
@@ -102,6 +109,7 @@ export default function CoachScreen() {
           </View>
         }
       />
+      {!!data?.programs?.length && <ProgramList space={space} />}
       {!active ? (
         <AIStatus space={space} />
       ) : (
@@ -141,6 +149,26 @@ export default function CoachScreen() {
                   {mine ? t('Moi') : 'FitLife AI'}
                 </T>
                 <T selectable>{message.content}</T>
+                {!!message.sessions?.length &&
+                  ['openai', 'gemini_paid'].includes(message.recipient) &&
+                  data && <Schedule message={message} space={space} />}
+                {message === messages.at(-1) &&
+                  ready &&
+                  data?.google_paid &&
+                  message.recipient === 'gemini_paid' &&
+                  message.suggestions?.map((item) => (
+                    <Button
+                      key={item}
+                      secondary
+                      label={item}
+                      disabled={busy}
+                      onPress={() => {
+                        prepare(null);
+                        write(item);
+                        allow(false);
+                      }}
+                    />
+                  ))}
               </View>
             );
           })}
@@ -166,7 +194,11 @@ export default function CoachScreen() {
                   <Touch
                     key={s}
                     disabled={busy}
-                    onPress={() => write(t(s))}
+                    onPress={() => {
+                      prepare(null);
+                      write(t(s));
+                      allow(false);
+                    }}
                     style={{
                       paddingVertical: 10,
                       paddingHorizontal: 14,
@@ -188,27 +220,50 @@ export default function CoachScreen() {
                 maxLength={1000}
                 editable={!busy}
                 value={text}
-                onChangeText={write}
+                onChangeText={(value) => {
+                  write(value);
+                  prepare(null);
+                  if (data.google_paid) allow(false);
+                }}
               />
-              <Consent
-                value={share}
-                disabled={busy}
-                change={personalize}
-                label={t('Partager mon niveau, mes objectifs et mon activité sportive pour cette réponse')}
-              />
-              <Consent
-                value={consent}
-                disabled={busy}
-                change={allow}
-                label={t(
-                  'Autoriser OpenAI à traiter mes messages et les six derniers échanges de cette conversation',
-                )}
-              />
-              <T kind="small" color="muted">
-                {t(
-                  'Historique enregistré dans FitLife. OpenAI peut conserver les données jusqu’à 30 jours, sauf exception. Évite les données sensibles. Aucun diagnostic médical.',
-                )}
-              </T>
+              {data.configured && (
+                <>
+                  <Consent
+                    value={share}
+                    disabled={busy}
+                    change={(value) => {
+                      personalize(value);
+                      if (data.google_paid) allow(false);
+                    }}
+                    label={t(
+                      'Partager mon niveau, mes objectifs et mon activité sportive pour cette réponse',
+                    )}
+                  />
+                  <Consent
+                    value={consent}
+                    disabled={busy}
+                    change={allow}
+                    label={
+                      data.google_paid
+                        ? t(
+                            'Je suis majeur et j’autorise Google Gemini à traiter ce message et les six derniers messages autorisés.',
+                          )
+                        : t(
+                            'Autoriser OpenAI à traiter mes messages et les six derniers échanges de cette conversation',
+                          )
+                    }
+                  />
+                  <T kind="small" color="muted">
+                    {data.google_paid
+                      ? t(
+                          'Historique enregistré dans FitLife. Google peut conserver les demandes pour prévenir les abus. Évite les données sensibles. Aucun avis médical.',
+                        )
+                      : t(
+                          'Historique enregistré dans FitLife. OpenAI peut conserver les données jusqu’à 30 jours, sauf exception. Évite les données sensibles. Aucun diagnostic médical.',
+                        )}
+                  </T>
+                </>
+              )}
 
               <Button
                 busy={busy}
@@ -256,6 +311,13 @@ export default function CoachScreen() {
                 gear: t(gear),
               }),
             );
+            prepare({
+              days,
+              equipment: { 'Sans matériel': 'bodyweight', Haltères: 'dumbbells', 'Salle de sport': 'gym' }[
+                gear
+              ],
+            });
+            allow(false);
             plan(false);
           }}
         />
@@ -287,6 +349,7 @@ export default function CoachScreen() {
                         setMessages([]);
                         allow(false);
                         personalize(false);
+                        prepare(null);
                         write('');
                       }
                       refresh();
