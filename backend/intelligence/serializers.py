@@ -34,6 +34,7 @@ class Consent(serializers.BooleanField):
 
 
 class ConversationInput(StrictSerializer):
+    request_id = serializers.UUIDField(required=False)
     title = StrictText(max_length=80)
 
 
@@ -89,6 +90,7 @@ class AnalysisSerializer(serializers.ModelSerializer):
 
 
 class AIRequest(StrictSerializer):
+    request_id = serializers.UUIDField(required=False)
     consent = Consent()
     language = serializers.ChoiceField(choices=["fr", "en", "ar"])
 
@@ -167,9 +169,15 @@ class KnownFood(Portion):
 
 
 class Confirmation(StrictSerializer):
+    date = serializers.DateField(required=False)
     confirm = Consent()
     meal_type = serializers.ChoiceField(choices=MealEntry.MealType.choices)
     items = serializers.ListField(child=serializers.DictField(), min_length=1, max_length=8)
+
+    def validate_date(self, value):
+        if value > timezone.now().date():
+            raise serializers.ValidationError("future_date")
+        return value
 
     def validate_items(self, items):
         checked = []

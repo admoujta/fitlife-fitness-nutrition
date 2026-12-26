@@ -1,7 +1,9 @@
 import base64
 import json
 import os
+from datetime import timedelta
 from io import BytesIO
+from uuid import uuid4
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
@@ -15,7 +17,7 @@ from nutrition.models import Food, MealEntry
 from progress.models import Goal
 from workouts.models import Exercise, WorkoutSession
 
-from .models import Conversation, MealAnalysis, Message, RequestBudget
+from .models import Conversation, InferenceRequest, MealAnalysis, Message, RequestBudget
 
 
 def photo(fmt="JPEG", size=(40, 40)):
@@ -59,6 +61,80 @@ class IntelligenceTests(APITestCase):
 
     def post(self, path, data):
         return self.client.post(path, data, format="json")
+
+    def test_replay_after_lost_response_never_charges_twice(self):
+        key = str(uuid4())
+        create = {"request_id": key, "title": "New"}
+        first = self.post(self.conversations, create).json()
+        self.assertEqual(self.post(self.conversations, create).json(), first)
+        path = f"{self.conversations}{first['id']}/messages/"
+        question = dict(self.prompt, request_id=key)
+        answer = self.post(path, question)
+        self.assertEqual(answer.status_code, 201)
+        self.assertNotIn(key, json.dumps(self.payload()))
+        self.assertEqual(self.post(path, question).json(), answer.json())
+        self.assertEqual(Message.objects.count(), 2)
+        self.output({"items": [self.estimate]})
+        upload = dict(self.upload, request_id=str(uuid4()))
+        photo = self.post(self.vision, upload)
+        self.assertEqual(photo.status_code, 201)
+        self.assertEqual(self.post(self.vision, upload).json(), photo.json())
+        self.assertEqual(MealAnalysis.objects.count(), 1)
+        self.assertEqual(self.connection.call_count, 2)
+        self.assertEqual(self.client.get(self.status).json()["remaining"], 18)
+        self.authenticate(self.two)
+        self.assertNotEqual(self.post(self.conversations, create).json()["id"], first["id"])
+        self.assertEqual(self.post(path, question).status_code, 404)
+        self.assertEqual(self.client.get(self.status).json()["remaining"], 20)
+
+    def test_pending_request_blocks_duplicates_and_failure_releases_reservation(self):
+        key = str(uuid4())
+        question = dict(self.prompt, request_id=key)
+        pending = InferenceRequest.objects.create(user=self.one, request_id=key, thread=self.thread)
+        self.assertEqual(self.post(self.messages, question).status_code, 409)
+        self.connection.assert_not_called()
+        pending.delete()
+        self.upstream.status = 500
+        self.assertGreaterEqual(self.post(self.messages, question).status_code, 500)
+        self.assertFalse(InferenceRequest.objects.exists())
+        self.upstream.status = 200
+        self.assertEqual(self.post(self.messages, question).status_code, 201)
+        self.assertEqual(self.client.get(self.status).json()["remaining"], 18)
+
+    def test_vision_date_edit_relogin_and_delete_update_summaries(self):
+        today = timezone.now().date()
+        yesterday = today - timedelta(days=1)
+        analysis = MealAnalysis.objects.create(user=self.one, items=[self.estimate])
+        path = f"{self.vision}{analysis.pk}/confirm/"
+        data = {"meal_type": "snack", "confirm": True, "items": [self.estimate]}
+        self.assertEqual(self.post(path, dict(data, date=str(today + timedelta(days=1)))).status_code, 400)
+        data["date"] = str(yesterday)
+        self.assertEqual(self.post(path, data).status_code, 201)
+        self.assertEqual(self.post(path, data).status_code, 409)
+        entry = MealEntry.objects.get()
+        self.assertEqual(entry.consumed_at.date(), yesterday)
+
+        def summary(date):
+            return self.client.get("/api/nutrition/summary/", {"date": str(date)}).json()
+
+        def calories():
+            return self.client.get("/api/progress/analytics/?days=7").json()["totals"]["total_calories"]
+
+        self.assertEqual(summary(yesterday)["totals"]["calories"], 78)
+        self.assertEqual(summary(today)["entries_count"], 0)
+        self.assertEqual(calories(), 78)
+        url = f"/api/nutrition/entries/{entry.pk}/"
+        changes = {"quantity_grams": 100, "consumed_at": timezone.now().isoformat()}
+        self.assertEqual(self.client.patch(url, changes, format="json").status_code, 200)
+        self.authenticate(self.two)
+        self.assertEqual(summary(today)["entries_count"], 0)
+        self.authenticate(self.one)
+        self.assertEqual(summary(yesterday)["entries_count"], 0)
+        self.assertEqual(summary(today)["totals"], {"calories": 52, "protein": 0.3, "carbs": 14, "fat": 0.2})
+        self.assertEqual(calories(), 52)
+        self.assertEqual(self.client.delete(url).status_code, 204)
+        self.assertEqual(summary(today)["entries_count"], 0)
+        self.assertIn(calories(), (0, None))
 
     def test_jwt_only_and_isolation(self):
         self.client.credentials()

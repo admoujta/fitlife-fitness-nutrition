@@ -12,7 +12,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework_simplejwt.authentication import JWTAuthentication
 
-from . import coach, demo, providers, quota, vision
+from . import coach, demo, providers, quota, retries, vision
 from .models import Conversation, MealAnalysis, Message, PlannedSession, Program
 from .serializers import (
     AnalysisSerializer, Confirmation, ConversationInput, ConversationSerializer, MessageInput,
@@ -87,6 +87,10 @@ class Conversations(PrivateView):
     def post(self, request):
         values = self.validated(ConversationInput)
         get_user_model().objects.select_for_update().get(pk=request.user.pk)
+        if request_id := values.get("request_id"):
+            existing = Conversation.objects.filter(user=request.user, request_id=request_id).first()
+            if existing:
+                return Response(ConversationSerializer(existing).data, status=201)
         if Conversation.objects.filter(user=request.user).count() >= 100:
             return Response({"code": "conversation_limit"}, status=409)
         thread = Conversation.objects.create(user=request.user, **values)
@@ -118,6 +122,7 @@ class Messages(PrivateView):
         provider = providers.get_provider(request.user)
         if provider.demo:
             example = self.validated(demo.Question)
+            request_id = example.get("request_id")
             lang = example["language"]
             values = {"content": demo.PROMPTS[example["prompt"]][lang], "language": lang, "share_context": False}
         else:
@@ -126,19 +131,25 @@ class Messages(PrivateView):
             values.pop("local_inference", None)
             values.pop("google_paid", None)
             values.pop("consent")
-        quota.reserve(request.user)
-        answer = coach.reply(provider, thread, **values)
-        # Never hold database locks while waiting for an external API.
-        with transaction.atomic():
-            current = get_object_or_404(Conversation.objects.select_for_update(), user=request.user, pk=pk)
-            if current.updated_at != thread.updated_at:
-                raise Conflict()
-            common = dict(conversation=current, recipient=provider.mode, shared_context=values["share_context"])
-            Message.objects.create(**common, role="user", content=values["content"])
-            Message.objects.create(**common, role="assistant", **answer)
-            current.save(update_fields=["updated_at"])
-            recent = list(current.messages.select_related("program").order_by("-pk")[:100])
-            return Response(MessageSerializer(recent[::-1], many=True).data, status=201)
+            request_id = values.pop("request_id", None)
+        with retries.claim(request.user, request_id, thread) as receipt:
+            if receipt and receipt.completed:
+                recent = list(thread.messages.select_related("program").order_by("-pk")[:100])
+                return Response(MessageSerializer(recent[::-1], many=True).data, status=201)
+            quota.reserve(request.user)
+            answer = coach.reply(provider, thread, **values)
+            # Never hold database locks while waiting for an external API.
+            with transaction.atomic():
+                current = get_object_or_404(Conversation.objects.select_for_update(), user=request.user, pk=pk)
+                if current.updated_at != thread.updated_at:
+                    raise Conflict()
+                common = dict(conversation=current, recipient=provider.mode, shared_context=values["share_context"])
+                Message.objects.create(**common, role="user", content=values["content"])
+                Message.objects.create(**common, role="assistant", **answer)
+                retries.complete(receipt)
+                current.save(update_fields=["updated_at"])
+                recent = list(current.messages.select_related("program").order_by("-pk")[:100])
+                return Response(MessageSerializer(recent[::-1], many=True).data, status=201)
 
 
 @extend_schema_view(
@@ -154,11 +165,16 @@ class Vision(PrivateView):
         provider = providers.get_provider(request.user)
         inputs = {"ollama": LocalPhoto, "gemini_paid": GooglePhoto, "openai": PhotoInput, "gemini": demo.Sample}
         values = self.validated(inputs[provider.mode])
-        quota.reserve(request.user)
-        image = demo.photo() if provider.demo else vision.sanitize_photo(values["image"])
-        items = vision.detect(provider, image, values["language"])
-        analysis = MealAnalysis.objects.create(user=request.user, items=items)
-        return Response(AnalysisSerializer(analysis).data, status=201)
+        with retries.claim(request.user, values.get("request_id")) as receipt:
+            if receipt and receipt.completed:
+                return Response(AnalysisSerializer(receipt.analysis).data, status=201)
+            quota.reserve(request.user)
+            image = demo.photo() if provider.demo else vision.sanitize_photo(values["image"])
+            items = vision.detect(provider, image, values["language"])
+            with transaction.atomic():
+                analysis = MealAnalysis.objects.create(user=request.user, items=items)
+                retries.complete(receipt, analysis)
+            return Response(AnalysisSerializer(analysis).data, status=201)
 
 
 @extend_schema_view(
@@ -177,7 +193,7 @@ class VisionDetail(PrivateView):
 class ConfirmAnalysis(PrivateView):
     def post(self, request, pk):
         values = self.validated(Confirmation)
-        analysis = vision.confirm(request.user, pk, values["meal_type"], values["items"])
+        analysis = vision.confirm(request.user, pk, values["meal_type"], values["items"], values.get("date"))
         return Response(AnalysisSerializer(analysis).data, status=201)
 
 

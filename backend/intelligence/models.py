@@ -4,11 +4,15 @@ from django.db import models
 
 class Conversation(models.Model):
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    request_id = models.UUIDField(null=True)
     title = models.CharField(max_length=80)
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
         ordering = ["-updated_at", "-id"]
+        constraints = [
+            models.UniqueConstraint(fields=["user", "request_id"], name="one_thread_per_request"),
+        ]
         indexes = [models.Index(fields=["user", "-updated_at", "-id"])]
 
 
@@ -67,3 +71,18 @@ class RequestBudget(models.Model):
     scope = models.CharField(primary_key=True, max_length=32)
     user = models.OneToOneField(settings.AUTH_USER_MODEL, null=True, on_delete=models.CASCADE)
     attempts = models.JSONField(default=list)
+
+
+class InferenceRequest(models.Model):
+    """A retry receipt. No copy of the prompt, response, image or token."""
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    request_id = models.UUIDField()
+    thread = models.ForeignKey(Conversation, null=True, on_delete=models.CASCADE)
+    analysis = models.OneToOneField(MealAnalysis, null=True, on_delete=models.CASCADE)
+    started_at = models.DateTimeField(auto_now_add=True)
+    completed = models.BooleanField(default=False)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["user", "request_id"], name="one_inference_per_request"),
+        ]

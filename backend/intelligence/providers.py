@@ -258,7 +258,7 @@ class Ollama:
         if image:
             message["images"] = [image]
         result = self.request("/api/chat", {
-            "model": self.model, "stream": False, "format": schema,
+            "model": self.model, "stream": False, "format": schema, "keep_alive": "10m",
             "messages": [{"role": "system", "content": instructions}, message],
             "options": {"temperature": 0, "num_ctx": 8192, "num_predict": 1200},
         })

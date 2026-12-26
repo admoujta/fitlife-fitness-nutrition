@@ -77,7 +77,7 @@ def detect(provider, image, language):
 
 
 @transaction.atomic
-def confirm(user, pk, meal_type, items):
+def confirm(user, pk, meal_type, items, date=None):
     analysis = get_object_or_404(MealAnalysis.objects.select_for_update(), user=user, pk=pk)
     if analysis.confirmed_at:
         raise AlreadyConfirmed()
@@ -87,6 +87,7 @@ def confirm(user, pk, meal_type, items):
         raise ValidationError({"code": "unknown_food"})
 
     now = timezone.now()
+    consumed_at = now if not date else now.replace(year=date.year, month=date.month, day=date.day)
     confirmed = []
     for item in items:
         if "food" in item:
@@ -104,7 +105,7 @@ def confirm(user, pk, meal_type, items):
             )
             confirmed.append(snapshot(item))
         MealEntry.objects.create(user=user, meal_type=meal_type, food=food,
-                                 quantity_grams=item["grams"], consumed_at=now)
+                                 quantity_grams=item["grams"], consumed_at=consumed_at)
     analysis.items = confirmed
     analysis.confirmed_at = now
     analysis.save(update_fields=["items", "confirmed_at"])

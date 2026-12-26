@@ -80,6 +80,7 @@ class LocalInferenceTests(APITestCase):
         body = json.loads(call.kwargs["body"])
         self.assertEqual(body["model"], Ollama.model)
         self.assertFalse(body["stream"])
+        self.assertEqual(body["keep_alive"], "10m")
         data = json.loads(body["messages"][1]["content"].split("\n", 1)[1])
         self.assertEqual(data["history"], [{"role": "user", "content": "local"}])
         self.assertEqual(data["training"], {})
