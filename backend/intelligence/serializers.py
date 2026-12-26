@@ -1,9 +1,11 @@
+from datetime import timedelta
 from decimal import Decimal
 
+from django.utils import timezone
 from rest_framework import serializers
 
 from nutrition.models import MealEntry
-from .models import Conversation, MealAnalysis, Message
+from .models import Conversation, MealAnalysis, Message, PlannedSession, Program
 
 
 class StrictSerializer(serializers.Serializer):
@@ -42,9 +44,42 @@ class ConversationSerializer(serializers.ModelSerializer):
 
 
 class MessageSerializer(serializers.ModelSerializer):
+    program_id = serializers.IntegerField(source="program.pk", read_only=True, default=None)
+
     class Meta:
         model = Message
-        fields = ("id", "role", "content", "created_at")
+        fields = ("id", "role", "content", "created_at", "recipient", "sessions", "suggestions", "program_id")
+
+
+class PlannedSessionSerializer(serializers.ModelSerializer):
+    status = serializers.CharField(source="workout.status", default=None, read_only=True)
+
+    class Meta:
+        model = PlannedSession
+        fields = ("id", "date", "instructions", "workout", "status")
+
+
+class ProgramSerializer(serializers.ModelSerializer):
+    sessions = PlannedSessionSerializer(many=True, read_only=True)
+
+    class Meta:
+        model = Program
+        fields = ("id", "message", "created_at", "sessions")
+
+
+class ConfirmStart(StrictSerializer):
+    confirm = Consent()
+
+
+class ScheduleInput(ConfirmStart):
+    message = serializers.IntegerField(min_value=1, max_value=2**63 - 1)
+    dates = serializers.ListField(child=serializers.DateField(), min_length=1, max_length=4)
+
+    def validate_dates(self, dates):
+        today = timezone.now().date()
+        if dates != sorted(set(dates)) or dates[0] < today or dates[-1] > today + timedelta(days=365):
+            raise serializers.ValidationError("invalid_schedule")
+        return dates
 
 
 class AnalysisSerializer(serializers.ModelSerializer):
@@ -70,6 +105,20 @@ class MessageInput(AIRequest):
 
 class PhotoInput(AIRequest):
     image = StrictText(max_length=2_000_000, trim_whitespace=False)
+
+
+class PlanPreferences(StrictSerializer):
+    days = serializers.IntegerField(min_value=1, max_value=4)
+    equipment = serializers.ChoiceField(choices=("bodyweight", "dumbbells", "gym"))
+
+
+class GoogleMessage(MessageInput):
+    google_paid = Consent()
+    plan = PlanPreferences(required=False)
+
+
+class GooglePhoto(PhotoInput):
+    google_paid = Consent()
 
 
 def amount(*, minimum=0, maximum=100):

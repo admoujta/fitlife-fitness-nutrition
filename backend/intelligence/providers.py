@@ -37,6 +37,7 @@ def object_schema(**properties):
 
 class OpenAI:
     name = "OpenAI"
+    mode = "openai"
     demo = False
 
     def __init__(self, key):
@@ -117,6 +118,7 @@ def request_json(host, path, payload, headers):
 
 class Gemini:
     name = "Google Gemini"
+    mode = "gemini"
     demo = True
     host = "generativelanguage.googleapis.com"
     model = "gemini-3.1-flash-lite"
@@ -153,10 +155,24 @@ class Gemini:
             raise InvalidResponse() from None
 
 
-def get_provider():
-    """The unpaid demo is limited to local development and never falls back to a paid API."""
+class PaidGemini(Gemini):
+    """A separate key and an adult-only account grant are required in addition to consent."""
+    mode = "gemini_paid"
+    demo = False
+
+
+def get_provider(user=None):
+    """No model discovery, billing changes or fallback. Deployment approval is external."""
     key = os.getenv("FITLIFE_AI_KEY", "").strip()
     provider = os.getenv("FITLIFE_AI_PROVIDER")
+    if provider == PaidGemini.mode:
+        paid_key = os.getenv("FITLIFE_GEMINI_PAID_KEY", "").strip()
+        if (os.getenv("FITLIFE_GEMINI_PAID_APPROVED") == "yes"
+                and paid_key != key and not paid_key.startswith("sk-")
+                and re.fullmatch(r"[A-Za-z0-9_.-]{20,512}", paid_key)
+                and user and user.is_active and user.groups.filter(name="fitlife-gemini-adults").exists()):
+            return PaidGemini(paid_key)
+        raise Unavailable()
     if (provider == "gemini" and settings.DEBUG and not key.startswith("sk-")
             and re.fullmatch(r"[A-Za-z0-9_.-]{20,512}", key)):
         return Gemini(key)
