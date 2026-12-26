@@ -27,6 +27,7 @@ if connection.settings_dict["HOST"] != "127.0.0.1":
     sys.exit(1)
 
 
+history = sys.argv[1:] == ["--history"]
 local_live = sys.argv[1:] == ["--ollama-live"]
 if local_live:
     os.environ.update(FITLIFE_AI_PROVIDER="ollama")
@@ -94,6 +95,15 @@ class FixtureTransport:
 def serve(environ, start_response):
     # The first status check exercises the genuinely disabled provider.
     response = application(environ, start_response)
+    if history and environ["PATH_INFO"] == "/api/auth/register/" and response.status_code == 201:
+        from intelligence.models import Conversation, Message
+        thread = Conversation.objects.create(user_id=response.data["id"], title="QA History")
+        strings = ["Texte de test. ", "Test content. ", "نص تجريبي. "]
+        Message.objects.bulk_create([
+            Message(conversation=thread, role="assistant" if i % 2 else "user",
+                    content=f"QA{i} " + strings[i % 3] * (120 if i >= 101 else 3))
+            for i in range(104)
+        ])
     if paid_mock and environ["PATH_INFO"] == "/api/auth/register/" and response.status_code == 201:
         from django.contrib.auth import get_user_model
         from django.contrib.auth.models import Group
@@ -101,7 +111,7 @@ def serve(environ, start_response):
         user.groups.add(Group.objects.get_or_create(name="fitlife-gemini-adults")[0])
         os.environ.update(FITLIFE_AI_PROVIDER="gemini_paid", FITLIFE_GEMINI_PAID_KEY="x"*40,
                           FITLIFE_GEMINI_PAID_APPROVED="yes")
-    if not local_live and not gemini and not paid_mock and environ["PATH_INFO"] == "/api/ai/status/":
+    if not history and not local_live and not gemini and not paid_mock and environ["PATH_INFO"] == "/api/ai/status/":
         os.environ.update(FITLIFE_AI_PROVIDER="openai", FITLIFE_AI_KEY="sk-" + "x" * 40)
     return response
 

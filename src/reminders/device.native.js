@@ -106,12 +106,15 @@ export function listenForReminders(id, navigate) {
   function handle(response) {
     const notification = response?.notification;
     if (!notification || response.actionIdentifier !== Notifications.DEFAULT_ACTION_IDENTIFIER) return;
-    const target = destination(id, notification.request.identifier);
-    const key = notification.request.identifier + ':' + notification.date;
-    if (!target || key === last) return;
+    const identifier = notification.request.identifier;
+    if (!identifier?.startsWith(prefix)) return;
+    const key = identifier + ':' + notification.date;
+    if (key === last) return;
     last = key;
+    // Consume stale FitLife taps too. They must not replay on a later login.
     Notifications.clearLastNotificationResponse();
-    navigate(target);
+    const target = destination(id, identifier);
+    if (target) navigate(target);
   }
   const listener = Notifications.addNotificationResponseReceivedListener(handle);
   handle(Notifications.getLastNotificationResponse());

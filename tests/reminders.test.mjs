@@ -57,3 +57,15 @@ test('only current-account reminder identifiers can open fixed internal routes',
   assert.equal(destination(7, prefix + '70.weight.1'), null);
   assert.equal(destination(null, prefix + '7.goals.1'), null);
 });
+
+test('a duplicate returned by the OS is replaced with a single weekly entry', async () => {
+  const plan = weekPlan(4, [{ ...defaults('weight'), enabled: true }], 'Africa/Casablanca');
+  const [entry] = plan.values();
+  const calls = [];
+  await reconcile({
+    list: async () => [entry, entry],
+    cancel: async (id) => calls.push(['cancel', id]),
+    schedule: async ({ identifier }) => calls.push(['install', identifier]),
+  }, plan);
+  assert.deepEqual(calls, [['cancel', entry.identifier], ['install', entry.identifier]]);
+});

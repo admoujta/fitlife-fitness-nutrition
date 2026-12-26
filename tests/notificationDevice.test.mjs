@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test, { mock } from 'node:test';
-import { defaults } from '../src/reminders/plan.js';
+import { defaults, types } from '../src/reminders/plan.js';
 
 const scheduled = new Map();
 const presented = new Set();
@@ -9,7 +9,7 @@ let granted = false;
 let channelEnabled = true;
 let prompts = 0;
 let allow = false;
-let suspendPermission;
+let suspendPermission, lastTap, onTap;
 const platform = { OS: 'android' };
 
 mock.module('react-native', { exports: { Platform: platform } });
@@ -20,6 +20,13 @@ mock.module('expo-notifications', {
     IosAuthorizationStatus: { PROVISIONAL: 3 },
     SchedulableTriggerInputTypes: { WEEKLY: 'weekly' },
     setNotificationHandler() {},
+    DEFAULT_ACTION_IDENTIFIER: 'default',
+    getLastNotificationResponse: () => lastTap,
+    clearLastNotificationResponse() { lastTap = null; },
+    addNotificationResponseReceivedListener(callback) {
+      onTap = callback;
+      return { remove() { onTap = null; } };
+    },
     setNotificationChannelAsync: async () => ({ importance: channelEnabled ? 3 : 0 }),
     getPermissionsAsync: async () => ({ granted, canAskAgain: true }),
     async requestPermissionsAsync() {
@@ -39,7 +46,7 @@ mock.module('expo-notifications', {
     dismissNotificationAsync: async (id) => presented.delete(id),
   },
 });
-const { switchAccount, syncReminders, testReminder } = await import('../src/reminders/device.native.js');
+const { switchAccount, syncReminders, testReminder, listenForReminders } = await import('../src/reminders/device.native.js');
 
 test('foreground never prompts and an explicit refusal leaves no weekly schedule', async () => {
   await switchAccount(7);
@@ -113,4 +120,52 @@ test('foreground refresh during an iOS permission prompt preserves the explicit 
   assert.equal(await testReminder(10), true);
   assert.equal(scheduled.get('fitlife.v3.10.test').trigger, null);
   await switchAccount(null);
+});
+
+test('all eight weekly reminders, cold and warm taps, stale account and test notification', async () => {
+  const destinations = {
+    water: { pathname: '/progression', params: { section: 'water' } },
+    workout: '/fitness',
+    breakfast: { pathname: '/nutrition', params: { addRequest: 'breakfast' } },
+    lunch: { pathname: '/nutrition', params: { addRequest: 'lunch' } },
+    dinner: { pathname: '/nutrition', params: { addRequest: 'dinner' } },
+    weight: { pathname: '/progression', params: { section: 'weight' } },
+    bedtime: '/sommeil',
+    goals: '/objectifs',
+  };
+  const weekly = Object.keys(types).map(kind => ({ ...defaults(kind), enabled: true, weekdays: [7] }));
+  assert.equal(weekly.length, 8);
+  const tap = (identifier) => ({
+    actionIdentifier: 'default', notification: { date: 1234, request: { identifier } },
+  });
+  for (const os of ['android', 'ios']) {
+    platform.OS = os;
+    granted = true;
+    await switchAccount(11, 'ar');
+    await syncReminders(11, weekly);
+    await syncReminders(11, weekly);
+    const entries = [...scheduled.values()].filter(x => x.identifier.startsWith('fitlife.v3.11.'));
+    assert.equal(entries.length, 8);
+    const routes = [];
+    lastTap = tap('fitlife.v3.10.water.7');
+    const stop = listenForReminders(11, target => routes.push(target));
+    assert.equal(lastTap, null);
+    assert.deepEqual(routes, []);
+    stop();
+    for (const { identifier, trigger } of entries) {
+      const kind = identifier.split('.')[3];
+      const [hour, minute] = defaults(kind).local_time.split(':').map(Number);
+      assert.deepEqual(trigger, { type: 'weekly', weekday: 1, hour, minute, channelId: 'fitlife-local' });
+      const cold = tap(identifier);
+      lastTap = cold;
+      const unsubscribe = listenForReminders(11, target => routes.push(target));
+      onTap(cold);
+      assert.deepEqual(routes.splice(0), [destinations[kind]]);
+      onTap(tap('fitlife.v3.11.test'));
+      assert.deepEqual(routes.splice(0), ['/notifications']);
+      unsubscribe();
+      assert.equal(onTap, null);
+    }
+    await switchAccount(null);
+  }
 });

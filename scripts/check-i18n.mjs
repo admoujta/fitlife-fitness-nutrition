@@ -12,7 +12,7 @@ import v4 from '../src/i18n/v4.js';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const api = 'http://127.0.0.1:8054/api/';
-const web = 'http://127.0.0.1:8081';
+const web = 'http://127.0.0.1:' + (process.env.FITLIFE_QA_PORT || 8081);
 const snapshots = process.env.FITLIFE_QA_SNAPSHOTS;
 const noKey = 'IA indisponible pour ce compte.';
 const dict = { ...messages, ...fitness, ...v4 };
@@ -263,8 +263,10 @@ async function member(item) {
   await check('/objectifs', 'Valider mes objectifs');
   await tab('Entraînements');
   await check('/fitness', 'QA FitLife');
-  await button('Explorer les exercices en 3D');
+  await button('Explorer les exercices');
   await check('/fitness/exercices', 'Groupe musculaire');
+  await button('Anatomie 3D');
+  await button('Masquer l’anatomie');
   await page.goBack();
   await wait('/fitness');
   await button('Démarrer une séance');

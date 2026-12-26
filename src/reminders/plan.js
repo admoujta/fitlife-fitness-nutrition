@@ -49,9 +49,16 @@ export function weekPlan(userId, rows, zone, lang = 'fr') {
 
 export async function reconcile(driver, plan) {
   const current = await driver.list();
-  const installed = new Set(current.map((item) => item.identifier));
-  for (const id of installed) {
-    if (id.startsWith(prefix) && !plan.has(id)) await driver.cancel(id);
+  const installed = new Set();
+  const remove = new Set();
+  for (const { identifier: id } of current) {
+    if (!id.startsWith(prefix)) continue;
+    if (!plan.has(id) || installed.has(id)) remove.add(id);
+    installed.add(id);
+  }
+  for (const id of remove) {
+    await driver.cancel(id);
+    installed.delete(id);
   }
   for (const [id, entry] of plan) {
     if (!installed.has(id)) await driver.schedule(entry);

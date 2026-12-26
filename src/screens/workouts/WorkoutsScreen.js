@@ -213,7 +213,7 @@ export default function WorkoutsScreen() {
             </Card>
           )}
           <Button
-            label={t('Explorer les exercices en 3D')}
+            label={t('Explorer les exercices')}
             icon="cube-outline"
             secondary
             accent="fitness"

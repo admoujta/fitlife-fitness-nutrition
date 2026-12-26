@@ -536,7 +536,8 @@ export function Sheet({ visible, title, onClose, children }) {
             </View>
             <ScrollView
               keyboardShouldPersistTaps="handled"
-              contentContainerStyle={{ gap: 16, paddingBottom: 12 }}
+              style={{ minHeight: 0, flexShrink: 1 }}
+              contentContainerStyle={{ gap: 16, paddingBottom: 24 }}
             >
               {children}
             </ScrollView>

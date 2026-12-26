@@ -1,7 +1,9 @@
+import { poses } from '../../components/fitness/mesh';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import MovementGuide from '../../components/fitness/MovementGuide';
 import { useNavigation, useLocalSearchParams, useFocusEffect } from 'expo-router';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { FlatList, Image, Pressable, View, useWindowDimensions } from 'react-native';
+import { FlatList, Pressable, View, useWindowDimensions } from 'react-native';
 import { getExercises, getExerciseHistory, setExerciseFavorite } from '../../services/workoutService';
 import { useFitTheme } from '../../context/ThemeContext';
 import BodyMap from '../../components/fitness/BodyMap';
@@ -18,11 +20,6 @@ const muscles = {
   Arms: 'fitness', Biceps: 'fitness', Triceps: 'fitness', Legs: 'walk',
   Core: 'body-outline', Cardio: 'heart', 'Full Body': 'flash',
 };
-const exerciseImages = {
-  Squat: require('../../../assets/fitness/squat.jpg'),
-  Plank: require('../../../assets/fitness/plank.jpg'),
-};
-
 function History({ id }) {
   const { t, number, dayLabel } = useLocale();
   const [history, setHistory] = useState(null);
@@ -86,7 +83,10 @@ export default function ExerciseCatalogScreen() {
   const navigation = useNavigation();
   const params = useLocalSearchParams();
   const selecting = String(params.selectForWorkout) === 'true';
-  const { theme } = useFitTheme();
+  const { theme, reducedMotion } = useFitTheme();
+  const { bottom } = useSafeAreaInsets();
+  const [anatomy, showAnatomy] = useState(false);
+  const [demo, showDemo] = useState(false);
   const { t, number } = useLocale();
   const { width } = useWindowDimensions();
   const [search, setSearch] = useState('');
@@ -131,6 +131,7 @@ export default function ExerciseCatalogScreen() {
     if (selecting) navigation.popTo('seance', { exerciseId: item.id }, { merge: true });
     else {
       mutation.setError('');
+      showDemo(false);
       setOpenedId(item.id);
     }
   }
@@ -161,7 +162,7 @@ export default function ExerciseCatalogScreen() {
     <>
       <FlatList
         style={{ flex: 1, backgroundColor: theme.background }}
-        contentContainerStyle={{ width: '100%', maxWidth: 1080, alignSelf: 'center', padding: width >= 768 ? 28 : 16 }}
+        contentContainerStyle={{ width: '100%', maxWidth: 1080, alignSelf: 'center', padding: width >= 768 ? 28 : 16, paddingBottom: bottom + 28 }}
         data={items}
         keyExtractor={(item) => String(item.id)}
         onRefresh={mutation.busy ? undefined : load}
@@ -175,9 +176,7 @@ export default function ExerciseCatalogScreen() {
                   width: 44, height: 44, backgroundColor: theme.fitness + '18',
                   borderRadius: 14, alignItems: 'center', justifyContent: 'center',
                 }}>
-                  {exerciseImages[item.name] ? (
-                    <Image source={exerciseImages[item.name]} style={{ width: 44, height: 44, borderRadius: 14 }} />
-                  ) : <Icon name={muscles[item.muscle_group] || 'barbell-outline'} size={24} color="fitness" />}
+                  <Icon name={muscles[item.muscle_group] || 'barbell-outline'} size={24} color="fitness" />
                 </View>
                 <View style={{ flex: 1, gap: 4, minWidth: 0 }}>
                   <T kind="section">{t(exerciseName(item))}</T>
@@ -196,8 +195,13 @@ export default function ExerciseCatalogScreen() {
         )}
         ListHeaderComponent={
           <View style={{ gap: 14, marginBottom: 14 }}>
-            <PageIntro title={t(selecting ? 'Choisir un exercice' : 'Bibliothèque 3D')} />
-            {!selecting && <BodyMap muscle={muscle} onSelect={setMuscle} />}
+            <PageIntro title={t(selecting ? 'Choisir un exercice' : 'Exercices')} />
+            {!selecting && (
+              <Button secondary icon={anatomy ? 'chevron-up' : 'body-outline'}
+                label={t(anatomy ? 'Masquer l’anatomie' : 'Anatomie 3D')}
+                onPress={() => showAnatomy(!anatomy)} />
+            )}
+            {!selecting && anatomy && <BodyMap muscle={muscle} onSelect={setMuscle} />}
             <SectionHeader title={t('Groupe musculaire')} />
             <Chips
               horizontal
@@ -261,18 +265,15 @@ export default function ExerciseCatalogScreen() {
       >
         {selected && (
           <>
-            <BodyMap
-              muscle={selected.muscle_group}
-              secondary={selected.guide?.secondary_groups}
-              motion={selected.guide?.motion}
-              hammer={selected.name === 'Hammer Curl'}
-            />
             <Card tone="surfaceAlt">
               <View style={row}>
                 <T kind="label" color="primary" style={{ flex: 1 }}>{information(selected)}</T>
                 {favorite(selected)}
               </View>
               <T>{t(selected.description_fr || selected.description)}</T>
+              {!!selected.guide?.secondary_groups?.length && (
+                <T kind="small" color="muted">{t('En appui')} · {selected.guide.secondary_groups.map(key => t(groups[key] || key)).join(' · ')}</T>
+              )}
               <MovementGuide name={selected.name} label={t(exerciseName(selected))} />
               {selected.guide && (
                 <>
@@ -282,6 +283,24 @@ export default function ExerciseCatalogScreen() {
               )}
               {!!mutation.error && <ErrorState message={mutation.error} />}
             </Card>
+            {!reducedMotion && poses.includes(selected.guide?.motion) && (
+              <>
+                <Button
+                  secondary
+                  icon={demo ? 'chevron-up' : 'play'}
+                  label={t(demo ? 'Masquer la démonstration' : 'Voir le mouvement')}
+                  onPress={() => showDemo(!demo)}
+                />
+                {demo && (
+                  <BodyMap
+                    muscle={selected.muscle_group}
+                    secondary={selected.guide?.secondary_groups}
+                    motion={selected.guide?.motion}
+                    hammer={selected.name === 'Hammer Curl'}
+                  />
+                )}
+              </>
+            )}
             <Button
               label={t('Utiliser dans une nouvelle séance')}
               accent="fitness"
@@ -291,14 +310,6 @@ export default function ExerciseCatalogScreen() {
                 navigation.push('seance', { exerciseId: selected.id });
               }}
             />
-            {exerciseImages[selected.name] && (
-              <Image
-                source={exerciseImages[selected.name]}
-                accessibilityLabel={t(exerciseName(selected))}
-                resizeMode="cover"
-                style={{ width: '100%', aspectRatio: 1.6, borderRadius: 16 }}
-              />
-            )}
             <SectionHeader title={t('Tes performances')} detail={t('30 dernières séances terminées avec cet exercice')} />
             <History key={selected.id} id={selected.id} />
           </>

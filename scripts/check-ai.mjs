@@ -1,6 +1,7 @@
 // Local Web integration test. Setup and safeguards are in docs/ai.md.
 import core from '../src/i18n/messages.js';
 import v4 from '../src/i18n/v4.js';
+import fitness from '../src/i18n/fitness.js';
 import { makeLocale } from '../src/i18n/format.js';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
@@ -20,11 +21,12 @@ const local = process.argv[3] === '--ollama-live';
 if (local) assert.ok(process.env.FITLIFE_QA_PHOTO, 'Use a public meal photo for this test');
 const personal = local || process.argv[3] === '--mock-personal';
 const gemini = process.argv[3] === '--gemini';
-const language = gemini ? process.argv[4] || 'fr' : 'fr';
-const { t } = makeLocale(language, { ...core, ...v4 });
+const history = process.argv[3] === '--history';
+const language = gemini || history ? process.argv[4] || 'fr' : 'fr';
+const { t } = makeLocale(language, { ...core, ...fitness, ...v4 });
 const server = spawn(
   'backend/.venv/bin/python',
-  ['scripts/ai_web_server.py', ...(gemini || personal ? [process.argv[3]] : [])],
+  ['scripts/ai_web_server.py', ...(history || gemini || personal ? [process.argv[3]] : [])],
   {
     stdio: ['pipe', 'pipe', 'ignore'],
   },
@@ -55,7 +57,7 @@ try {
     serviceWorkers: 'block',
   });
   page = await context.newPage();
-  page.setDefaultTimeout(6000);
+  page.setDefaultTimeout(12000);
   const sends = [],
     photos = [],
     confirmations = [],
@@ -86,6 +88,15 @@ try {
         if (path.endsWith('/confirm/')) confirmations.push(request.postDataJSON());
       }
       const response = await route.fetch({ url: base + path + url.search, maxRedirects: 0, timeout: local ? 100000 : 30000 });
+      // Lose the first successful reply *after* Django has committed the pair.
+      if (!personal && !gemini && path.endsWith('/messages/') && request.method() === 'POST'
+        && sends.length === 4 && response.status() === 201) {
+        return await route.abort('internetdisconnected');
+      }
+      if (!personal && !gemini && path.endsWith('/confirm/')) {
+        if (confirmations.length === 1 && response.status() === 201) return await route.abort('internetdisconnected');
+        if (confirmations.length === 2 && response.status() === 409) return await route.fulfill({ response });
+      }
       if (path === '/api/auth/token/') {
         auth = (await response.json()).access;
         if (language !== 'fr') {
@@ -134,7 +145,55 @@ try {
   await field('Mot de passe').last().fill(password);
   await click('Se connecter');
   await wait(t('Performance'));
-  if (personal) {
+  if (history) {
+    stage = 'Historique long · ' + language;
+    await page.setViewportSize({ width: 320, height: 568 });
+    await click(t('Coach'), 'tab');
+    await click(t('Conversations'));
+    await page.getByText('QA History').last().click();
+    stage = 'Dernier message · ' + language;
+    await wait(/^QA103 /);
+    assert.equal(await page.locator('html').getAttribute('dir'), language === 'ar' ? 'rtl' : 'ltr');
+    const input = field(t('Message'));
+    await input.fill('Test\nاختبار\nEssai\nTest\nاختبار\nEssai');
+    await page.setViewportSize({ width: 320, height: 430 });
+    const box = await input.boundingBox();
+    const send = await control(t('Envoyer')).boundingBox();
+    assert.ok(box && send && box.height <= 110);
+    for (const item of [box, send]) {
+      assert.ok(item.x >= 0 && item.x + item.width <= 320 && item.y >= 0 && item.y + item.height <= 430);
+    }
+    await page.setViewportSize({ width: 320, height: 568 });
+    stage = 'Pagination historique · ' + language;
+    await click(t('Voir plus'));
+    stage = 'Plus ancien message · ' + language;
+    await wait(/^QA0 /);
+    assert.deepEqual(errors, []);
+    console.log(language, 'historique OK · 104 messages, réponses longues, petit écran');
+    stage = 'Catalogue compact · ' + language;
+    await click(t('Entraînements'), 'tab');
+    await click(t('Explorer les exercices'));
+    await wait(t('Groupe musculaire'));
+    await field(t('Rechercher un exercice')).fill('Squat');
+    await page.getByText(t('Squat'), { exact: true }).last().click();
+    await wait(t('À éviter'));
+    assert.equal(await control(t('Voir le mouvement')).count(), 0);
+    const create = control(t('Utiliser dans une nouvelle séance'));
+    await create.scrollIntoViewIfNeeded();
+    const bounds = await create.boundingBox();
+    assert.ok(bounds && bounds.y >= 0 && bounds.y + bounds.height <= 568);
+    await click(t('Fermer'));
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await field(t('Rechercher un exercice')).fill('Hammer Curl');
+    await page.getByText(t('Curl marteau'), { exact: true }).last().click();
+    await click(t('Voir le mouvement'));
+    await click(t('Démonstration'));
+    await click(t('Pause'));
+    await click(t('Masquer la démonstration'));
+    await click(t('Fermer'));
+    assert.deepEqual(errors, []);
+    console.log(language, 'fitness OK · squat, défilement et curl');
+  } else if (personal) {
     stage = local ? 'Ollama · programme' : 'Gemini simulé · consentement et programme';
     await click('Coach', 'tab');
     await wait(/20 demandes restantes/);
@@ -229,22 +288,28 @@ try {
       .getByText(/(?:Squat|قرفصاء) · 2 × 5/)
       .nth(1)
       .waitFor();
+    const uuid = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i;
+    for (const send of sends) assert.match(send.request_id, uuid);
+    assert.notEqual(sends[0].request_id, sends[1].request_id);
     assert.deepEqual(
       sends,
-      ['plan', 'short'].map((prompt) => ({ prompt, language, consent: true, google_demo: true })),
+      ['plan', 'short'].map((prompt, i) => ({ prompt, language, consent: true, google_demo: true, request_id: sends[i].request_id })),
     );
     stage = 'Photo publique';
     await click(t('Nutrition'), 'tab');
     await click(t('Analyser une photo'));
     await click(t('Voir la photo de démonstration'));
+    stage = 'Aperçu public · ' + language;
     await wait(t('Photo publique redimensionnée'));
     assert.equal(await page.getByText(/OpenAI|Prendre une photo|Choisir dans la galerie/).count(), 0);
     assert.ok(await control(t('Analyser')).isDisabled());
     assert.equal(photos.length, 0);
     await accept.click();
     await click(t('Analyser'));
+    stage = 'Analyse publique · ' + language;
     await wait(new RegExp(t('Estimation IA') + '.*' + t('Faible')));
-    assert.deepEqual(photos, [{ language, google_demo: true, consent: true, sample: 'apple' }]);
+    assert.match(photos[0].request_id, uuid);
+    assert.deepEqual(photos, [{ language, google_demo: true, consent: true, sample: 'apple', request_id: photos[0].request_id }]);
     assert.equal((await get('nutrition/entries/')).length, 0);
     assert.deepEqual(errors, []);
     console.log(
@@ -277,9 +342,10 @@ try {
       'Connexion indisponible. Vérifie le réseau puis réessaie.',
       'Limite de requêtes atteinte. Réessaie plus tard.',
       'Le serveur met trop de temps à répondre.',
+      'Connexion indisponible. Vérifie le réseau puis réessaie.',
     ]) {
       stage = 'Reprise après ' + message;
-      await click('Envoyer');
+      await click(sends.length ? 'Réessayer' : 'Envoyer');
       await wait(message);
       assert.equal(await field('Message').inputValue(), question);
     }
@@ -288,7 +354,13 @@ try {
     await wait(/Squat · 2 × 5/);
 
     assert.equal(await share.isChecked(), false);
-    assert.equal(sends.length, 4);
+    assert.equal(sends.length, 5);
+    assert.ok(sends[0].request_id);
+    assert.equal(new Set(sends.map(row => row.request_id)).size, 1);
+    const [thread] = await get('ai/conversations/');
+    assert.equal((await get('ai/conversations/' + thread.id + '/messages/')).length, 2);
+    assert.equal((await get('ai/status/')).remaining, 18);
+    await wait(/18 demandes restantes/);
     assert.ok(sends.every((send) => send.share_context && send.consent));
     stage = 'Deuxième conversation';
     await click('Nouvelle conversation');
@@ -297,7 +369,7 @@ try {
     await consent.click();
     await click('Envoyer');
     await wait(/Si tu manques d’énergie/);
-    assert.equal(sends[4].share_context, false);
+    assert.equal(sends[5].share_context, false);
     assert.equal((await get('ai/conversations/')).length, 2);
     stage = 'Historique privé';
     await click('Conversations');
@@ -327,6 +399,7 @@ try {
     await click('Analyser');
     await wait(/Estimation IA.*Faible/);
     assert.equal(photos.length, 1);
+    await wait(/16 demandes restantes/);
     assert.ok(photos[0].consent && photos[0].image.startsWith('/9j/') && photos[0].image.length <= 2000000);
     assert.equal((await get('nutrition/entries/')).length, 0);
     stage = 'Modification et catalogue';
@@ -349,8 +422,13 @@ try {
     stage = 'Confirmation et totaux';
     await click('Ajouter au journal');
     await click('Confirmer');
+    await wait('Connexion indisponible. Vérifie le réseau puis réessaie.');
+    assert.equal((await get('nutrition/entries/')).length, 2);
+    await click('Ajouter au journal');
+    await click('Confirmer');
     await wait('Analyse ajoutée au journal.');
-    assert.equal(confirmations.length, 1);
+    assert.equal(confirmations.length, 2);
+    assert.deepEqual(confirmations[0], confirmations[1]);
     assert.equal(confirmations[0].confirm, true);
     const entries = await get('nutrition/entries/');
     assert.equal(entries.length, 2);
@@ -373,6 +451,7 @@ try {
 } catch (error) {
   // Playwright call logs may include authentication headers. Never print the error object.
   console.error('Échec QA IA ·', stage, '·', error.name);
+  if (history && page) console.error('Visible QA fixtures', await page.getByText(/^QA[0-9]+ /).allTextContents().then(rows => rows.map(row => row.split(' ')[0])));
   process.exitCode = 1;
 } finally {
   await page?.unrouteAll({ behavior: 'wait' });
