@@ -13,6 +13,7 @@
       "bundleIdentifier": "com.admoujta.fitlife"
     },
     "android": {
+      "softwareKeyboardLayoutMode": "resize",
       "adaptiveIcon": {
         "backgroundColor": "#090B14",
         "foregroundImage": "./assets/brand/adaptive.png",

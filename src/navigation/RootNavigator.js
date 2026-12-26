@@ -1,3 +1,4 @@
+import { useBiometrics } from '../context/useBiometrics';
 import React from 'react';
 import { ActivityIndicator, View, Image } from 'react-native';
 import { useLocale } from '../i18n';
@@ -8,6 +9,18 @@ import { useFitTheme } from '../context/ThemeContext';
 import { Reveal } from '../components/ui/motion';
 import { Button, ErrorState, T } from '../components/ui';
 import { AppearanceFade } from './Chrome';
+
+function LockedSession({ message, unlock }) {
+  const { t } = useLocale();
+  const { method, icon, issue } = useBiometrics();
+  return (
+    <>
+      <T kind="section">{t('Session verrouillée')}</T>
+      {!!(issue || message) && <T color="muted">{t(issue || message)}</T>}
+      <Button label={t('Déverrouiller avec {method}', { method })} icon={icon} onPress={unlock} />
+    </>
+  );
+}
 
 export default function RootNavigator() {
   const { t } = useLocale();
@@ -50,10 +63,7 @@ export default function RootNavigator() {
           ) : (
             <>
               {status === 'locked' ? (
-                <>
-                  <T kind="section">{t('Session verrouillée')}</T>
-                  <Button label={t('Déverrouiller')} icon="finger-print" onPress={unlock} />
-                </>
+                <LockedSession message={message} unlock={unlock} />
               ) : (
                 <ErrorState message={t(message)} retry={checkSession} />
               )}

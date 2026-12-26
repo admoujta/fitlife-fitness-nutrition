@@ -11,6 +11,16 @@ import { ApiError, normalizeApiError } from './apiErrors.js';
  * }} SessionRequest
  */
 
+/** @param {string} url */
+function localHTTP(url) {
+  const host = /^http:\/\/(\[::1\]|localhost|[\d.]+)(?=[:/])/.exec(url)?.[1];
+  if (host === 'localhost' || host === '[::1]') return true;
+  const parts = host?.split('.');
+  if (!parts || parts.length !== 4 || parts.some(x => !/^(0|[1-9]\d{0,2})$/.test(x) || +x > 255)) return false;
+  const [a, b] = parts.map(Number);
+  return a === 10 || a === 127 || (a === 192 && b === 168) || (a === 172 && b >= 16 && b <= 31);
+}
+
 /** @param {unknown} token */
 function validToken(token) {
   return typeof token === 'string' && token.length > 0;
@@ -54,7 +64,7 @@ export function createApiClient({ baseURL, allowHttp = false, tokenStore, adapte
 
   /** @param {SessionRequest} request */
   function validateRequest(request) {
-    if (!validURL.test(url) || (!allowHttp && !url.startsWith('https://'))) {
+    if (!validURL.test(url) || (!url.startsWith('https://') && !(allowHttp && localHTTP(url)))) {
       throw new ApiError('configuration_error', 'Configure EXPO_PUBLIC_API_URL with a valid API URL.');
     }
     const path = request.url ?? '';

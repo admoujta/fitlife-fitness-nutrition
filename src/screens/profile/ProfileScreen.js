@@ -1,6 +1,7 @@
 import { useLocale } from '../../i18n';
-import { available } from '../../context/biometrics';
-import React, { useEffect, useState } from 'react';
+import { retryLock } from '../../context/biometrics';
+import { useBiometrics } from '../../context/useBiometrics';
+import React, { useState } from 'react';
 import { Platform, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
@@ -146,44 +147,39 @@ function ProfileEditor({ user, onClose, onSaved }) {
 function DeviceLock() {
   const { t } = useLocale();
   const { protectedSession, toggleProtection } = useAuth();
-  const [supported, setSupported] = useState(null);
+  const { method, icon, issue: unavailable, loaded } = useBiometrics();
   const [busy, wait] = useState(false);
-  const [issue, warn] = useState(false);
-  useEffect(() => {
-    available()
-      .then(setSupported)
-      .catch(() => setSupported(false));
-  }, []);
-  if (Platform.OS === 'web' || supported === null) return null;
+  const [issue, warn] = useState('');
+  if (Platform.OS === 'web' || !loaded) return null;
   return (
     <Card>
-      <T kind="section">{t('Verrou biométrique')}</T>
+      <T kind="section">{method}</T>
       <T color="muted">
         {t(
-          supported
+          !unavailable
             ? 'Au lancement et après 5 minutes d’inactivité sur cet appareil. La déconnexion désactive le verrou.'
-            : 'Biométrie indisponible. Vérifie les réglages de ton appareil.',
+            : unavailable,
         )}
       </T>
-      {supported && (
+      {!unavailable && (
         <Button
           secondary
           busy={busy}
-          icon="finger-print"
-          label={t(protectedSession ? 'Désactiver le verrou' : 'Activer le verrou')}
+          icon={icon}
+          label={t(protectedSession ? 'Désactiver {method}' : 'Activer {method}', { method })}
           onPress={async () => {
             wait(true);
             try {
-              warn(!(await toggleProtection()));
+              warn(await toggleProtection());
             } catch {
-              warn(true);
+              warn(retryLock);
             } finally {
               wait(false);
             }
           }}
         />
       )}
-      {issue && <Feedback error message={t('Vérification interrompue. Réessaie ou reconnecte-toi.')} />}
+      {issue && <Feedback error message={t(issue)} />}
     </Card>
   );
 }
@@ -195,7 +191,7 @@ export default function ProfileScreen() {
   const confirm = useConfirm();
   const [editing, setEditing] = useState(false);
   const [message, setMessage] = useState('');
-  const { data, loading, error, refresh } = useDashboardLoad(loadActivity);
+  const { data, loading, error, refresh } = useDashboardLoad(loadActivity, { meals: true });
   if (!user) return null;
   const displayName = [user.first_name, user.last_name].filter(Boolean).join(' ') || user.username;
   const motivation = FITNESS_GOALS.find((option) => option.value === user.fitness_goal)?.label;

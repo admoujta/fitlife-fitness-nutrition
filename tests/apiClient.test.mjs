@@ -300,3 +300,15 @@ test('logout queued during secure storage migration cannot resurrect the previou
   assert.equal(persisted, null);
   assert.equal(await client.hasSession(), false);
 });
+
+test('development HTTP is limited to local addresses, release always requires HTTPS', async () => {
+  for (const host of ['localhost', '127.0.0.1', '[::1]', '10.0.2.2', '192.168.0.10', '172.31.1.1']) {
+    const baseURL = 'http://' + host + ':8001/api/';
+    await buildClient(() => ({ data: tokens }), { baseURL, allowHttp: true }).login(credentials);
+    await assert.rejects(buildClient(() => assert.fail(), { baseURL }).login(credentials), { code: 'configuration_error' });
+  }
+  for (const host of ['192.168.1.4.example.org', 'localhost.example.com', '192.168.1.999', '172.32.0.1', '010.0.1.1', 'example.com']) {
+    const client = buildClient(() => assert.fail(), { baseURL: 'http://' + host, allowHttp: true });
+    await assert.rejects(client.login(credentials), { code: 'configuration_error' });
+  }
+});

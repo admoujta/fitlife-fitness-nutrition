@@ -1,6 +1,9 @@
 import test, { mock } from 'node:test';
 import assert from 'node:assert/strict';
 
+let expoGo = false;
+let types = [2];
+mock.module('expo', { exports: { isRunningInExpoGo: () => expoGo } });
 const stored = new Map();
 let enrolled = false;
 let allowed = false;
@@ -24,6 +27,8 @@ mock.module('expo-secure-store', { exports: {
   async deleteItemAsync(key) { stored.delete(key); },
 }});
 mock.module('expo-local-authentication', { exports: {
+  AuthenticationType: { FACIAL_RECOGNITION: 2, FINGERPRINT: 1, IRIS: 3 },
+  async supportedAuthenticationTypesAsync() { return types; },
   async hasHardwareAsync() { return true; },
   async isEnrolledAsync() { return enrolled; },
   async authenticateAsync(opts) {
@@ -32,9 +37,27 @@ mock.module('expo-local-authentication', { exports: {
     return {success: allowed};
   },
 }});
-const { verify, expired, idleLimit } = await import('../src/context/biometrics.js');
+const { challenge, inspectBiometrics, expired, idleLimit } = await import('../src/context/biometrics.js');
 const { tokenStore, lockEnabled } = await import('../src/services/tokenStore.js');
 
+const verify = async () => !(await challenge());
+test('Face ID, Touch ID, Expo Go and multiple Android methods', async () => {
+  enrolled = true;
+  expoGo = true;
+  assert.match((await inspectBiometrics()).issue, /FitLife Dev/);
+  expoGo = false;
+  assert.deepEqual((await inspectBiometrics()).methods, ['Face ID']);
+  types = [1];
+  assert.deepEqual((await inspectBiometrics()).methods, ['Touch ID']);
+  platform.OS = 'android';
+  types = [1,2,3];
+  assert.equal((await inspectBiometrics()).methods.length, 3);
+  allowed = false;
+  assert.equal(await challenge(true), '');
+  assert.ok(await challenge(false));
+  platform.OS = 'ios';
+  types = [2];
+});
 test('no enrollment, cancellation, success and inactivity at exactly five minutes', async () => {
   enrolled = false;
   assert.equal(await verify(), false);
@@ -74,4 +97,37 @@ test('web session remains in memory only', async () => {
   assert.equal(await tokenStore.read(), 'web');
   assert.equal(stored.size, 0);
   await tokenStore.clear();
+});
+
+test('cold start prompts only through SecureStore, denial is retryable and sign-in resets the lock', async () => {
+  platform.OS = 'ios';
+  const { createApiClient } = await import('../src/services/apiClient.js');
+  const config = {
+    baseURL: 'https://example.org/api/',
+    tokenStore,
+    adapter: async (config) => ({
+      data: { access: 'access2', refresh: 'refresh2' }, config, status: 200, headers: {},
+    }),
+  };
+  const credentials = { username: 'qa', password: 'test' };
+  const first = createApiClient(config);
+  await first.login(credentials);
+  await first.setProtection(true);
+  assert.equal(await lockEnabled(), true);
+  const cold = createApiClient(config);
+  allowed = false;
+  await assert.rejects(cold.hasSession(), { code: 'storage_error' });
+  assert.equal(await lockEnabled(), true);
+  allowed = true;
+  assert.equal(await cold.hasSession(), true);
+  await cold.setProtection(false);
+  assert.equal(await lockEnabled(), false);
+  await cold.setProtection(true);
+  allowed = false;
+  const reconnect = createApiClient(config);
+  await reconnect.clearSession();
+  await reconnect.login(credentials);
+  assert.equal(await lockEnabled(), false);
+  assert.equal(await reconnect.hasSession(), true);
+  await reconnect.clearSession();
 });

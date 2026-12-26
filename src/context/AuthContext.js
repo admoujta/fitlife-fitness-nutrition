@@ -1,7 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 import { lockEnabled } from '../services/tokenStore';
-import { expired, idleLimit, verify } from './biometrics';
+import { expired, idleLimit, challenge, retryLock } from './biometrics';
 import { setProtection, clearSession, hasSession, login, onSessionExpired } from '../services/api';
 import { getAccount, updateProfile } from '../services/accountService';
 import { authErrorMessage } from '../screens/auth/authMessages';
@@ -16,9 +16,18 @@ export function AuthProvider({ children }) {
   const [protectedSession, setProtected] = useState(false);
   const last = useRef(0);
   const checking = useRef(false);
-  const touch = useCallback(() => {
+  const lockSession = useCallback(() => {
+    setState((current) => (current.status === 'member' ? { ...current, status: 'locked' } : current));
+  }, []);
+  const resetIdleClock = useCallback(() => {
     last.current = Date.now();
   }, []);
+  const touch = useCallback(() => {
+    const now = Date.now();
+    // The OS can suspend timers. A first tap on resume must not reset an expired lock.
+    if (protectedSession && expired(last.current, now)) lockSession();
+    else last.current = now;
+  }, [protectedSession, lockSession]);
 
   useEffect(() => {
     if (state.status !== 'member' || !protectedSession) return;
@@ -27,7 +36,7 @@ export function AuthProvider({ children }) {
       clearTimeout(timer);
       const now = Date.now();
       if (expired(last.current, now)) {
-        setState((current) => (current.status === 'member' ? { ...current, status: 'locked' } : current));
+        lockSession();
       } else {
         timer = setTimeout(monitor, idleLimit - (now - last.current));
       }
@@ -38,16 +47,22 @@ export function AuthProvider({ children }) {
       clearTimeout(timer);
       sub.remove();
     };
-  }, [state.status, protectedSession]);
+  }, [state.status, protectedSession, lockSession]);
 
   async function unlock() {
     if (checking.current) return;
     checking.current = true;
     const attempt = revision.current;
     try {
-      if ((await verify()) && revision.current === attempt) {
-        touch();
-        setState((current) => (current.status === 'locked' ? { ...current, status: 'member' } : current));
+      if (!state.user) return await checkSession();
+      const issue = await challenge().catch(() => retryLock);
+      if (revision.current !== attempt) return;
+      if (issue) setState((current) => ({ ...current, message: issue }));
+      else {
+        resetIdleClock();
+        setState((current) =>
+          current.status === 'locked' ? { ...current, message: '', status: 'member' } : current,
+        );
       }
     } catch {
       // Stay locked. The password flow remains available.
@@ -58,37 +73,41 @@ export function AuthProvider({ children }) {
 
   async function toggleProtection() {
     const attempt = revision.current;
-    if (!(await verify()) || revision.current !== attempt) return false;
+    const issue = await challenge(!protectedSession);
+    if (issue || revision.current !== attempt) return issue || retryLock;
     await setProtection(!protectedSession);
-    if (revision.current !== attempt) return false;
-    touch();
+    if (revision.current !== attempt) return retryLock;
+    resetIdleClock();
     setProtected(!protectedSession);
-    return true;
+    return '';
   }
 
   // Only the current attempt may publish an identity, including after logout.
   const checkSession = useCallback(async () => {
     const attempt = ++revision.current;
     setState((current) => (current.status === 'guest' ? current : { ...guest, status: 'loading' }));
+    let enabled = false;
     try {
-      const enabled = await lockEnabled();
+      enabled = await lockEnabled();
       if (attempt !== revision.current) return;
       const present = await hasSession();
       if (attempt !== revision.current) return;
       const user = present ? await getAccount() : null;
       if (attempt !== revision.current) return;
-      last.current = Date.now();
+      resetIdleClock();
       setProtected(enabled);
       setState(user ? { user, status: 'member', message: '' } : guest);
     } catch (error) {
       if (attempt !== revision.current) return;
-      if (error.status === 401) {
+      if (enabled && error.code === 'storage_error') {
+        setState({ ...guest, status: 'locked', message: retryLock });
+      } else if (error.status === 401) {
         await clearSession().catch(() => {});
         if (attempt === revision.current)
           setState({ ...guest, message: 'Ta session a expiré. Reconnecte-toi.' });
       } else setState({ ...guest, status: 'error', message: authErrorMessage(error) });
     }
-  }, []);
+  }, [resetIdleClock]);
 
   useEffect(() => {
     const unsubscribe = onSessionExpired(() => {

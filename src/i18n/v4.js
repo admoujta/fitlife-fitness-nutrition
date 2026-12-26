@@ -1,4 +1,29 @@
 export default {
+  'Date du repas · {date} UTC': ['Meal date · {date} UTC', 'تاريخ الوجبة · {date} UTC'],
+  'Réponse en cours…': ['Generating a response…', 'جارٍ إعداد الرد…'],
+  'Reconnaissance faciale': ['Face recognition', 'التعرف على الوجه'],
+  'Empreinte digitale': ['Fingerprint', 'بصمة الإصبع'],
+  Iris: ['Iris', 'قزحية العين'],
+  'Installe FitLife Dev pour utiliser la biométrie sur iOS.': [
+    'Install FitLife Dev to use biometrics on iOS.',
+    'ثبّت FitLife Dev لاستخدام القياسات الحيوية على iOS.',
+  ],
+  'Configure la biométrie dans les réglages du téléphone.': [
+    'Set up biometrics in your phone settings.',
+    'فعّل القياسات الحيوية في إعدادات الهاتف.',
+  ],
+  'Activer {method}': ['Enable {method}', 'تفعيل {method}'],
+  'Désactiver {method}': ['Disable {method}', 'إيقاف {method}'],
+  'Déverrouiller avec {method}': ['Unlock with {method}', 'فتح القفل باستخدام {method}'],
+  'Accès refusé ou annulé. Réessaie ou change de compte.': [
+    'Access denied or cancelled. Retry or switch accounts.',
+    'رُفض الوصول أو أُلغي. حاول مجددًا أو بدّل الحساب.',
+  ],
+  'Biométrie bloquée. Déverrouille ton téléphone puis réessaie.': [
+    'Biometrics locked. Unlock your phone and try again.',
+    'تم حظر القياسات الحيوية. افتح قفل الهاتف وحاول مجددًا.',
+  ],
+  'Vérification annulée.': ['Verification cancelled.', 'تم إلغاء التحقق.'],
   'J’autorise Ollama sur le serveur FitLife à traiter ce message et les six derniers messages autorisés.': [
     'I allow Ollama on the FitLife server to process this message and up to six recent approved messages.',
     'أوافق على أن يعالج Ollama على خادم FitLife هذه الرسالة وآخر ست رسائل مسموح بها.',
@@ -25,11 +50,10 @@ export default {
       'FitLife saves the result without the photo. Google processes the request and may retain it to prevent abuse.',
       'يحفظ FitLife النتيجة دون الصورة. يعالج Google الطلب وقد يحتفظ به لمنع إساءة الاستخدام.',
     ],
-  'Je suis majeur et j’autorise Google Gemini à traiter ce message et les six derniers messages autorisés.':
-    [
-      'I am 18 or older and allow Google Gemini to process this message and up to six recent permitted messages.',
-      'عمري 18 سنة أو أكثر وأوافق على معالجة Google Gemini لهذه الرسالة وآخر ست رسائل مسموح بها.',
-    ],
+  'Je suis majeur et j’autorise Google Gemini à traiter ce message et les six derniers messages autorisés.': [
+    'I am 18 or older and allow Google Gemini to process this message and up to six recent permitted messages.',
+    'عمري 18 سنة أو أكثر وأوافق على معالجة Google Gemini لهذه الرسالة وآخر ست رسائل مسموح بها.',
+  ],
   'Historique enregistré dans FitLife. Google peut conserver les demandes pour prévenir les abus. Évite les données sensibles. Aucun avis médical.':
     [
       'FitLife saves your history. Google may retain requests to prevent abuse. Avoid sensitive data. No medical advice.',
@@ -61,11 +85,9 @@ export default {
     'Biometrics unavailable. Check your device settings.',
     'المصادقة البيومترية غير متوفرة. تحقق من إعدادات الجهاز.',
   ],
-  'Activer le verrou': ['Enable lock', 'تفعيل القفل'],
-  'Désactiver le verrou': ['Disable lock', 'تعطيل القفل'],
-  'Vérification interrompue. Réessaie ou reconnecte-toi.': [
-    'Verification interrupted. Retry or sign in again.',
-    'توقف التحقق. أعد المحاولة أو سجل الدخول من جديد.',
+  'Demande en cours. Réessaie dans un instant.': [
+    'Request in progress. Try again shortly.',
+    'الطلب قيد المعالجة. حاول مجددًا بعد قليل.',
   ],
   'Tous niveaux': ['All levels', 'كل المستويات'],
   'Temps cumulé': ['Total set time', 'الوقت الإجمالي للمجموعات'],
@@ -147,10 +169,7 @@ export default {
   'Période précédente': ['Previous period', 'الفترة السابقة'],
   'Jusqu’au {date}': ['Through {date}', 'حتى {date}'],
   'Période suivante': ['Next period', 'الفترة التالية'],
-  'Aucune nuit saisie sur cette période.': [
-    'No sleep logged for this period.',
-    'لم يُسجّل نوم في هذه الفترة.',
-  ],
+  'Aucune nuit saisie sur cette période.': ['No sleep logged for this period.', 'لم يُسجّل نوم في هذه الفترة.'],
   'Durée entre les heures saisies, sans déduction des réveils. Seules les nuits notées comptent dans la moyenne.':
     [
       'Time between recorded hours, including awakenings. Averages only include logged nights.',
