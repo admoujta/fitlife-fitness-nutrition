@@ -6,12 +6,12 @@ import { StatusBar } from 'expo-status-bar';
 import { useAuth } from '../context/AuthContext';
 import { useFitTheme } from '../context/ThemeContext';
 import { Reveal } from '../components/ui/motion';
-import { Button, ErrorState } from '../components/ui';
+import { Button, ErrorState, T } from '../components/ui';
 import { AppearanceFade } from './Chrome';
 
 export default function RootNavigator() {
   const { t } = useLocale();
-  const { status, message, checkSession, signOut } = useAuth();
+  const { status, message, checkSession, signOut, unlock } = useAuth();
   const { theme, reducedMotion } = useFitTheme();
   const base = theme.dark ? DarkTheme : DefaultTheme;
   const navigationTheme = {
@@ -28,7 +28,7 @@ export default function RootNavigator() {
   return (
     <ThemeProvider value={navigationTheme}>
       <StatusBar style={theme.dark ? 'light' : 'dark'} />
-      {status === 'loading' || status === 'error' ? (
+      {status === 'loading' || status === 'error' || status === 'locked' ? (
         <View
           style={{
             flex: 1,
@@ -49,7 +49,14 @@ export default function RootNavigator() {
             <ActivityIndicator accessibilityLabel={t('Vérification de la session')} color={theme.primary} />
           ) : (
             <>
-              <ErrorState message={message} retry={checkSession} />
+              {status === 'locked' ? (
+                <>
+                  <T kind="section">{t('Session verrouillée')}</T>
+                  <Button label={t('Déverrouiller')} icon="finger-print" onPress={unlock} />
+                </>
+              ) : (
+                <ErrorState message={t(message)} retry={checkSession} />
+              )}
               <Button secondary label={t('Changer de compte')} onPress={signOut} />
             </>
           )}

@@ -16,7 +16,7 @@ const fallback = makeLocale('fr', dictionary);
 const LocaleContext = createContext(fallback);
 
 export function LocaleProvider({ children }) {
-  const { status, user } = useAuth();
+  const { status, user, touch } = useAuth();
   const id = user?.id;
   const [lang, change] = useState('fr');
   const [offlineAccount, warn] = useState(null);
@@ -53,7 +53,7 @@ export function LocaleProvider({ children }) {
   return (
     <LocaleContext.Provider value={value}>
       <RouterLocaleProvider direction={direction}>
-        <View style={{ flex: 1, direction }} {...(Platform.OS === 'web' && { dir: direction })}>
+        <View onTouchStart={status === 'member' ? touch : undefined} style={{ flex: 1, direction }} {...(Platform.OS === 'web' && { dir: direction })}>
           {children}
         </View>
       </RouterLocaleProvider>

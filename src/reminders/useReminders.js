@@ -12,6 +12,18 @@ export default function useReminders(status, id, lang) {
     const listener = AppState.addEventListener('change', (state) => {
       if (state === 'active') refresh();
     });
-    return () => listener.remove();
+    const zone = () =>
+      Intl.DateTimeFormat().resolvedOptions().timeZone + ':' + new Date().getTimezoneOffset();
+    let current = zone();
+    const timer = setInterval(() => {
+      if (AppState.currentState === 'active' && current !== zone()) {
+        current = zone();
+        refresh();
+      }
+    }, 60000);
+    return () => {
+      clearInterval(timer);
+      listener.remove();
+    };
   }, [status, id, lang]);
 }

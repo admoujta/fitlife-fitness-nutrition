@@ -57,3 +57,28 @@ export async function reconcile(driver, plan) {
     if (!installed.has(id)) await driver.schedule(entry);
   }
 }
+
+// Only identifiers scheduled for the current member may open an internal screen.
+export function destination(id, identifier) {
+  const start = prefix + id + '.';
+  if (!id || typeof identifier !== 'string' || !identifier.startsWith(start)) return null;
+  const kind = identifier.slice(start.length).split('.')[0];
+  if (['breakfast', 'lunch', 'dinner'].includes(kind)) {
+    return { pathname: '/nutrition', params: { addRequest: kind } };
+  }
+  if (['water', 'weight'].includes(kind)) {
+    return { pathname: '/progression', params: { section: kind } };
+  }
+  switch (kind) {
+    case 'workout':
+      return '/fitness';
+    case 'goals':
+      return '/objectifs';
+    case 'bedtime':
+      return '/sommeil';
+    case 'test':
+      return '/notifications';
+    default:
+      return null;
+  }
+}

@@ -135,7 +135,7 @@ export default function NutritionScreen() {
   useEffect(() => {
     if (params.addRequest) {
       const timer = setTimeout(() => {
-        startMeal('breakfast', todayUTC());
+        startMeal(['lunch', 'dinner'].includes(params.addRequest) ? params.addRequest : 'breakfast', todayUTC());
         router.setParams({ addRequest: undefined });
       }, 0);
       return () => clearTimeout(timer);

@@ -4,7 +4,7 @@ import { Platform } from 'react-native';
 import { getReminders } from '../services/reminderService.js';
 import { translate } from '../i18n/format.js';
 import messages from '../i18n/messages.js';
-import { channel, prefix, weekPlan, reconcile } from './plan.js';
+import { channel, prefix, weekPlan, reconcile, destination } from './plan.js';
 
 export const supported = true;
 Notifications.setNotificationHandler({
@@ -99,4 +99,21 @@ export function testReminder(id) {
     });
     return true;
   });
+}
+
+export function listenForReminders(id, navigate) {
+  let last;
+  function handle(response) {
+    const notification = response?.notification;
+    if (!notification || response.actionIdentifier !== Notifications.DEFAULT_ACTION_IDENTIFIER) return;
+    const target = destination(id, notification.request.identifier);
+    const key = notification.request.identifier + ':' + notification.date;
+    if (!target || key === last) return;
+    last = key;
+    Notifications.clearLastNotificationResponse();
+    navigate(target);
+  }
+  const listener = Notifications.addNotificationResponseReceivedListener(handle);
+  handle(Notifications.getLastNotificationResponse());
+  return () => listener.remove();
 }

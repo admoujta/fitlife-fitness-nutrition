@@ -1,4 +1,61 @@
 export default {
+  'Poids moyen': ['Average weight', 'متوسط الوزن'],
+  'Je suis majeur et j’autorise Google Gemini à analyser cette photo.': [
+    'I am 18 or older and allow Google Gemini to analyze this photo.',
+    'عمري 18 سنة أو أكثر وأوافق على تحليل هذه الصورة بواسطة Google Gemini.',
+  ],
+  'FitLife conserve le résultat sans la photo. Google traite la demande et peut la conserver pour prévenir les abus.':
+    [
+      'FitLife saves the result without the photo. Google processes the request and may retain it to prevent abuse.',
+      'يحفظ FitLife النتيجة دون الصورة. يعالج Google الطلب وقد يحتفظ به لمنع إساءة الاستخدام.',
+    ],
+  'Je suis majeur et j’autorise Google Gemini à traiter ce message et les six derniers messages autorisés.':
+    [
+      'I am 18 or older and allow Google Gemini to process this message and up to six recent permitted messages.',
+      'عمري 18 سنة أو أكثر وأوافق على معالجة Google Gemini لهذه الرسالة وآخر ست رسائل مسموح بها.',
+    ],
+  'Historique enregistré dans FitLife. Google peut conserver les demandes pour prévenir les abus. Évite les données sensibles. Aucun avis médical.':
+    [
+      'FitLife saves your history. Google may retain requests to prevent abuse. Avoid sensitive data. No medical advice.',
+      'يحفظ FitLife السجل. قد يحتفظ Google بالطلبات لمنع إساءة الاستخدام. تجنب البيانات الحساسة. لا يقدم نصائح طبية.',
+    ],
+  'Mes programmes': ['My plans', 'برامجي'],
+  'Programme planifié': ['Plan scheduled', 'تمت جدولة البرنامج'],
+  'Planifier ces séances': ['Schedule these workouts', 'جدولة هذه الحصص'],
+  'Dates UTC croissantes sur les 365 prochains jours · AAAA-MM-JJ': [
+    'Increasing UTC dates within the next 365 days · YYYY-MM-DD',
+    'تواريخ تصاعدية بالتوقيت العالمي خلال 365 يومًا · YYYY-MM-DD',
+  ],
+  'Confirmer et enregistrer': ['Confirm and save', 'تأكيد وحفظ'],
+  'Supprimer le programme': ['Delete plan', 'حذف البرنامج'],
+  'Les séances déjà démarrées seront conservées.': [
+    'Workouts already started will be kept.',
+    'ستبقى الحصص التي بدأت بالفعل.',
+  ],
+  'Ouvrir la séance': ['Open workout', 'فتح الحصة'],
+  'Démarrer la séance ?': ['Start workout?', 'هل تبدأ الحصة؟'],
+  'Session verrouillée': ['Session locked', 'الجلسة مقفلة'],
+  Déverrouiller: ['Unlock', 'فتح القفل'],
+  'Verrou biométrique': ['Biometric lock', 'القفل البيومتري'],
+  'Au lancement et après 5 minutes d’inactivité sur cet appareil. La déconnexion désactive le verrou.': [
+    'On launch and after 5 minutes of inactivity on this device. Signing out disables the lock.',
+    'عند التشغيل وبعد 5 دقائق من عدم النشاط على هذا الجهاز. يتم تعطيل القفل عند تسجيل الخروج.',
+  ],
+  'Biométrie indisponible. Vérifie les réglages de ton appareil.': [
+    'Biometrics unavailable. Check your device settings.',
+    'المصادقة البيومترية غير متوفرة. تحقق من إعدادات الجهاز.',
+  ],
+  'Activer le verrou': ['Enable lock', 'تفعيل القفل'],
+  'Désactiver le verrou': ['Disable lock', 'تعطيل القفل'],
+  'Vérification interrompue. Réessaie ou reconnecte-toi.': [
+    'Verification interrupted. Retry or sign in again.',
+    'توقف التحقق. أعد المحاولة أو سجل الدخول من جديد.',
+  ],
+  'Tous niveaux': ['All levels', 'كل المستويات'],
+  'Temps cumulé': ['Total set time', 'الوقت الإجمالي للمجموعات'],
+  'Moyennes des jours renseignés': ['Averages on logged days', 'متوسطات الأيام المسجلة'],
+  'Aucune saisie sur cette période.': ['No records for this period.', 'لا توجد سجلات لهذه الفترة.'],
+  min: ['min', 'د'],
   'Démo gratuite · Google Gemini': ['Free demo · Google Gemini', 'عرض مجاني · Google Gemini'],
   'Choisis une question fictive. Seules les questions prédéfinies sont transmises, sans profil sportif.': [
     'Choose a fictional question. Only preset questions are shared, without your fitness profile.',
@@ -74,7 +131,10 @@ export default {
   'Période précédente': ['Previous period', 'الفترة السابقة'],
   'Jusqu’au {date}': ['Through {date}', 'حتى {date}'],
   'Période suivante': ['Next period', 'الفترة التالية'],
-  'Aucune nuit saisie sur cette période.': ['No sleep logged for this period.', 'لم يُسجّل نوم في هذه الفترة.'],
+  'Aucune nuit saisie sur cette période.': [
+    'No sleep logged for this period.',
+    'لم يُسجّل نوم في هذه الفترة.',
+  ],
   'Durée entre les heures saisies, sans déduction des réveils. Seules les nuits notées comptent dans la moyenne.':
     [
       'Time between recorded hours, including awakenings. Averages only include logged nights.',
@@ -122,9 +182,9 @@ export default {
   'Que contient ton assiette ?': ['What’s on your plate?', 'ماذا في طبقك؟'],
   'Quel est ton objectif ?': ['What’s your goal?', 'ما هدفك؟'],
   '{n} demandes restantes': ['{n} requests left', 'تبقّى {n} طلبات'],
-  'IA indisponible. Aucune clé active sur le serveur.': [
-    'AI unavailable. No active key on the server.',
-    'الذكاء الاصطناعي غير متاح. لا يوجد مفتاح نشط على الخادم.',
+  'IA indisponible pour ce compte.': [
+    'AI is unavailable for this account.',
+    'الذكاء الاصطناعي غير متاح لهذا الحساب.',
   ],
   Actualiser: ['Refresh', 'تحديث'],
   'Comment évoluent mes séances ?': ['How are my workouts progressing?', 'كيف تتطور تماريني؟'],

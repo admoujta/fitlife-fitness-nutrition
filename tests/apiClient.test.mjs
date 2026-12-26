@@ -280,3 +280,23 @@ test('a failed session restore can be retried without logging out', async () => 
   available = true;
   assert.equal(await client.hasSession(), true);
 });
+
+test('logout queued during secure storage migration cannot resurrect the previous session', async () => {
+  const started = Promise.withResolvers();
+  const finish = Promise.withResolvers();
+  let persisted;
+  const client = buildClient(() => ({data: tokens}), {tokenStore: {
+    async write(token) { persisted = token; },
+    async clear() { persisted = null; },
+    async protect(token) { started.resolve(); await finish.promise; persisted = token; },
+  }});
+  await client.login(credentials);
+  const protection = client.setProtection(true);
+  await started.promise;
+  const logout = client.clearSession();
+  finish.resolve();
+  await assert.rejects(protection, {code: 'session_changed'});
+  await logout;
+  assert.equal(persisted, null);
+  assert.equal(await client.hasSession(), false);
+});

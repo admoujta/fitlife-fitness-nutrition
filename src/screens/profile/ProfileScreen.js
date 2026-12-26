@@ -1,6 +1,7 @@
 import { useLocale } from '../../i18n';
-import React, { useState } from 'react';
-import { View } from 'react-native';
+import { available } from '../../context/biometrics';
+import React, { useEffect, useState } from 'react';
+import { Platform, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import { Avatar, ThemeChoices, LanguageChoices } from '../../components/account/Identity';
@@ -142,6 +143,51 @@ function ProfileEditor({ user, onClose, onSaved }) {
   );
 }
 
+function DeviceLock() {
+  const { t } = useLocale();
+  const { protectedSession, toggleProtection } = useAuth();
+  const [supported, setSupported] = useState(null);
+  const [busy, wait] = useState(false);
+  const [issue, warn] = useState(false);
+  useEffect(() => {
+    available()
+      .then(setSupported)
+      .catch(() => setSupported(false));
+  }, []);
+  if (Platform.OS === 'web' || supported === null) return null;
+  return (
+    <Card>
+      <T kind="section">{t('Verrou biométrique')}</T>
+      <T color="muted">
+        {t(
+          supported
+            ? 'Au lancement et après 5 minutes d’inactivité sur cet appareil. La déconnexion désactive le verrou.'
+            : 'Biométrie indisponible. Vérifie les réglages de ton appareil.',
+        )}
+      </T>
+      {supported && (
+        <Button
+          secondary
+          busy={busy}
+          icon="finger-print"
+          label={t(protectedSession ? 'Désactiver le verrou' : 'Activer le verrou')}
+          onPress={async () => {
+            wait(true);
+            try {
+              warn(!(await toggleProtection()));
+            } catch {
+              warn(true);
+            } finally {
+              wait(false);
+            }
+          }}
+        />
+      )}
+      {issue && <Feedback error message={t('Vérification interrompue. Réessaie ou reconnecte-toi.')} />}
+    </Card>
+  );
+}
+
 export default function ProfileScreen() {
   const { t, number } = useLocale();
   const { user, signOut } = useAuth();
@@ -255,6 +301,7 @@ export default function ProfileScreen() {
             </>
           )
         )}
+        <DeviceLock />
         <Button
           label={t('Notifications')}
           icon="notifications-outline"

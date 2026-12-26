@@ -8,7 +8,7 @@
     "@expo/vector-icons": "^15.0.2",
     "@react-native-async-storage/async-storage": "2.2.0",
     "axios": "^1.22.0",
-    "expo": "~58.1.4",
+    "expo": "~58.1.5",
     "expo-blur": "~58.0.7",
     "expo-camera": "~58.0.15",
     "expo-constants": "~58.0.16",
@@ -18,11 +18,12 @@
     "expo-image-manipulator": "~58.0.16",
     "expo-image-picker": "~58.0.10",
     "expo-linear-gradient": "~58.0.4",
-    "expo-linking": "~58.0.17",
+    "expo-linking": "~58.0.18",
+    "expo-local-authentication": "~58.0.3",
     "expo-notifications": "~58.1.12",
-    "expo-router": "~58.1.1",
+    "expo-router": "~58.1.2",
     "expo-secure-store": "~58.0.4",
-    "expo-splash-screen": "~58.0.15",
+    "expo-splash-screen": "~58.0.16",
     "expo-status-bar": "~58.0.6",
     "expo-system-ui": "~58.0.7",
     "react": "19.3.0",
@@ -49,6 +50,9 @@
     "typescript": "~6.0.3"
   },
   "overrides": {
+    "react-native-svg@15.16.0": {
+      "css-select": "7.0.0"
+    },
     "@expo/fingerprint@0.22.0": {
       "minimatch": "11.0.13"
     }

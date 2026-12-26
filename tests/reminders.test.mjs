@@ -41,3 +41,19 @@ test('rescheduling replaces changed hours, time zones and accounts without dupli
   await reconcile(driver, new Map());
   assert.deepEqual([...keys], ['unrelated']);
 });
+
+test('only current-account reminder identifiers can open fixed internal routes', async () => {
+  const { destination, prefix } = await import('../src/reminders/plan.js');
+  const route = kind => destination(7, prefix + '7.' + kind + '.1.09:00.UTC.ar');
+  for (const meal of ['breakfast', 'lunch', 'dinner'])
+    assert.deepEqual(route(meal), { pathname: '/nutrition', params: { addRequest: meal } });
+  for (const section of ['weight', 'water'])
+    assert.deepEqual(route(section), { pathname: '/progression', params: { section } });
+  assert.equal(route('workout'), '/fitness');
+  assert.equal(route('bedtime'), '/sommeil');
+  assert.equal(route('goals'), '/objectifs');
+  assert.equal(route('test'), '/notifications');
+  assert.equal(route('https://example.org'), null);
+  assert.equal(destination(7, prefix + '70.weight.1'), null);
+  assert.equal(destination(null, prefix + '7.goals.1'), null);
+});

@@ -4,7 +4,7 @@ import { ApiError, normalizeApiError } from './apiErrors.js';
 
 /**
  * @typedef {{ read: () => Promise<string | null>, write: (token: string) => Promise<void>,
- *   clear: () => Promise<void> }} TokenStore
+ *   protect?: (token: string, enabled: boolean) => Promise<void>, clear: () => Promise<void> }} TokenStore
  * @typedef {{ access: string | null, refresh: string }} Session
  * @typedef {import('axios').InternalAxiosRequestConfig & {
  *   sessionVersion?: number, retried?: boolean
@@ -206,6 +206,15 @@ export function createApiClient({ baseURL, allowHttp = false, tokenStore, adapte
     publicApi,
     login,
     clearSession,
+    /** @param {boolean} enabled */
+    async setProtection(enabled) {
+      const previousVersion = version;
+      await withStorage(async () => {
+        if (version !== previousVersion || !session || !tokenStore.protect) throw sessionChanged();
+        await tokenStore.protect(session.refresh, enabled);
+        if (version !== previousVersion) throw sessionChanged();
+      });
+    },
     async hasSession() {
       await restoreSession();
       return session !== null && session !== undefined;
