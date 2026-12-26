@@ -15,6 +15,20 @@ npx eas-cli@latest build --platform ios --profile preview
 
 4. Installer l’APK sur Android et la version iOS signée sur un appareil enregistré. Vérifier les permissions caméra, galerie et notifications en cas d’accord, de refus et d’annulation. Contrôler l’aperçu sans envoi, le scanner, le changement de langue, le rappel de coucher, la restauration de session, les gestes 3D, les Safe Areas, les lecteurs d’écran et les animations réduites.
 
+### Recette native avant diffusion
+
+Utiliser exclusivement une API de validation. Vérifier signature, profil de provisionnement iOS, appareils autorisés et quotas de build avant toute commande EAS. Les essais de caméra et Face ID demandent un binaire contenant les modules natifs. Conserver le profil de diffusion et les secrets V3 inchangés.
+
+| Parcours | Résultat attendu sur Android et iOS |
+| --- | --- |
+| Biométrie | Tester appareil sans enrôlement, activation, refus, lancement à froid, annulation puis mot de passe, cinq minutes d’inactivité, nouvel enrôlement, désactivation et déconnexion. Vérifier Face ID, Touch ID ou biométrie Android forte selon le matériel. |
+| Huit rappels | Activer, modifier jour et heure, désactiver puis réactiver chaque type. Vérifier le test immédiat, le premier plan, l’arrière-plan, l’application fermée et le redémarrage du téléphone. Contrôler le jour local, le changement de fuseau et l’absence de doublons. |
+| Ouverture | Vérifier eau et poids dans Progression, séance dans Fitness, les trois repas dans Nutrition, sommeil et objectifs. Changer de compte et vérifier qu’aucun ancien rappel ne donne accès à ses données. |
+| Vision et scanner | Tester caméra, galerie, permissions, refus, retrait, correction et reconnexion, sans envoyer de donnée personnelle aux services gratuits. Vérifier les codes-barres avec et sans réseau. |
+| Ergonomie | Tester petit écran, taille du texte, TalkBack, VoiceOver, RTL, thèmes, rotation 3D, gestes, vue 2D, animations réduites et gestion d’une panne réseau. |
+
+Les notifications sont locales. Les jours et heures sont conservés côté Django. L’appareil recalcule les déclenchements au retour au premier plan et après changement de fuseau détecté en activité. Aucun jeton Expo Push n’est nécessaire. Les délais en veille et les restrictions du système doivent être observés sur appareil.
+
 ## Installation de la V3 publiée
 
 [← Accueil du projet](../README.md) · [Release v3.0.0](https://github.com/admoujta/fitlife-fitness-nutrition/releases/tag/v3.0.0)

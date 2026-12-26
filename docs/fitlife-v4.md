@@ -1,5 +1,7 @@
 # FitLife V4 · Rapport de validation du 22 décembre 2026
 
+> Archive du 22 décembre. Consulter le [rapport du 26 décembre](release-v4.md) pour les migrations, l’IA, la biométrie et les résultats actuels.
+
 La branche `feature/fitlife-v4` part de `develop` au commit `c6b16cb`. Elle conserve les contributions des [cinq membres](../README.md#equipe). La V3 reste la version distribuée. La validation utilise PostgreSQL 17 local et des données fictives. Aucune migration sur Neon, signature mobile, publication de version ou souscription à un service IA.
 
 ## Galerie avant et après

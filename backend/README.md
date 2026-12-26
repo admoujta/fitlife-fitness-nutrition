@@ -25,11 +25,14 @@ Renseignez le même mot de passe dans `POSTGRES_PASSWORD` et dans `DATABASE_URL`
 ```bash
 docker compose --env-file backend/.env up -d --wait
 cd backend
+python manage.py migrate --plan
 python manage.py migrate
+python manage.py seed_reference_foods
+python manage.py seed_exercises
 python manage.py runserver 127.0.0.1:8001
 ```
 
-Depuis un autre terminal, vérifiez l’API avec `curl -fsS http://127.0.0.1:8001/api/health/`. Pour utiliser l’admin ou tester la connexion JWT, créez un utilisateur local avec `python manage.py createsuperuser`. Pour un téléphone sur le même réseau, ajoutez l’adresse IP de la machine dans `ALLOWED_HOSTS` et lancez Django avec `python manage.py runserver 0.0.0.0:8001`. Les URL Expo figurent dans le [contrat API](../docs/api.md).
+Depuis un autre terminal, vérifiez l’API avec `curl -fsS http://127.0.0.1:8001/api/health/`. Tester aussi PostgreSQL avec `curl -fsS http://127.0.0.1:8001/api/ready/`. Le [Swagger local](http://127.0.0.1:8001/api/docs/) permet des écritures dans cette base. Utiliser des comptes de test. Pour utiliser l’admin ou tester la connexion JWT, créez un utilisateur local avec `python manage.py createsuperuser`. Pour un téléphone sur le même réseau, ajoutez l’adresse IP de la machine dans `ALLOWED_HOSTS` et lancez Django avec `python manage.py runserver 0.0.0.0:8001`. Les URL Expo figurent dans le [contrat API](../docs/api.md).
 
 Le catalogue d’exercices peut être initialisé avec `python manage.py seed_exercises`, et le catalogue alimentaire avec `python manage.py seed_reference_foods`. Ces commandes préservent les entrées existantes. Après la configuration initiale, lancez `./scripts/start-dev.sh` depuis la racine pour démarrer l’environnement Expo Web.
 
@@ -44,6 +47,8 @@ Le catalogue d’exercices peut être initialisé avec `python manage.py seed_ex
 | `POSTGRES_PASSWORD` | Mot de passe interpolé par Compose | Géré par l’environnement PostgreSQL |
 | `DATABASE_URL` | URL PostgreSQL du rôle `fitlife`, hôte `127.0.0.1`, port `5433`, base `fitlife` | URL mutualisée Neon avec vérification TLS du serveur |
 | `DIRECT_DATABASE_URL` | Inutile avec Docker | URL directe vers la même base, réservée aux migrations sur Render |
+| `CRON_SECRET` | Absent sauf essai isolé | Secret distinct de 50 caractères minimum pour la purge quotidienne |
+| `FITLIFE_AI_PROVIDER` | `disabled` | Laisser désactivé jusqu’à [vérification du projet et accord](../docs/ai.md) |
 | `TRUST_PROXY_SSL_HEADER` | Désactivé | Activez uniquement derrière un proxy de confiance qui remplace `X-Forwarded-Proto` |
 
 En local, Django lit `backend/.env` en complément des variables de processus. Sur Render, Django ignore ce fichier et ajoute `RENDER_EXTERNAL_HOSTNAME` à la liste des hôtes autorisés. La configuration de production redirige vers HTTPS, sécurise les cookies, active HSTS pendant une heure, sous-domaines inclus, et sert les réponses DRF en JSON. Utilisez un serveur WSGI ou ASGI de production et servez les fichiers statiques de l’admin depuis `STATIC_ROOT` après `python manage.py collectstatic`. Configurez la limitation des tentatives de connexion et de renouvellement au niveau du proxy. [Liste de contrôle de déploiement Django](https://docs.djangoproject.com/en/5.2/howto/deployment/checklist/)
@@ -56,9 +61,12 @@ Depuis `backend/`, dans l’environnement virtuel.
 
 ```bash
 python manage.py check
+python manage.py spectacular --validate --fail-on-warn --file /tmp/fitlife-openapi.yml
 python manage.py test
 python manage.py makemigrations --check --dry-run
 ```
+
+Pour la V4, consulter les [cinq migrations attendues](../docs/release-v4.md#6-migrations) et contrôler le rôle et la base cible. Isoler la base de test de toute instance partagée.
 
 La migration `0003_reconcile_legacy_schema` suit `0002_alter_mealentry_quantity_grams`. Elle réconcilie les tables issues de la version préliminaire de `0001_initial`, conserve les données et les relations, et rétablit l’index du journal si nécessaire. Sur ces anciennes tables, les repas prennent `consumed_at` comme date de création approximative et les aliments reçoivent la date de migration.
 

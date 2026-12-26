@@ -1,6 +1,14 @@
 # Historique de FitLife
 
-## 4.0.0 en validation · 22 décembre 2026
+## 4.0.0 en validation · 26 décembre 2026
+
+- API documentée avec Swagger local, sonde PostgreSQL, erreurs JSON, supervision des erreurs serveur et purge protégée.
+- Chat libre et photos sur serveur local avec Ollama et Qwen3-VL. Le mode personnel Gemini est séparé et inactif. Historique séparé par destinataire lors de l’envoi, suggestions, choix du matériel et confirmation des dates. La migration `intelligence.0002_programs` complète les quatre migrations V4 précédentes.
+- Rappels par compte et fuseau, ouverture de l’écran concerné, verrou biométrique local facultatif et restauration protégée.
+- Comparaison des périodes, séries et charges mesurées, sommeil, mesures absentes, filtres et quatre illustrations originales.
+- Contrôles Django, PostgreSQL, OpenAPI, npm et Expo dans Actions. [Résultats et validations en attente](docs/release-v4.md).
+
+## Étape V4 du 22 décembre 2026
 
 ### Démonstration Google Gemini
 

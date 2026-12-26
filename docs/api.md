@@ -9,7 +9,13 @@ Utilisez `Accept: application/json` et envoyez les corps de requête avec `Conte
 | `POST /api/auth/token/refresh/` | `{"refresh":"…"}` | `{"access":"…"}` |
 | `GET /api/auth/me/` | `Authorization: Bearer <access>` | `{"id":1,"username":"…","email":"…"}` |
 
-Health vérifie que le processus Django sert l’API. L’état de PostgreSQL est indiqué par le healthcheck Compose. Les jetons d’accès durent 15 minutes. Les jetons de renouvellement durent 24 heures, et le renouvellement conserve le jeton d’origine et son échéance. `/api/auth/me/` permet d’identifier le compte connecté.
+Health vérifie que le processus Django sert l’API. La sonde publique `GET /api/ready/` effectue `SELECT 1` et renvoie `{"status":"ready"}` ou 503 avec `{"code":"database_unavailable"}` et `Retry-After: 10`. Elle ne contrôle ni les migrations ni le fournisseur IA. Les jetons d’accès durent 15 minutes. Les jetons de renouvellement durent 24 heures, et le renouvellement conserve le jeton d’origine et son échéance. `/api/auth/me/` permet d’identifier le compte connecté.
+
+## Exploration et exploitation
+
+Ouvrir [Swagger en local](http://127.0.0.1:8001/api/docs/) ou télécharger [OpenAPI JSON](http://127.0.0.1:8001/api/schema/). Hors debug, se connecter via une session administrateur. Les ressources Swagger sont servies localement. Les actions dans Swagger utilisent la base courante. Ne saisir qu’un jeton de test. Les erreurs de validation conservent les noms des champs. Les erreurs de routage et de serveur sous `/api/` ont un corps JSON sans trace interne.
+
+La tâche interne `GET /api/internal/purge/` est réservée au planificateur avec son propre Bearer. Elle renvoie 404 si le secret est absent ou incorrect et 200 après nettoyage. Elle est exclue du schéma interactif. Voir la [politique de conservation](security.md).
 
 ## Extensions V4
 
@@ -33,8 +39,14 @@ Ces routes sont disponibles après migration du backend V4. Le JWT d’accès es
 | `GET, POST /api/ai/vision/` | Historique ou analyse d’un JPEG après consentement. |
 | `DELETE /api/ai/vision/{id}/` | Suppression de l’analyse. |
 | `POST /api/ai/vision/{id}/confirm/` | Confirmation atomique des lignes corrigées, 201. Une seconde confirmation renvoie 409. |
+| `GET /api/ai/programs/` | Liste personnelle des programmes et de leurs séances datées, avec état de la séance réelle si elle existe. |
+| `POST /api/ai/programs/` | `{"confirm":true,"message":42,"dates":["2027-01-15"]}` pour une proposition d’une séance. Création 201, doublon ou plafond de 100 plans 409. |
+| `DELETE /api/ai/programs/{id}/` | 204. Les séances réellement ouvertes sont conservées. |
+| `POST /api/ai/sessions/{id}/start/` | `{"confirm":true}` avec l’identifiant planifié. Retourne `id` et `status` de l’entraînement créé (201) ou déjà associé (200). |
 
-Le mode Gemini accepte uniquement les [questions et photo de démonstration avec consentement Google](ai.md#contrat-de-démonstration). Voir les [schémas, limites, pagination et erreurs IA](ai.md#contrat-http) et les [champs des guides sportifs](fitness-v4.md#api-et-migration). Le journal expose en lecture seule la provenance `source_reference` des aliments. Le préfixe `ai:` désigne une estimation.
+Chaque date correspond à une séance de la réponse validée, dans l’ordre strict, entre aujourd’hui UTC et J+365 inclus. La création verrouille le message et le compte. La suppression du fil détache le programme enregistré. Le démarrage ne valide aucune série. Les identifiants privés étrangers renvoient 404.
+
+Le mode local `gemini` accepte uniquement les [questions et photo de démonstration avec consentement Google](ai.md#contrat-de-démonstration). Pour Ollama, ajouter le consentement `local_inference: true` au [contrat local](ai.md#ollama-local). Pour `gemini_paid`, voir le [contrat personnel](ai.md#gemini-personnel). Voir les [schémas, limites, pagination et erreurs IA](ai.md#contrat-http) et les [champs des guides sportifs](fitness-v4.md#api-et-migration). Le journal expose en lecture seule la provenance `source_reference` des aliments. Le préfixe `ai:` désigne une estimation.
 
 ### Exemple de nuit déclarée
 
@@ -223,7 +235,8 @@ Le client envoie le JWT dans `Authorization: Bearer <access>`. Les nouvelles rou
 
 | Méthode et chemin sous `/api/` | Comportement |
 | --- | --- |
-| `GET progress/analytics/?days=7` | Accepte 7, 30 ou 90 jours, jour courant inclus. Renvoie `daily`, `totals`, `previous`, `milestones`, `period` et le prénom du compte si renseigné. |
+| `GET progress/analytics/?days=7` | Accepte 7, 30 ou 90 jours et une fin `end=YYYY-MM-DD` incluse, au plus tard aujourd’hui UTC. Renvoie `daily`, `totals`, `previous`, `milestones`, `period` et le prénom du compte si renseigné. |
+| `daily`, `totals`, `previous` | Séries, répétitions, durée des séries en secondes, volume en kg (charge × répétitions), eau, sommeil et poids. Les moyennes portent sur les jours renseignés. Les mesures absentes restent nulles. Les badges sont évalués à la date courante. |
 | `GET`, `PATCH progress/targets/` | Champs facultatifs `daily_water_target_ml` (150 à 10 000) et `target_weight_kg` (1 à 500, deux décimales). La valeur JSON `null` retire une cible. |
 | `GET progress/water/?date=AAAA-MM-JJ` | Liste des prises du jour demandé, aujourd’hui par défaut. |
 | `POST progress/water/` | Enregistre `date` et `amount_ml` (1 à 5 000). |

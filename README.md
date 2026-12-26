@@ -16,10 +16,10 @@ Application multiplateforme de suivi sportif et nutritionnel
 ![Expo](https://img.shields.io/badge/Expo-SDK%2058-090B14?style=flat-square&logo=expo)
 ![Django](https://img.shields.io/badge/Django-5.2-092E20?style=flat-square&logo=django)
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-17-4169E1?style=flat-square&logo=postgresql&logoColor=white)
-![Tests](https://img.shields.io/badge/Tests-200%20valid%C3%A9s-16A34A?style=flat-square)
+[![Validation V4](https://img.shields.io/badge/V4-Rapport%20de%20tests-16A34A?style=flat-square)](docs/release-v4.md)
 [![API](https://img.shields.io/badge/API-Health%20check-090B14?style=flat-square&logo=vercel)](https://fitlife-v3-api.vercel.app/api/health/)
 
-**V4** · [Bilan et galerie avant/après](docs/fitlife-v4.md) · [Installation locale](#installation) · [Changements](CHANGELOG.md)
+**V4** · [Rapport de validation](docs/release-v4.md) · [Bilan et galerie avant/après](docs/fitlife-v4.md) · [Installation locale](#installation) · [Changements](CHANGELOG.md)
 
 **Téléchargements de la version publiée V3**
 
@@ -39,7 +39,7 @@ Application multiplateforme de suivi sportif et nutritionnel
 | :---: | :---: | :---: | :---: |
 | <img src="docs/screenshots/v4/accueil-v4.png" alt="Accueil V4" width="200"> | <img src="docs/screenshots/v4/sommeil-v4.png" alt="Journal de sommeil" width="200"> | <img src="docs/screenshots/v4/fitness-3d.png" alt="Sélection d’un muscle" width="200"> | <img src="docs/screenshots/v4/arabe-v4.png" alt="Lecture de droite à gauche" width="200"> |
 
-Captures Chrome avec données de test. La fiche 3D utilise une API simulée. La V4 propose six onglets, huit rappels, trois langues et les thèmes clair, sombre ou automatique. Le Coach et Vision sont désactivés par défaut. La [démo locale Gemini](docs/ai.md#google-gemini-en-démonstration-locale) utilise cinq questions fictives et une photo publique. L’adaptateur OpenAI reste disponible séparément.
+Captures Chrome avec données de test. La fiche 3D utilise une API simulée. La V4 propose six onglets, huit rappels, trois langues et les thèmes clair, sombre ou automatique. Le Coach et Vision sont désactivés par défaut. La [démo locale Gemini](docs/ai.md#google-gemini-en-démonstration-locale) utilise cinq questions fictives et une photo publique. Pour le chat libre et les photos, la [configuration locale Ollama](docs/ai.md#ollama-local) utilise le Mac qui héberge Django et PostgreSQL. Le projet Google gratuit reste réservé aux entrées de démonstration.
 
 [Coach et Vision](docs/ai.md) · [Moteur 3D](docs/fitness-v4.md) · [Langues et RTL](docs/i18n.md) · [Sécurité](docs/security.md) · [API](docs/api.md)
 
@@ -138,12 +138,12 @@ L’application React Native utilise une API Django REST partagée et une base P
 | **Accueil** | Lire les anneaux d’activité, consulter le bilan de la semaine et accéder aux actions rapides. |
 | **Entraînements** | Filtrer 39 exercices, enregistrer les séries, chronométrer la récupération et reprendre une séance. |
 | **Nutrition** | Choisir parmi 67 aliments de référence, scanner un produit, ajuster les grammes et enregistrer un repas. |
-| **Progression** | Comparer les périodes, consulter le calendrier d’activité et suivre le poids et l’hydratation. |
+| **Progression** | Comparer 7, 30 ou 90 jours, sélectionner une date et suivre volume, sommeil, poids et hydratation. |
 | **Objectifs** | Ajuster les cibles personnelles et consulter les badges obtenus. |
-| **Profil** | Modifier son compte, choisir la langue et le thème, régler huit types de rappels locaux. |
+| **Profil** | Modifier son compte, choisir la langue et le thème, régler huit types de rappels locaux et activer la biométrie sur appareil compatible. |
 | **Sport** | Manipuler la silhouette, filtrer par muscle, consulter les guides et choisir ses favoris. |
 | **Sommeil** | Depuis l’accueil, saisir une nuit, comparer 7, 30 ou 90 jours et relire ses notes. |
-| **Coach** | Gérer plusieurs discussions et composer un programme avec partage sportif facultatif lorsque le fournisseur est actif. |
+| **Coach** | Gérer ses fils, demander un plan, confirmer les dates, démarrer une séance puis saisir ses séries réelles. La génération exige un fournisseur autorisé. |
 | **Vision** | Depuis Nutrition, prévisualiser une photo, consentir à l’analyse si disponible, ajuster puis confirmer le repas. |
 
 <details>
@@ -180,23 +180,25 @@ Avec une API disponible et un compte de test, suis ce parcours pour vérifier qu
 flowchart TD
     W["Web · GitHub Pages"] --> C["Client Axios · HTTPS / JWT"]
     R["Android · APK signé"] --> M["Mobile · React Native / Expo"]
-    I["iOS · IPA signé localement"] --> M
+    I["iOS · signature EAS prévue"] --> M
     M --> C
     C --> A["Django REST · Vercel"]
     A -->|TLS| D[("PostgreSQL · Neon")]
     A -->|Recherche code-barres| O["Open Food Facts"]
     A --> P["Comptes · Sommeil · Sécurité"]
     A --> Q["Intelligence · Consentement et quotas"]
-    Q -. activation serveur .-> F["Fournisseur IA"]
+    Q -. activation serveur .-> F["Ollama local ou fournisseur autorisé"]
     M --> B["Projection 3D locale et schéma 2D"]
     M --> N["Notifications locales"]
+    M --> S["SecureStore et biométrie facultative"]
+    A --> G["Progression · Programmes · Journal"]
 ```
 
 | Couche | Technologies / hébergement | Responsabilité |
 | --- | --- | --- |
 | Application | React Native, Expo SDK 58, Expo Router, Axios | Écrans mobiles et Web, navigation et gestion des requêtes |
 | Backend | Python 3.13, Django 5.2, Django REST Framework | Validation et logique métier |
-| Authentification | Simple JWT, Expo SecureStore | Session et contrôle des accès |
+| Authentification | Simple JWT, SecureStore, LocalAuthentication | Session et contrôle des accès |
 | Base de données | PostgreSQL 17, Neon | Persistance relationnelle et isolation des comptes |
 | Infrastructure | Vercel Hobby, GitHub Pages, EAS Build | API HTTPS, publication Web et distribution des artefacts via GitHub Releases |
 | Développement | Docker Compose, GitHub Actions | Environnements reproductibles et contrôles automatisés |
@@ -219,6 +221,10 @@ Pour la V4, utiliser une API de développement isolée. L’URL de base de la V3
 | Méthode | Endpoint | Utilisation |
 | --- | --- | --- |
 | GET | `/api/health/` | Disponibilité de Django |
+| GET | `/api/ready/` | Connexion PostgreSQL |
+| GET | `/api/docs/` et `/api/schema/` | Swagger et OpenAPI, personnel administrateur hors développement |
+| GET / POST | `/api/ai/programs/` | Plans confirmés et dates |
+| POST | `/api/ai/sessions/{id}/start/` | Ouvrir une séance planifiée |
 | POST | `/api/auth/register/` | Inscription |
 | POST | `/api/auth/token/` | Connexion JWT |
 | POST | `/api/auth/token/refresh/` | Renouvellement |
@@ -283,6 +289,8 @@ python backend/manage.py seed_exercises
 
 Ouvre [FitLife Web](http://localhost:8081) et crée ton compte. Vérifie [la santé de l’API](http://127.0.0.1:8001/api/health/) en cas de problème. Si le script sélectionne un autre port, utilise l’adresse affichée dans le terminal.
 
+**Pour une soutenance sans coût d’API**, installer le [modèle local](docs/ai.md#ollama-local) et lancer le serveur Ollama avec le cloud désactivé. Démarrer ensuite le script avec `FITLIFE_AI_PROVIDER=ollama ./scripts/start-dev.sh` sur une base locale.
+
 **Pour les démarrages locaux suivants**, lance `./scripts/start-dev.sh` depuis la racine. Après une mise à jour contenant de nouvelles migrations, exécute `backend/.venv/bin/python backend/manage.py migrate` avec PostgreSQL actif.
 
 <details>
@@ -302,7 +310,7 @@ Le [guide Vercel et Neon](docs/vercel.md) décrit le déploiement de production.
 
 ## Vérifications
 
-**V4 en local** · 129 tests Django et 71 tests JavaScript réussis. La matrice initiale couvre 243 états Web. TypeScript sur les services, ESLint, Expo Doctor et les exports des trois plateformes ont réussi. Trois requêtes réelles Gemini Free Tier et les parcours simulés Chrome ont réussi. Les essais sur appareils physiques restent à faire. [Périmètre et limites](docs/fitlife-v4.md).
+**V4 en local** · 148 tests Django et 79 tests JavaScript réussis. TypeScript sur les services, ESLint, Expo Doctor et les exports Web, Android et iOS ont réussi. [Le rapport de validation](docs/release-v4.md) distingue les essais PostgreSQL, les simulations de fournisseurs et les tests natifs encore nécessaires.
 
 <details>
 <summary>Historique des validations V3</summary>
@@ -334,20 +342,23 @@ Exécute les commandes depuis la racine avec PostgreSQL local actif et l’envir
 python backend/manage.py check
 python backend/manage.py makemigrations --check --dry-run
 python backend/manage.py migrate --check
+python backend/manage.py spectacular --validate --fail-on-warn --file /tmp/fitlife-openapi.yml
 (cd backend && python manage.py test)
 node --experimental-test-module-mocks --test tests/*.test.mjs
 npx tsc --noEmit
 npm run lint
 npx expo-doctor
+npm audit
 ```
 
 Vérification locale du serveur de développement.
 
 ```bash
 curl -fsS http://127.0.0.1:8001/api/health/
+curl -fsS http://127.0.0.1:8001/api/ready/
 ```
 
-Le contrôle de santé confirme que Django répond. La connexion, une écriture et sa relecture sont nécessaires pour contrôler également PostgreSQL.
+La sonde health confirme que Django répond et ready vérifie la connexion PostgreSQL. Une écriture et sa relecture complètent ce contrôle.
 
 </details>
 
@@ -365,7 +376,7 @@ Le contrôle de santé confirme que Django répond. La connexion, une écriture 
 
 ## Équipe et contributions
 
-Projet académique en développement mobile, réalisé par cinq membres à l’EMSI Casablanca.
+Projet académique en développement mobile, réalisé par cinq membres à l’EMSI Casablanca. Le tableau reprend les responsabilités historiques. Les travaux transversaux de la PR #44 sont détaillés dans le [rapport V4](docs/release-v4.md).
 
 | Membre | Contribution principale |
 | --- | --- |

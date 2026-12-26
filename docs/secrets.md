@@ -1,5 +1,11 @@
 # Secrets FitLife et procédure de rotation
 
+## Décision du 26 décembre 2026
+
+Préparation uniquement. Les dates et les noms des variables de production Vercel ne prouvent pas la rotation de l’ancienne clé. Aucun secret de production n’a été lu en clair, remplacé ou essayé. L’incident reste ouvert jusqu’à confirmation privée par le responsable.
+
+Une répétition sur PostgreSQL local a utilisé deux jeux de clés jetables avec `DEBUG=False`. Après redémarrage avec les clés neuves, la signature Django et les deux anciens JWT de test ont été refusés. Le nouveau jeton a été accepté. Ne pas réintroduire l’ancienne clé lors d’un retour arrière. La future clé de purge doit être indépendante des deux clés de signature.
+
 ## Résultat du contrôle local du 21 décembre 2026
 
 **Une ancienne clé de signature Django a été publiée en clair** dans `backend/config/settings.py`. Elle apparaît le 15 décembre dans le commit `aa0bd8506615` et dans quatre instantanés au total. Les commits `e9f793c2655f` et `4cdc20c7e6df` l’ont retirée sur leurs branches respectives. Au moment du contrôle, les arbres synchronisés de `origin/develop` et `origin/main` ne contenaient plus cette valeur. Les anciens objets Git restent consultables.

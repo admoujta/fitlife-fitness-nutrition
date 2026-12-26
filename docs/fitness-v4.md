@@ -1,6 +1,6 @@
 # Fitness V4
 
-Dans **Sport → Explorer les exercices en 3D**, touche un muscle ou utilise les filtres par groupe et par matériel. Fais glisser horizontalement pour effectuer une rotation complète. La double flèche inverse la vue. Les commandes + et − règlent le zoom de 1 à 3. Après avoir agrandi le modèle, active le déplacement pour le faire glisser dans les deux directions. La flèche circulaire rétablit le cadrage.
+Dans **Sport → Explorer les exercices en 3D**, touche un muscle ou utilise les filtres par niveau, groupe et matériel. Fais glisser horizontalement pour effectuer une rotation complète. La double flèche inverse la vue. Les commandes + et − règlent le zoom de 1 à 3. Après avoir agrandi le modèle, active le déplacement pour le faire glisser dans les deux directions. La flèche circulaire rétablit le cadrage.
 
 Dans la fiche d’un exercice, le vert indique le groupe principal. Les groupes secondaires apparaissent en cyan et sont aussi nommés. Pour les activités cardio, les jambes apparaissent en cyan à titre indicatif. Le modèle illustre des zones générales. Les couleurs ne mesurent aucune activité musculaire. Les difficultés et erreurs courantes sont des repères éditoriaux.
 
@@ -11,6 +11,14 @@ Quatre exercices disposent d’une démonstration articulée à la demande avec 
 | <img src="screenshots/v4/fitness-3d.png" width="290" alt="Catalogue avec pectoraux sélectionnés"> | <img src="screenshots/v4/fitness-curl.png" width="290" alt="Flexion des coudes avec haltères en cours de lecture"> |
 
 Captures de l’export Expo Web exécuté dans Chrome via Playwright, fenêtre de 393 × 880 pixels CSS, API simulée avec deux exercices. Ces images montrent l’interface réelle. La capture de droite est une image de l’animation.
+
+## De la proposition aux mesures
+
+Les 39 guides sont conservés. [Quatre schémas originaux en deux phases](../src/components/fitness/MovementGuide.js) illustrent les pompes, le pont fessier, le crunch et le bird-dog. La projection animée vise 30 images par seconde. Cette cible doit être mesurée sur téléphone. La vue 2D et les instructions textuelles restent disponibles.
+
+Depuis le Coach, choisir les jours et le matériel. Le partage du profil est facultatif. Sans niveau partagé, le serveur limite les choix au niveau débutant. Relire la proposition, confirmer les dates puis ouvrir le programme pour démarrer. Le lancement crée une séance vide de séries avec les consignes en notes. Les objectifs proposés ne sont jamais comptabilisés comme une performance.
+
+La progression compare deux périodes consécutives. Les séries sont agrégées par séance terminée. La durée de séance est comptée une fois et la durée cumulée des séries reste distincte. Le volume additionne les produits de charge et de répétitions renseignés. Un jour sans mesure n’est pas interpolé.
 
 ## Architecture et attribution
 
@@ -34,7 +42,7 @@ Toutes ces opérations nécessitent un JWT.
 
 Le guide fournit `difficulty`, `mistake_fr`, `secondary_groups` et `motion`. Une chaîne vide pour `motion` indique l’absence de démonstration. Les mouvements reconnus sont `lateral_raise`, `front_raise` et `curl`. Le client ignore les identifiants inconnus. La restriction d’unicité en base porte sur le couple utilisateur et exercice. Le catalogue utilise une jointure et une sous-requête `EXISTS` pour éviter une requête supplémentaire par ligne.
 
-## Validation et limites
+## Validation initiale et limites
 
 - `(cd backend && .venv/bin/python manage.py test workouts)` sur une instance PostgreSQL 17 isolée a exécuté 15 tests avec succès, dont la conservation des données antérieures, le double amorçage, les requêtes anonymes, l’isolation des favoris et les séances.
 - `node --test tests/fitness3d.test.mjs` a exécuté six tests avec succès, dont la sélection avant et arrière, la fermeture de la rotation, les poses articulées, les couleurs et la recherche en arabe.

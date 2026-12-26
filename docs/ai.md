@@ -2,12 +2,74 @@
 
 ## Activer le service
 
-L’IA est désactivée à l’installation. Les historiques, leur suppression et la confirmation d’une analyse existante restent disponibles quand le fournisseur est hors ligne. La validation V4 a utilisé trois requêtes Gemini sur un projet Free Tier confirmé sans facturation liée. Aucun achat, abonnement ou appel OpenAI réel.
+L’IA est désactivée à l’installation. Les historiques, leur suppression et la confirmation d’une analyse existante restent disponibles quand le fournisseur est hors ligne. La validation historique du 22 décembre a utilisé trois requêtes Gemini sur un projet Free Tier confirmé sans facturation liée. Aucun achat, abonnement ou appel OpenAI réel.
 
-1. Préparer le [backend Django](../backend/README.md) avec `backend/requirements.txt`. La migration additive `intelligence.0001_initial` crée les tables des conversations, messages, analyses et compteurs de requêtes. Appliquer les migrations sur la base de développement et lancer `python manage.py seed_exercises` depuis `backend/`. Les programmes utilisent les exercices présents dans le catalogue.
+1. Préparer le [backend Django](../backend/README.md) avec `backend/requirements.txt`. La migration additive `intelligence.0001_initial` crée les tables des conversations, messages, analyses et compteurs de requêtes. La migration `intelligence.0002_programs` ajoute le destinataire, les propositions, les suggestions et les séances planifiées. Appliquer les migrations sur la base de développement et lancer `python manage.py seed_exercises` depuis `backend/`. Les programmes utilisent les exercices présents dans le catalogue.
 2. Laisser `FITLIFE_AI_PROVIDER=disabled` et `FITLIFE_AI_KEY` vide pour les simulations. Pour la démonstration locale Google, suivre la section Gemini. Après accord explicite sur le budget et le traitement des données, le responsable peut sélectionner `openai` et fournir une clé d’API de projet à portée minimale dans le gestionnaire de secrets du **backend uniquement**. En local, utiliser le fichier ignoré `backend/.env`. Éviter les journaux, commandes contenant la clé, variables Expo et fichiers suivis. Voir [la procédure de rotation](secrets.md).
 3. Redémarrer le backend concerné et ouvrir FitLife AI avec un compte de test. L’état `configured` indique la présence d’une configuration reconnue. Seule une requête autorisée vérifie l’accès effectif au modèle. Une clé refusée renvoie une erreur explicite, sans enregistrer de réponse. Pour désactiver les nouveaux appels, remettre le fournisseur à `disabled` et redémarrer le backend.
 4. Pour un autre fournisseur, implémenter `name`, `demo` et `generate(instructions=…, data=…, schema=…, image=…)` dans un adaptateur enregistré dans [providers.py](../backend/intelligence/providers.py). Fixer l’hôte HTTPS côté serveur et garder le même contrat JSON. Revoir les coûts, les conditions, la notice et le consentement client en cas de changement du destinataire des données.
+
+## Ollama local
+
+**Option retenue avec un budget de 0 DH de service.** Le Mac exécute Django, PostgreSQL et [Qwen3-VL 4B Instruct](https://ollama.com/library/qwen3-vl:4b-instruct) via Ollama. Les [poids du modèle](https://huggingface.co/Qwen/Qwen3-VL-4B-Instruct) sont distribués sous Apache 2.0. Compter environ 3,3 Go à télécharger, puis du temps de calcul et de l’électricité sur la machine existante. Aucun abonnement ni clé. Le téléphone envoie la demande au serveur FitLife, qui exécute le modèle. Ce mode ne fonctionne pas sur Vercel avec Neon.
+
+### Démarrer sur le Mac de démonstration
+
+1. Préparer une installation [locale isolée](../README.md#installation) et les deux catalogues. Utiliser un Mac de confiance, une base locale et des comptes fictifs pour les essais. Arrêter tout ancien serveur Django FitLife avant un changement de mode. Le script refuse de réutiliser un serveur Django si le fournisseur est précisé dans la commande.
+2. Installer [Ollama](https://ollama.com/download), puis le lancer dans un premier terminal avec le [cloud désactivé](https://docs.ollama.com/faq). Vérifier dans son journal la désactivation et l’écoute sur la boucle locale. Ne pas publier ce port.
+
+```bash
+OLLAMA_HOST=127.0.0.1:11434 OLLAMA_NO_CLOUD=1 OLLAMA_NUM_PARALLEL=1 OLLAMA_MAX_QUEUE=2 ollama serve
+```
+
+3. Dans un autre terminal, depuis la racine du projet, télécharger le modèle une fois puis démarrer FitLife. L’empreinte attendue commence par `84f7ed8042fa`. En cas de nouvelle révision, examiner les changements et refaire les essais avant de modifier l’empreinte complète dans le code.
+
+```bash
+export OLLAMA_HOST=127.0.0.1:11434 OLLAMA_NO_CLOUD=1
+ollama pull qwen3-vl:4b-instruct
+ollama list
+FITLIFE_AI_PROVIDER=ollama FITLIFE_AI_KEY= FITLIFE_GEMINI_PAID_KEY= ./scripts/start-dev.sh
+```
+
+4. Ouvrir la vue Coach. Le statut doit afficher Ollama. Choisir la langue, saisir un message et vérifier le destinataire avant de consentir. Dans Vision, cadrer uniquement les aliments. Corriger les portions et privilégier la référence du catalogue ou l’étiquette quand elle est connue. Pour arrêter, fermer les deux processus puis relancer Django avec `FITLIFE_AI_PROVIDER=disabled`.
+
+### Frontière de confidentialité
+
+- Le serveur refuse les hôtes de base hors boucle locale, Vercel et Render dans ce mode. Il contrôle le nom et l’empreinte du modèle via [les modèles locaux](https://docs.ollama.com/api/tags), puis utilise exclusivement `127.0.0.1:11434/api/chat` sans redirection, outil, proxy ou repli cloud. Le contrôle de la machine, du pare-feu et des sauvegardes reste à la charge de l’exploitant. Une adresse locale ne garantit pas à elle seule l’intégrité du serveur.
+- Les messages, plans et corrections sont conservés en base. Les photos sont réencodées en mémoire avant le calcul, sans conservation en base. Éviter les journaux de corps, captures de trafic et caches de débogage. Pour les données personnelles, utiliser HTTPS sur un serveur privé maîtrisé, sans debug, avec contrôle des accès et des sauvegardes. Ne pas exposer Metro, PostgreSQL ou Ollama sur Internet.
+- Les six derniers messages sont filtrés selon le destinataire et le partage de contexte. L’option de partage inclut niveau, objectif sportif, cible hebdomadaire, compteurs de deux semaines et détail limité des trois dernières séances terminées. Les autres fonctionnalités réseau comme la recherche par code-barres restent indépendantes.
+- Les [réponses structurées](https://docs.ollama.com/capabilities/structured-outputs) sont validées côté Django. Délai socket local de 90 s pour la génération, 2 s pour l’inventaire et délai client de 100 s. Les mêmes quotas PostgreSQL s’appliquent. Une erreur ne crée ni réponse ni analyse fictive. Les conseils restent généraux. Les portions, ingrédients cachés et valeurs nutritives ne peuvent pas être établis avec certitude par une image. Le format du modèle sépare le poids de la portion des valeurs pour 100 g. L’interface et Django refusent une estimation dont les protéines, glucides et lipides dépassent ensemble 100 g pour 100 g. Les noms arabes sont contrôlés côté serveur en mode local.
+
+### Contrat local
+
+`GET /api/ai/status/` renvoie `local_inference: true` lorsque le modèle local est disponible. Les deux envois exigent `consent: true` et `local_inference: true`. Les consentements cloud ne sont pas interchangeables. Exemples de structures pour le chat et Vision, à envoyer séparément sur les mêmes routes que dans le tableau HTTP.
+
+```json
+{"language":"fr","content":"Prépare une séance à la maison","share_context":false,"plan":{"days":1,"equipment":"bodyweight"},"consent":true,"local_inference":true}
+```
+
+```json
+{"language":"fr","image":"<JPEG en Base64>","consent":true,"local_inference":true}
+```
+
+Le bloc `plan` est facultatif. Il accepte de 1 à 4 séances et `bodyweight`, `dumbbells` ou `gym`. Le modèle propose des mouvements parmi les exercices admissibles. Django vérifie le volume proposé, rend les consignes et conserve le plan uniquement après [confirmation des dates](api.md#extensions-v4).
+
+### Essai réel reproductible
+
+Charger dans le processus une `DATABASE_URL` de test sur `127.0.0.1` avec droit de création de base, activer le venv et préparer trois JPEG publics autorisés. Le script utilise des utilisateurs de test et supprime sa base temporaire. Les noms des aliments et les conseils générés sont imprimés pour revue. Ne pas utiliser de contenu privé. Pour Chrome, préparer aussi l’export de la dernière section.
+
+```bash
+python scripts/check-ollama-live.py premier.jpg deuxieme.jpg troisieme.jpg
+NODE_PATH=/chemin/qa/node_modules FITLIFE_QA_PHOTO=premier.jpg node scripts/check-ai.mjs /tmp/fitlife-ai-web --ollama-live
+```
+
+## Gemini personnel
+
+**Inactif pour le projet Free Tier confirmé.** Les [conditions Google](https://ai.google.dev/gemini-api/terms) excluent la transmission de données personnelles aux services gratuits. Le budget fixé à 0 DH exclut l’activation payante. N’envoyer ni texte libre ni photo personnelle dans le mode gratuit.
+
+Le code prévoit un mode distinct pour un éventuel autre déploiement. Il exigerait la vérification du [niveau de facturation](https://ai.google.dev/gemini-api/docs/billing#verify-billing), de la correspondance clé-projet, des régions, des conditions de traitement, de l’accès adulte et un accord budgétaire séparé. Le [tarif standard](https://ai.google.dev/gemini-api/docs/pricing#gemini-3.1-flash-lite) consulté indique 0,25 USD par million de jetons texte ou image en entrée et 1,50 USD en sortie. Les quotas applicatifs ne garantissent pas un plafond monétaire.
+
+Les contrôles côté serveur exigent le mode `gemini_paid`, une clé dédiée `FITLIFE_GEMINI_PAID_KEY`, une approbation `FITLIFE_GEMINI_PAID_APPROVED=yes` et le groupe Django `fitlife-gemini-adults` attribué après vérification. Le corps reprend le contrat local en remplaçant le champ `local_inference` par `google_paid`. Ne jamais utiliser une clé gratuite pour ce mode. Ces contrôles ne vérifient pas la facturation chez Google. Aucun accès n’a été accordé en production.
 
 ## Google Gemini en démonstration locale
 
@@ -88,7 +150,7 @@ sequenceDiagram
 
 ## Contrat HTTP
 
-Le tableau décrit les routes communes et les corps de génération OpenAI. Pour Gemini, utiliser le contrat de démonstration ci-dessus. Toutes les routes sont relatives à `/api/ai/` et exigent un JWT d’accès. Les écritures acceptent du JSON. Le champ `language` vaut `fr`, `en` ou `ar`. Les indicateurs de consentement et de confirmation doivent être le booléen JSON `true`.
+Le tableau décrit les routes communes et les corps de génération OpenAI. Les modes Ollama et Gemini ont chacun leur contrat de consentement ci-dessus. Toutes les routes sont relatives à `/api/ai/` et exigent un JWT d’accès. Les écritures acceptent du JSON. Le champ `language` vaut `fr`, `en` ou `ar`. Les indicateurs de consentement et de confirmation doivent être le booléen JSON `true`.
 
 | Route | Contrat |
 | --- | --- |
@@ -120,9 +182,10 @@ Installer Chrome et rendre Playwright disponible dans un dossier de test externe
 ```bash
 EXPO_NO_DOTENV=1 EXPO_PUBLIC_API_URL=https://local.example/api/ npx expo export --platform web --output-dir /tmp/fitlife-ai-web
 NODE_PATH=/chemin/qa/node_modules node scripts/check-ai.mjs /tmp/fitlife-ai-web
+NODE_PATH=/chemin/qa/node_modules node scripts/check-ai.mjs /tmp/fitlife-ai-web --mock-personal
 for language in fr en ar; do
   NODE_PATH=/chemin/qa/node_modules node scripts/check-ai.mjs /tmp/fitlife-ai-web --gemini "$language"
 done
 ```
 
-[Le test](../scripts/check-ai.mjs) intercepte l’origine de test dans Chrome. Le [serveur temporaire](../scripts/ai_web_server.py) crée une base aléatoire, simule le transport HTTPS du fournisseur et détruit sa base en fin de parcours. Le premier état vérifie l’absence de fournisseur. Les suivants contrôlent consentement, délai, reprise, panne, quota, historique et ajout de deux aliments. Le sélecteur reçoit une icône du dépôt. Ce scénario ne mesure ni la caméra d’un téléphone ni l’exactitude d’une estimation.
+[Le test](../scripts/check-ai.mjs) intercepte l’origine de test dans Chrome. Le [serveur temporaire](../scripts/ai_web_server.py) crée une base aléatoire, simule le transport HTTPS du fournisseur et détruit sa base en fin de parcours. Le premier état vérifie l’absence de fournisseur. Les suivants contrôlent consentement, délai, reprise, panne, quota, historique et ajout de deux aliments. Le sélecteur reçoit une icône du dépôt ou une photo publique via `FITLIFE_QA_PHOTO`. Seul le mode explicite `--ollama-live` utilise le modèle local réel. Ce scénario ne mesure ni la caméra d’un téléphone ni l’exactitude d’une estimation.
