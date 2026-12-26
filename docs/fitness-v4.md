@@ -1,16 +1,16 @@
 # Fitness V4
 
-Dans **Sport → Explorer les exercices en 3D**, touche un muscle ou utilise les filtres par niveau, groupe et matériel. Fais glisser horizontalement pour effectuer une rotation complète. La double flèche inverse la vue. Les commandes + et − règlent le zoom de 1 à 3. Après avoir agrandi le modèle, active le déplacement pour le faire glisser dans les deux directions. La flèche circulaire rétablit le cadrage.
+Dans **Entraînements → Explorer les exercices**, les 39 fiches partagent le même format compact. Utilise les filtres par niveau, groupe et matériel ou ouvre **Anatomie 3D** pour toucher un muscle. Fais glisser horizontalement pour effectuer une rotation complète. La double flèche inverse la vue. Les commandes + et − règlent le zoom de 1 à 3. Après avoir agrandi le modèle, active le déplacement pour le faire glisser dans les deux directions. La flèche circulaire rétablit le cadrage.
 
-Dans la fiche d’un exercice, le vert indique le groupe principal. Les groupes secondaires apparaissent en cyan et sont aussi nommés. Pour les activités cardio, les jambes apparaissent en cyan à titre indicatif. Le modèle illustre des zones générales. Les couleurs ne mesurent aucune activité musculaire. Les difficultés et erreurs courantes sont des repères éditoriaux.
+Dans la vue anatomique, le vert indique le groupe principal. Les groupes secondaires apparaissent en cyan et sont aussi nommés. Pour les activités cardio, les jambes apparaissent en cyan à titre indicatif. Le modèle illustre des zones générales. Les couleurs ne mesurent aucune activité musculaire. Les difficultés et erreurs courantes sont des repères éditoriaux.
 
-Quatre exercices disposent d’une démonstration articulée à la demande avec haltères. Il s’agit des élévations latérales et frontales, du curl biceps et du curl marteau. La rotation et le zoom restent utilisables pendant la démonstration. Les animations restent arrêtées en arrière-plan de navigation ou lorsque la préférence de réduction des animations est active. Chaque fiche conserve les consignes écrites, les performances récentes et le bouton de création de séance. Dans une séance commencée, le sélecteur ajoute directement l’exercice au formulaire de série.
+Le bouton **Voir le mouvement** ouvre une démonstration articulée à la demande sur quatre exercices avec haltères. Il s’agit des élévations latérales et frontales, du curl biceps et du curl marteau. La rotation et le zoom restent utilisables pendant la démonstration. Les animations restent arrêtées en arrière-plan de navigation ou lorsque la préférence de réduction des animations est active. Chaque fiche conserve les consignes écrites, les performances récentes et le bouton de création de séance. Dans une séance commencée, le sélecteur ajoute directement l’exercice au formulaire de série.
 
 | Catalogue en français | Démonstration de curl |
 | --- | --- |
 | <img src="screenshots/v4/fitness-3d.png" width="290" alt="Catalogue avec pectoraux sélectionnés"> | <img src="screenshots/v4/fitness-curl.png" width="290" alt="Flexion des coudes avec haltères en cours de lecture"> |
 
-Captures de l’export Expo Web exécuté dans Chrome via Playwright, fenêtre de 393 × 880 pixels CSS, API simulée avec deux exercices. Ces images montrent l’interface réelle. La capture de droite est une image de l’animation.
+Captures de l’export Expo Web exécuté dans Chrome via Playwright, fenêtre de 393 × 880 pixels CSS, API simulée avec deux exercices. Ces captures précèdent le passage à l’ouverture optionnelle du modèle. La capture de droite est une image de l’animation.
 
 ## De la proposition aux mesures
 
@@ -22,7 +22,7 @@ La progression compare deux périodes consécutives. Les séries sont agrégées
 
 ## Architecture et attribution
 
-Le maillage et les mouvements ont été créés spécifiquement pour FitLife V4 dans [mesh.js](../src/components/fitness/mesh.js). Ils sont distribués avec le code du projet sous [licence MIT](../LICENSE). Aucune texture, animation ou géométrie 3D tierce n’est téléchargée. Les illustrations de Squat et de Gainage planche remontent à la V2 et restent accessibles dans les fiches.
+Le maillage et les mouvements ont été créés spécifiquement pour FitLife V4 dans [mesh.js](../src/components/fitness/mesh.js). Ils sont distribués avec le code du projet sous [licence MIT](../LICENSE). Aucune texture, animation ou géométrie 3D tierce n’est téléchargée. Les anciennes photos de squat et de planche ont été retirées du catalogue et des fiches.
 
 Le moteur JavaScript construit des anneaux de sommets XYZ et les relie par des quadrilatères. Il articule les bras autour des épaules et des coudes, effectue une rotation dans l’espace, applique une projection en perspective, masque les faces orientées à l’opposé de la caméra et calcule l’éclairage. Les faces sont regroupées par nuance et tranche de profondeur pour réduire le nombre de tracés. Le tri est approximatif à l’intersection des volumes et peut produire de petites superpositions. Le clic teste les polygones visibles dans l’ordre inverse du dessin.
 

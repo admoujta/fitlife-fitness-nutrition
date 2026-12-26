@@ -1,5 +1,7 @@
 # FitLife V4 · Rapport de validation du 26 décembre 2026
 
+> Rapport initial. La [recette mobile de la PR #44](recette-mobile-v4.md) complète les résultats ci-dessous avec les correctifs iPhone, le client natif et la migration supplémentaire `intelligence.0003_mobile_retries`.
+
 **EMSI Casablanca · Moujtahid Adam · [Pull request #44](https://github.com/admoujta/fitlife-fitness-nutrition/pull/44)**
 
 **Décision proposée** — Présenter la version locale après répétition sur le matériel de soutenance. Garder la V3 en production. Les appareils physiques, la préproduction et la réponse à l’incident de clé restent des étapes de validation.

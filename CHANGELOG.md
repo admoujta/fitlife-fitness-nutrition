@@ -2,6 +2,9 @@
 
 ## 4.0.0 en validation · 26 décembre 2026
 
+- [FitLife Dev](docs/recette-mobile-v4.md) utilise un identifiant distinct, détecte les méthodes biométriques et préserve le verrou en cas d’annulation.
+- Coach avec saisie multiligne fixe, historique virtualisé et reprise après coupure. Vision conserve le jour UTC et actualise les totaux. La migration `intelligence.0003_mobile_retries` protège les nouvelles tentatives.
+- Fiches sans grandes photos, anatomie optionnelle et démonstrations disponibles selon le mouvement. Nettoyage des anciens rappels à l’ouverture.
 - API documentée avec Swagger local, sonde PostgreSQL, erreurs JSON, supervision des erreurs serveur et purge protégée.
 - Chat libre et photos sur serveur local avec Ollama et Qwen3-VL. Le mode personnel Gemini est séparé et inactif. Historique séparé par destinataire lors de l’envoi, suggestions, choix du matériel et confirmation des dates. La migration `intelligence.0002_programs` complète les quatre migrations V4 précédentes.
 - Rappels par compte et fuseau, ouverture de l’écran concerné, verrou biométrique local facultatif et restauration protégée.

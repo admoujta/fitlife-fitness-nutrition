@@ -46,6 +46,8 @@ Ces routes sont disponibles après migration du backend V4. Le JWT d’accès es
 
 Chaque date correspond à une séance de la réponse validée, dans l’ordre strict, entre aujourd’hui UTC et J+365 inclus. La création verrouille le message et le compte. La suppression du fil détache le programme enregistré. Le démarrage ne valide aucune série. Les identifiants privés étrangers renvoient 404.
 
+Les opérations IA de création acceptent un `request_id` UUID pour une nouvelle tentative. La confirmation Vision accepte une `date` de journal UTC. Voir le [contrat et le comportement en cas de coupure](ai.md#contrat-http).
+
 Le mode local `gemini` accepte uniquement les [questions et photo de démonstration avec consentement Google](ai.md#contrat-de-démonstration). Pour Ollama, ajouter le consentement `local_inference: true` au [contrat local](ai.md#ollama-local). Pour `gemini_paid`, voir le [contrat personnel](ai.md#gemini-personnel). Voir les [schémas, limites, pagination et erreurs IA](ai.md#contrat-http) et les [champs des guides sportifs](fitness-v4.md#api-et-migration). Le journal expose en lecture seule la provenance `source_reference` des aliments. Le préfixe `ai:` désigne une estimation.
 
 ### Exemple de nuit déclarée

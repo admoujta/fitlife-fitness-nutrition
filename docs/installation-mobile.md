@@ -2,6 +2,10 @@
 
 ## Préparer les essais V4
 
+Pour le client avec Face ID, utiliser le [guide FitLife Dev](recette-mobile-v4.md). La variante de développement possède un identifiant indépendant. Les commandes ci-dessous décrivent le circuit de prévisualisation historique, distinct du client de développement.
+
+### Prévisualisation interne
+
 Les QR et téléchargements existants correspondent à la V3. Les exports Android et iOS de V4 contiennent le code et les ressources. Ils nécessitent encore une compilation native signée pour être installés.
 
 1. Suivre le [démarrage local](../README.md#installation) puis configurer un serveur [de test HTTPS isolé](vercel.md). Garder l’IA désactivée. Pour la configuration publique Expo, renseigner uniquement l’adresse de l’API de test dans `EXPO_PUBLIC_API_URL`.

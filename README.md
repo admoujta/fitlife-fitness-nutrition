@@ -19,7 +19,7 @@ Application multiplateforme de suivi sportif et nutritionnel
 [![Validation V4](https://img.shields.io/badge/V4-Rapport%20de%20tests-16A34A?style=flat-square)](docs/release-v4.md)
 [![API](https://img.shields.io/badge/API-Health%20check-090B14?style=flat-square&logo=vercel)](https://fitlife-v3-api.vercel.app/api/health/)
 
-**V4** · [Rapport de validation](docs/release-v4.md) · [Bilan et galerie avant/après](docs/fitlife-v4.md) · [Installation locale](#installation) · [Changements](CHANGELOG.md)
+**V4** · [Client de développement iPhone et Android](docs/recette-mobile-v4.md) · [Rapport de validation](docs/release-v4.md) · [Bilan et galerie avant/après](docs/fitlife-v4.md) · [Installation locale](#installation) · [Changements](CHANGELOG.md)
 
 **Téléchargements de la version publiée V3**
 
@@ -39,7 +39,7 @@ Application multiplateforme de suivi sportif et nutritionnel
 | :---: | :---: | :---: | :---: |
 | <img src="docs/screenshots/v4/accueil-v4.png" alt="Accueil V4" width="200"> | <img src="docs/screenshots/v4/sommeil-v4.png" alt="Journal de sommeil" width="200"> | <img src="docs/screenshots/v4/fitness-3d.png" alt="Sélection d’un muscle" width="200"> | <img src="docs/screenshots/v4/arabe-v4.png" alt="Lecture de droite à gauche" width="200"> |
 
-Captures Chrome avec données de test. La fiche 3D utilise une API simulée. La V4 propose six onglets, huit rappels, trois langues et les thèmes clair, sombre ou automatique. Le Coach et Vision sont désactivés par défaut. La [démo locale Gemini](docs/ai.md#google-gemini-en-démonstration-locale) utilise cinq questions fictives et une photo publique. Pour le chat libre et les photos, la [configuration locale Ollama](docs/ai.md#ollama-local) utilise le Mac qui héberge Django et PostgreSQL. Le projet Google gratuit reste réservé aux entrées de démonstration.
+Captures Chrome avec données de test. La capture 3D utilise une API simulée et précède l’ouverture optionnelle du modèle. La V4 propose six onglets, huit rappels, trois langues et les thèmes clair, sombre ou automatique. Le Coach et Vision sont désactivés par défaut. La [démo locale Gemini](docs/ai.md#google-gemini-en-démonstration-locale) utilise cinq questions fictives et une photo publique. Pour le chat libre et les photos, la [configuration locale Ollama](docs/ai.md#ollama-local) utilise le Mac qui héberge Django et PostgreSQL. Le projet Google gratuit reste réservé aux entrées de démonstration.
 
 [Coach et Vision](docs/ai.md) · [Moteur 3D](docs/fitness-v4.md) · [Langues et RTL](docs/i18n.md) · [Sécurité](docs/security.md) · [API](docs/api.md)
 
@@ -310,7 +310,7 @@ Le [guide Vercel et Neon](docs/vercel.md) décrit le déploiement de production.
 
 ## Vérifications
 
-**V4 en local** · 148 tests Django et 79 tests JavaScript réussis. TypeScript sur les services, ESLint, Expo Doctor et les exports Web, Android et iOS ont réussi. [Le rapport de validation](docs/release-v4.md) distingue les essais PostgreSQL, les simulations de fournisseurs et les tests natifs encore nécessaires.
+**V4 en local** · 151 tests Django et 85 tests JavaScript réussis. [Résultats actualisés et tests physiques à effectuer](docs/recette-mobile-v4.md). TypeScript sur les services, ESLint, Expo Doctor et les exports Web, Android et iOS ont réussi. [Le rapport de validation](docs/release-v4.md) distingue les essais PostgreSQL, les simulations de fournisseurs et les tests natifs encore nécessaires.
 
 <details>
 <summary>Historique des validations V3</summary>
