@@ -296,7 +296,7 @@ export default function HomeScreen() {
                 {[
                   [
                     target && consumed > target ? t('Dépassement') : t('Restantes'),
-                    ratio == null ? null : Math.abs(target - consumed),
+                    target == null || consumed == null ? null : Math.abs(target - consumed),
                     'kcal',
                     'flame',
                     'energy',

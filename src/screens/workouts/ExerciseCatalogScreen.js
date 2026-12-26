@@ -1,3 +1,4 @@
+import MovementGuide from '../../components/fitness/MovementGuide';
 import { useNavigation, useLocalSearchParams, useFocusEffect } from 'expo-router';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FlatList, Image, Pressable, View, useWindowDimensions } from 'react-native';
@@ -66,6 +67,10 @@ function History({ id }) {
             <Metric label={t('Charge max.')} value={number(item.max_weight_kg, 2)} unit={t('kg')} />
             <Metric label={t('Volume')} value={number(item.volume_kg, 2)} unit={t('kg')} />
           </View>
+          <View style={row}>
+            {item.total_reps != null && <Metric label={t('Répétitions')} value={number(item.total_reps)} />}
+            {item.total_duration_seconds != null && <Metric label={t('Temps cumulé')} value={number(item.total_duration_seconds)} unit={t('s')} />}
+          </View>
           {item.max_weight_kg != null && history[index + 1]?.max_weight_kg != null && (
             <T color="muted" kind="small">
               {t('Variation de charge')} · {number(Number(item.max_weight_kg) - Number(history[index + 1].max_weight_kg), 2)} {t('kg')}
@@ -86,6 +91,7 @@ export default function ExerciseCatalogScreen() {
   const { width } = useWindowDimensions();
   const [search, setSearch] = useState('');
   const [muscle, setMuscle] = useState('');
+  const [difficulty, setDifficulty] = useState('');
   const [equipment, setEquipment] = useState('');
   const [favorites, setFavorites] = useState(false);
   const [catalogue, setCatalogue] = useState([]);
@@ -99,8 +105,8 @@ export default function ExerciseCatalogScreen() {
   const equipmentTypes = [...new Set(catalogue.map(item => item.equipment).filter(Boolean))];
 
   // The reference list is small. Fetch it once to also support Arabic search and instant 3D filtering.
-  const items = useMemo(() => filterCatalogue(catalogue, { search, muscle, equipment, favorites }, t),
-    [catalogue, search, muscle, equipment, favorites, t]);
+  const items = useMemo(() => filterCatalogue(catalogue, { search, muscle, equipment, difficulty, favorites }, t),
+    [catalogue, search, muscle, equipment, difficulty, favorites, t]);
   const load = useCallback(async () => {
     request.current?.abort();
     const controller = new AbortController();
@@ -211,6 +217,12 @@ export default function ExerciseCatalogScreen() {
               value={equipment}
               onChange={setEquipment}
             />
+            <Chips
+              values={[{value: '', label: t('Tous niveaux')},
+                ...Object.entries(levels).map(([value, label]) => ({value, label: t(label)}))]}
+              value={difficulty}
+              onChange={setDifficulty}
+            />
             <Input
               accessibilityLabel={t('Rechercher un exercice')}
               placeholder={t('Squat, rowing, gainage…')}
@@ -236,7 +248,7 @@ export default function ExerciseCatalogScreen() {
                 icon="search-outline"
                 title={t('Aucun exercice trouvé')}
                 action={catalogue.length ? t('Voir tous les exercices') : undefined}
-                onPress={() => { setSearch(''); setMuscle(''); setEquipment(''); setFavorites(false); }}
+                onPress={() => { setSearch(''); setMuscle(''); setEquipment(''); setDifficulty(''); setFavorites(false); }}
               />
             )}
           </View>
@@ -261,6 +273,7 @@ export default function ExerciseCatalogScreen() {
                 {favorite(selected)}
               </View>
               <T>{t(selected.description_fr || selected.description)}</T>
+              <MovementGuide name={selected.name} label={t(exerciseName(selected))} />
               {selected.guide && (
                 <>
                   <T kind="label" color="energy">{t('À éviter')}</T>

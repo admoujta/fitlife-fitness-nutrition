@@ -50,9 +50,10 @@ export const levels = { beginner: 'Débutant', intermediate: 'Intermédiaire', a
 
 const fold = (text) => text.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f\u064b-\u065f]/g, '');
 
-export function filterCatalogue(items, { muscle, equipment, favorites, search }, translate) {
+export function filterCatalogue(items, { muscle, equipment, difficulty, favorites, search }, translate) {
   const words = fold(search.trim()).split(/\s+/);
   return items.filter(item => {
+    if (difficulty && difficulty !== item.guide?.difficulty) return false;
     if (favorites && !item.is_favorite) return false;
     if (equipment && equipment !== item.equipment) return false;
     const group = item.muscle_group;

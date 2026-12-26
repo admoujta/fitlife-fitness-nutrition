@@ -129,6 +129,11 @@ function Detail({ day }) {
   return (
     <View style={{ gap: 2 }}>
       <T kind="label">{dayLabel(day.date)}</T>
+      {(day.sleep_minutes != null || day.weight_kg != null) && (
+        <T kind="small" color="muted">
+          {t('Sommeil')} · {number(day.sleep_minutes)} {t('min')} · {t('Poids')} · {number(day.weight_kg, 2)} {t('kg')}
+        </T>
+      )}
       <T kind="small" color="muted">
         {day.calories == null ? t('Sans repas') : number(day.calories) + ' ' + t('kcal')} ·{' '}
         {number(day.workouts)} {t('Séances')} · {number(day.water_ml, 0)} {t('ml')}
@@ -149,7 +154,7 @@ export function DailyChart({ days, field = 'calories', color = 'primary', weekly
   const index = selected != null && selected < count ? selected : count - 1;
   const step = width / count;
   const max = Math.max(1, ...days.map((day) => Number(day[field])));
-  const line = field === 'calories';
+  const line = ['calories', 'weight_kg', 'sleep_minutes'].includes(field);
   const points = days.map((day, i) => ({
     x: step * (i + 0.5),
     y: 118 - (day[field] / max) * 106 * progress,
@@ -195,9 +200,7 @@ export function DailyChart({ days, field = 'calories', color = 'primary', weekly
                 {i === index && (
                   <Line x1={x} x2={x} y1={4} y2={119} stroke={theme[color]} strokeDasharray="4 4" />
                 )}
-                {day[field] == null ? (
-                  <Circle cx={x} cy={118} r={2} fill={theme.muted} />
-                ) : line ? (
+                {day[field] == null ? null : line ? (
                   <Circle
                     cx={x}
                     cy={y}

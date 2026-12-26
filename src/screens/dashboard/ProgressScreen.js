@@ -25,6 +25,7 @@ import useDashboardLoad from './useDashboardLoad';
 
 function AnalyticsPanel({ period }) {
   const { t, number, durationLabel } = useLocale();
+  const [metric, setMetric] = useState('water_ml');
   function compare(current, previous, unit, singular = unit) {
     if (current == null || previous == null) return t('Comparaison indisponible');
     const diff = current - previous;
@@ -59,13 +60,23 @@ function AnalyticsPanel({ period }) {
     return <ErrorState message={t('Impossible de récupérer les statistiques.')} retry={refresh} />;
   const { totals, previous, daily } = analytics;
   const current = daily.at(-1)?.calories;
+  const measures = [
+    ['water_ml', 'average_water_ml', 'Eau par jour', 'ml'],
+    ['sleep_minutes', 'average_sleep_minutes', 'Sommeil', 'min'],
+    ['weight_kg', 'average_weight_kg', 'Poids moyen', 'kg'],
+  ];
+  const [, average, label, unit] = measures.find(([key]) => key === metric);
   return (
     <>
       <Columns>
         <Card tone="primarySoft">
           <View style={row}>
             <Metric label={t('Calories moyennes')} value={totals.average_calories} unit={t('kcal/j')} />
-            <Metric label={t('Jours renseignés')} value={totals.recorded_days} unit={'/ ' + number(period)} />
+            <Metric
+              label={t('Jours renseignés')}
+              value={totals.recorded_days}
+              unit={'/ ' + number(period)}
+            />
           </View>
           <T kind="small" color="muted">
             {compare(totals.average_calories, previous.average_calories, t('kcal/j'))}
@@ -87,14 +98,28 @@ function AnalyticsPanel({ period }) {
             title={t('Évolution des calories')}
             detail={t('Journées UTC · moyenne calculée sur les jours renseignés')}
           />
-          <DailyChart days={daily} />
+          {totals.recorded_days ? <DailyChart days={daily} /> : <T color="muted">{t('Sans repas')}</T>}
           <T kind="label" color="muted">
             {number(totals.total_calories, 0)} {t('kcal enregistrées sur la période.')}
           </T>
         </Card>
         <Card>
           <SectionHeader title={t('Activité sportive')} detail={t('Séances terminées par jour')} />
-          <DailyChart days={daily} field="workouts" color="fitness" />
+          {totals.completed_sessions ? (
+            <>
+              <DailyChart days={daily} field="workouts" color="fitness" />
+              <View style={row}>
+                <Metric label={t('Séries')} value={totals.sets} />
+                <Metric label={t('Répétitions')} value={totals.reps} />
+              </View>
+              <View style={row}>
+                <Metric label={t('Volume')} value={number(totals.volume_kg, 2)} unit={t('kg')} />
+                <Metric label={t('Temps cumulé')} value={number(totals.set_seconds)} unit={t('s')} />
+              </View>
+            </>
+          ) : (
+            <T color="muted">{t('Aucune performance enregistrée')}</T>
+          )}
         </Card>
       </Columns>
       <Columns>
@@ -113,6 +138,28 @@ function AnalyticsPanel({ period }) {
           <MacroChart totals={totals} />
         </Card>
       </Columns>
+      <Card>
+        <SectionHeader
+          title={t('Moyennes des jours renseignés')}
+          detail={totals.start + ' – ' + totals.end}
+        />
+        <Chips
+          values={measures.map(([value, , name]) => ({ value, label: t(name) }))}
+          value={metric}
+          onChange={setMetric}
+        />
+        {totals[average] == null ? (
+          <T color="muted">{t('Aucune saisie sur cette période.')}</T>
+        ) : (
+          <>
+            <Metric label={t(label)} value={number(totals[average], 2)} unit={t(unit)} />
+            <T kind="small" color="muted">
+              {compare(totals[average], previous[average], t(unit))}
+            </T>
+            <DailyChart key={metric} days={daily} field={metric} color="water" />
+          </>
+        )}
+      </Card>
       <Card>
         <SectionHeader title={t('Progression vers tes objectifs')} />
         {goal ? (

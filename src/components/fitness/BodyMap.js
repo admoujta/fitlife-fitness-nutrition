@@ -118,7 +118,7 @@ function Figure({ camera, setCamera, height, muscle, secondary, onSelect, pan, m
     let previous = -Infinity;
     function step(now) {
       start ??= now - elapsed.current;
-      if (now - previous >= 1000 / 24) {
+      if (now - previous >= 1000 / 30 - 1) {
         elapsed.current = (now - start) % 3200;
         setPhase(elapsed.current / 3200);
         previous = now;

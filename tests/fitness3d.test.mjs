@@ -81,3 +81,10 @@ test('projection benchmark, 360 frames with arm animation and changing yaw', t =
   samples.sort((a, b) => a - b);
   t.diagnostic(`p50 ${samples[180].toFixed(3)} ms, p95 ${samples[342].toFixed(3)} ms, mean batches ${(batches / 360).toFixed(1)}`);
 });
+
+test('level filter combines with equipment and excludes missing guides', () => {
+  const item = { name: 'Squat', equipment: 'Bodyweight', guide: { difficulty: 'beginner' } };
+  const records = [item, { ...item, guide: null }, { ...item, equipment: 'Barbell' }];
+  const filters = {search: '', equipment: 'Bodyweight', difficulty: 'beginner'};
+  assert.deepEqual(filterCatalogue(records, filters, s => s), [item]);
+});

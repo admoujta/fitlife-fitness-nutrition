@@ -261,6 +261,7 @@ export default function CreateWorkoutScreen() {
   return (
     <Screen compact>
       <PageIntro title={session.title} subtitle={t('Séance en cours')} />
+      {!!session.notes && <Card><T selectable>{session.notes}</T></Card>}
       <Card>
         <View style={{ alignItems: 'center' }}>
           <T kind="eyebrow" color="fitness">{t('Temps de séance')}</T>
