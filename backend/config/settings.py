@@ -14,6 +14,7 @@ from pathlib import Path
 import certifi
 import environ
 from django.core.exceptions import ImproperlyConfigured
+from corsheaders.defaults import default_headers
 
 
 # ============================================================
@@ -96,6 +97,7 @@ INSTALLED_APPS = [
 
     # FitLife
     "core",
+    "intelligence",
     "accounts.apps.AccountsConfig",
     "nutrition.apps.NutritionConfig",
     "workouts.apps.WorkoutsConfig",
@@ -112,6 +114,8 @@ MIDDLEWARE = [
 
     # CORS — Expo Web / React Native Web
     "corsheaders.middleware.CorsMiddleware",
+    "core.operations.ApiErrors",
+    "core.security.ApiProtection",
     "whitenoise.middleware.WhiteNoiseMiddleware",
 
     "django.contrib.sessions.middleware.SessionMiddleware",
@@ -129,6 +133,7 @@ CORS_ALLOWED_ORIGINS = [
     "http://127.0.0.1:8081",
 ] if DEBUG else ["https://admoujta.github.io"]
 
+CORS_ALLOW_HEADERS = (*default_headers, "if-none-match")
 CORS_ALLOW_ALL_ORIGINS = False
 CSRF_TRUSTED_ORIGINS = [] if DEBUG else ["https://admoujta.github.io"]
 
@@ -265,7 +270,12 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 # 11. DJANGO REST FRAMEWORK
 # ============================================================
 
+VERCEL_EDGE = on_vercel
+DATA_UPLOAD_MAX_MEMORY_SIZE = 2100000
 REST_FRAMEWORK = {
+    "DEFAULT_THROTTLE_CLASSES": ["rest_framework.throttling.UserRateThrottle"],
+    "DEFAULT_THROTTLE_RATES": {"user": "600/min"},
+    "NUM_PROXIES": 1 if on_vercel else 0,
     "DEFAULT_RENDERER_CLASSES": [
         "rest_framework.renderers.JSONRenderer",
     ],
@@ -298,3 +308,39 @@ SIMPLE_JWT = {
 
 if not DEBUG and SIMPLE_JWT["SIGNING_KEY"] == SECRET_KEY:
     raise ImproperlyConfigured("Use separate Django and JWT signing keys.")
+
+CRON_SECRET = env("CRON_SECRET", default="")
+if CRON_SECRET:
+    read_secret("CRON_SECRET")
+    if CRON_SECRET in (SECRET_KEY, SIMPLE_JWT["SIGNING_KEY"]):
+        raise ImproperlyConfigured("Use a separate cron credential.")
+
+# No raw paths, query strings, headers, request bodies or exceptions in production logs.
+if not DEBUG:
+    LOGGING = {
+        "version": 1,
+        "disable_existing_loggers": False,
+        "handlers": {"discard": {"class": "logging.NullHandler"}, "console": {"class": "logging.StreamHandler"}},
+        "loggers": {
+            "django.request": {"handlers": ["discard"], "propagate": False},
+            "django.security": {"handlers": ["discard"], "propagate": False},
+            "fitlife": {"handlers": ["console"], "level": "ERROR", "propagate": False},
+        },
+    }
+
+INSTALLED_APPS += ["drf_spectacular", "drf_spectacular_sidecar"]
+REST_FRAMEWORK["DEFAULT_SCHEMA_CLASS"] = "drf_spectacular.openapi.AutoSchema"
+SPECTACULAR_SETTINGS = {
+    "TITLE": "FitLife API",
+    "VERSION": "4.0.0",
+    "DESCRIPTION": "JWT Bearer. 400 validation, 401 session, 404 ressource inaccessible, 429 limite. "
+                   "Les opérations d’écriture modifient la base active. Utiliser un compte de test.",
+    "SCHEMA_PATH_PREFIX": "/api",
+    "COMPONENT_SPLIT_REQUEST": True,
+    "ENUM_NAME_OVERRIDES": {"LevelEnum": "workouts.models.ExerciseGuide.Level"},
+    "SERVE_INCLUDE_SCHEMA": False,
+    "SERVE_PERMISSIONS": ["rest_framework.permissions.AllowAny" if DEBUG else "rest_framework.permissions.IsAdminUser"],
+    "SWAGGER_UI_DIST": "SIDECAR",
+    "SWAGGER_UI_FAVICON_HREF": "SIDECAR",
+    "SWAGGER_UI_SETTINGS": {"persistAuthorization": False, "validatorUrl": None, "filter": True},
+}

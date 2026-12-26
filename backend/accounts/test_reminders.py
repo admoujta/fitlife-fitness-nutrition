@@ -21,7 +21,7 @@ class ReminderTests(APITestCase):
         value = {**self.data, "enabled": False, "local_time": "23:59"}
         self.client.put(self.url, value, format="json")
         rows = self.client.get(self.url).json()
-        self.assertEqual(len(rows), 7)
+        self.assertEqual(len(rows), 8)
         self.assertIn(value, rows)
         self.connect("two")
         self.assertEqual(self.client.get(self.url + "?user_id=1").json(), [])

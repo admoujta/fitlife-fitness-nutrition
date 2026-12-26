@@ -17,12 +17,14 @@ import {
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Reveal, Touch, useTween, haptic } from './motion';
-import { number } from '../../constants/format';
+import { useLocale } from '../../i18n';
+import { normalizeDigits } from '../../i18n/format';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFitTheme } from '../../context/ThemeContext';
 import { CORNER, SPACE, TYPE, gradients } from '../../constants/theme';
 
 export function T({ children, kind = 'body', color, style, ...props }) {
+  const { rtl } = useLocale();
   const { theme, fonts } = useFitTheme();
   const fontFamily = { 500: 'Manrope_500Medium', 700: 'Manrope_700Bold', 800: 'Manrope_800ExtraBold' }[
     TYPE[kind].fontWeight
@@ -32,9 +34,10 @@ export function T({ children, kind = 'body', color, style, ...props }) {
       {...props}
       style={[
         TYPE[kind],
-        fonts && { fontFamily, fontWeight: 'normal' },
+        fonts && !rtl && { fontFamily, fontWeight: 'normal' },
         { color: theme[color] || color || theme.text },
         style,
+        rtl && { letterSpacing: 0, writingDirection: 'rtl' },
       ]}
     >
       {children}
@@ -44,7 +47,14 @@ export function T({ children, kind = 'body', color, style, ...props }) {
 
 export function Icon({ name, size = 22, color }) {
   const { theme } = useFitTheme();
-  return <Ionicons name={name} size={size} color={theme[color] || color || theme.primary} />;
+  const { rtl } = useLocale();
+  const glyph = rtl
+    ? name.replace(
+        /^(arrow|chevron)-(back|forward)(?=-outline$|$)/,
+        (_, base, way) => base + '-' + (way === 'back' ? 'forward' : 'back'),
+      )
+    : name;
+  return <Ionicons name={glyph} size={size} color={theme[color] || color || theme.primary} />;
 }
 
 export function Screen({ children, compact, refreshing = false, onRefresh, scrollRef, style, ...props }) {
@@ -78,11 +88,21 @@ export function Screen({ children, compact, refreshing = false, onRefresh, scrol
   );
 }
 
-export function PageIntro({ title, subtitle, action }) {
+export function PageIntro({ title, subtitle, action, icon, accent = 'primary' }) {
+  const { theme } = useFitTheme();
   return (
-    <View style={[styles.row, { alignItems: 'flex-start', marginBottom: 4 }]}>
-      <View style={{ flex: 1, gap: 4, minWidth: 0 }}>
-        <T kind="display">{title}</T>
+    <View style={[styles.row, { marginBottom: 4 }]}>
+      <View style={{ flex: 1, gap: 6, minWidth: 0 }}>
+        <View style={[row, { gap: 10 }]}>
+          {icon && (
+            <View style={{ backgroundColor: theme[accent] + '18', padding: 10, borderRadius: 16 }}>
+              <Icon name={icon} size={22} color={accent} />
+            </View>
+          )}
+          <T kind="display" style={{ flexShrink: 1, ...(action && { fontSize: 28 }) }}>
+            {title}
+          </T>
+        </View>
         {subtitle ? <T color="muted">{subtitle}</T> : null}
       </View>
       {action}
@@ -216,6 +236,7 @@ export function IconButton({ icon, label, onPress, disabled, color, style }) {
 }
 
 export function Input({ label, style, ...props }) {
+  const { rtl } = useLocale();
   const { theme } = useFitTheme();
   return (
     <View style={[{ gap: 6 }, style]}>
@@ -228,8 +249,14 @@ export function Input({ label, style, ...props }) {
         accessibilityLabel={props.accessibilityLabel || label}
         placeholderTextColor={theme.muted}
         {...props}
+        onChangeText={
+          props.onChangeText && ['number-pad', 'decimal-pad', 'numeric'].includes(props.keyboardType)
+            ? (v) => props.onChangeText(normalizeDigits(v))
+            : props.onChangeText
+        }
         style={[
           styles.input,
+          { textAlign: rtl ? 'right' : 'left' },
           { color: theme.text, borderColor: theme.border, backgroundColor: theme.background },
           props.multiline && { minHeight: 80, textAlignVertical: 'top' },
         ]}
@@ -253,7 +280,7 @@ export function SectionHeader({ title, detail, action, onPress }) {
         <Pressable
           accessibilityRole="button"
           onPress={onPress}
-          style={{ paddingVertical: 10, paddingLeft: 6 }}
+          style={{ paddingVertical: 10, paddingStart: 6, flexShrink: 1 }}
         >
           <T kind="label" color="primary">
             {action}
@@ -276,6 +303,7 @@ export function Chip({ label, active = false, onPress, icon, accent }) {
         flexDirection: 'row',
         alignItems: 'center',
         gap: 6,
+        minHeight: 44,
         paddingVertical: 11,
         paddingHorizontal: 12,
         borderRadius: CORNER.pill,
@@ -283,7 +311,7 @@ export function Chip({ label, active = false, onPress, icon, accent }) {
       }}
     >
       {icon && <Icon name={icon} color={color} size={17} />}
-      <T kind="label" color={color}>
+      <T kind="label" color={color} style={{ flexShrink: 1 }}>
         {label}
       </T>
     </Touch>
@@ -312,6 +340,7 @@ export function Chips({ values, value, onChange, accent, horizontal }) {
 
 export function Feedback({ message, error = false }) {
   const { theme } = useFitTheme();
+  const { t } = useLocale();
   if (!message) return null;
   return (
     <Reveal
@@ -332,7 +361,7 @@ export function Feedback({ message, error = false }) {
         color={error ? 'error' : 'success'}
       />
       <T color={error ? 'error' : 'success'} style={{ flex: 1 }}>
-        {message}
+        {t(message)}
       </T>
     </Reveal>
   );
@@ -350,10 +379,11 @@ export function SuccessToast({ message, clear }) {
 }
 
 export function ErrorState({ message, retry }) {
+  const { t } = useLocale();
   return (
     <View style={{ gap: 8 }}>
       <Feedback message={message || 'Données indisponibles.'} error />
-      {retry ? <Button label="Réessayer" icon="refresh-outline" secondary onPress={retry} /> : null}
+      {retry ? <Button label={t('Réessayer')} icon="refresh-outline" secondary onPress={retry} /> : null}
     </View>
   );
 }
@@ -376,6 +406,7 @@ export function EmptyState({ icon = 'leaf-outline', title, message, action, onPr
 }
 
 export function Skeleton({ height = 110 }) {
+  const { t } = useLocale();
   const { theme, reducedMotion } = useFitTheme();
   const [opacity] = useState(() => new Animated.Value(1));
   useEffect(() => {
@@ -394,13 +425,14 @@ export function Skeleton({ height = 110 }) {
   }, [opacity, reducedMotion]);
   return (
     <Animated.View
-      accessibilityLabel="Chargement"
+      accessibilityLabel={t('Chargement')}
       style={{ height, borderRadius: CORNER.card, backgroundColor: theme.surfaceAlt, opacity }}
     />
   );
 }
 
 export function Counter({ value, digits = 0, ...props }) {
+  const { number } = useLocale();
   const current = useTween(Number(value) || 0);
   return (
     <T kind="metric" numberOfLines={1} adjustsFontSizeToFit {...props}>
@@ -469,6 +501,7 @@ export function ProgressBar({ value, color = 'primary' }) {
 }
 
 export function Sheet({ visible, title, onClose, children }) {
+  const { t, direction } = useLocale();
   const { theme, reducedMotion } = useFitTheme();
   return (
     <Modal
@@ -478,7 +511,10 @@ export function Sheet({ visible, title, onClose, children }) {
       onRequestClose={onClose}
     >
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
-        <SafeAreaView style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: '#0007' }}>
+        <SafeAreaView
+          {...(Platform.OS === 'web' && { dir: direction })}
+          style={{ direction, flex: 1, justifyContent: 'flex-end', backgroundColor: '#0007' }}
+        >
           <View
             style={{
               maxHeight: '94%',
@@ -496,7 +532,7 @@ export function Sheet({ visible, title, onClose, children }) {
               <T kind="title" style={{ flex: 1 }}>
                 {title}
               </T>
-              <IconButton label="Fermer" icon="close" onPress={onClose} />
+              <IconButton label={t('Fermer')} icon="close" onPress={onClose} />
             </View>
             <ScrollView
               keyboardShouldPersistTaps="handled"

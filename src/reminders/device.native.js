@@ -2,7 +2,9 @@ import { AndroidImportance, IosAuthorizationStatus } from 'expo-notifications';
 import * as Notifications from 'expo-notifications';
 import { Platform } from 'react-native';
 import { getReminders } from '../services/reminderService.js';
-import { channel, prefix, weekPlan, reconcile } from './plan.js';
+import { translate } from '../i18n/format.js';
+import messages from '../i18n/messages.js';
+import { channel, prefix, weekPlan, reconcile, destination } from './plan.js';
 
 export const supported = true;
 Notifications.setNotificationHandler({
@@ -23,6 +25,7 @@ const driver = {
     }),
 };
 let account = null;
+let language = 'fr';
 let generation = 0;
 let refreshNumber = 0;
 let queue = Promise.resolve();
@@ -36,7 +39,7 @@ function serial(task) {
 async function permitted(ask) {
   if (Platform.OS === 'android') {
     const config = await Notifications.setNotificationChannelAsync(channel, {
-      name: 'Rappels FitLife',
+      name: translate(messages, language, 'Rappels FitLife'),
       importance: AndroidImportance.DEFAULT,
     });
     if (config?.importance === AndroidImportance.NONE) return false;
@@ -46,7 +49,8 @@ async function permitted(ask) {
   return status.granted || status.ios?.status === IosAuthorizationStatus.PROVISIONAL;
 }
 
-export function switchAccount(id) {
+export function switchAccount(id, lang = 'fr') {
+  language = lang;
   account = id;
   generation++;
   // Always run cleanup, even if a new login arrives while cancellation is pending.
@@ -76,7 +80,7 @@ export async function syncReminders(id, rows, ask = false) {
     const allowed = await permitted(ask);
     if (superseded()) return false;
     const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-    await reconcile(driver, allowed ? weekPlan(id, preferences, zone) : new Map());
+    await reconcile(driver, allowed ? weekPlan(id, preferences, zone, language) : new Map());
     return allowed;
   });
 }
@@ -86,9 +90,30 @@ export function testReminder(id) {
     if (account !== id || !(await permitted(true)) || account !== id) return false;
     await Notifications.scheduleNotificationAsync({
       identifier: prefix + id + '.test',
-      content: { title: 'FitLife', body: 'Tes rappels sont prêts.', sound: 'default' },
+      content: {
+        title: 'FitLife',
+        body: translate(messages, language, 'Tes rappels sont prêts.'),
+        sound: 'default',
+      },
       trigger: Platform.OS === 'android' ? { channelId: channel } : null,
     });
     return true;
   });
+}
+
+export function listenForReminders(id, navigate) {
+  let last;
+  function handle(response) {
+    const notification = response?.notification;
+    if (!notification || response.actionIdentifier !== Notifications.DEFAULT_ACTION_IDENTIFIER) return;
+    const target = destination(id, notification.request.identifier);
+    const key = notification.request.identifier + ':' + notification.date;
+    if (!target || key === last) return;
+    last = key;
+    Notifications.clearLastNotificationResponse();
+    navigate(target);
+  }
+  const listener = Notifications.addNotificationResponseReceivedListener(handle);
+  handle(Notifications.getLastNotificationResponse());
+  return () => listener.remove();
 }

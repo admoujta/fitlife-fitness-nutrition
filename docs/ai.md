@@ -1,0 +1,128 @@
+# FitLife AI et Nutrition Vision
+
+## Activer le service
+
+L’IA est désactivée à l’installation. Les historiques, leur suppression et la confirmation d’une analyse existante restent disponibles quand le fournisseur est hors ligne. La validation V4 a utilisé trois requêtes Gemini sur un projet Free Tier confirmé sans facturation liée. Aucun achat, abonnement ou appel OpenAI réel.
+
+1. Préparer le [backend Django](../backend/README.md) avec `backend/requirements.txt`. La migration additive `intelligence.0001_initial` crée les tables des conversations, messages, analyses et compteurs de requêtes. Appliquer les migrations sur la base de développement et lancer `python manage.py seed_exercises` depuis `backend/`. Les programmes utilisent les exercices présents dans le catalogue.
+2. Laisser `FITLIFE_AI_PROVIDER=disabled` et `FITLIFE_AI_KEY` vide pour les simulations. Pour la démonstration locale Google, suivre la section Gemini. Après accord explicite sur le budget et le traitement des données, le responsable peut sélectionner `openai` et fournir une clé d’API de projet à portée minimale dans le gestionnaire de secrets du **backend uniquement**. En local, utiliser le fichier ignoré `backend/.env`. Éviter les journaux, commandes contenant la clé, variables Expo et fichiers suivis. Voir [la procédure de rotation](secrets.md).
+3. Redémarrer le backend concerné et ouvrir FitLife AI avec un compte de test. L’état `configured` indique la présence d’une configuration reconnue. Seule une requête autorisée vérifie l’accès effectif au modèle. Une clé refusée renvoie une erreur explicite, sans enregistrer de réponse. Pour désactiver les nouveaux appels, remettre le fournisseur à `disabled` et redémarrer le backend.
+4. Pour un autre fournisseur, implémenter `name`, `demo` et `generate(instructions=…, data=…, schema=…, image=…)` dans un adaptateur enregistré dans [providers.py](../backend/intelligence/providers.py). Fixer l’hôte HTTPS côté serveur et garder le même contrat JSON. Revoir les coûts, les conditions, la notice et le consentement client en cas de changement du destinataire des données.
+
+## Google Gemini en démonstration locale
+
+Le modèle fixé côté Django est [Gemini 3.1 Flash-Lite](https://ai.google.dev/gemini-api/docs/models/gemini-3.1-flash-lite). Il accepte texte et image. Le [tarif standard consulté](https://ai.google.dev/gemini-api/docs/pricing#gemini-3.1-flash-lite) indique l’entrée et la sortie gratuites sur le Free Tier. Le même modèle peut coûter de l’argent sur un projet payant. Avant tout essai, vérifier dans [AI Studio](https://aistudio.google.com/projects) le projet associé à la clé et l’absence de facturation liée. Les [plafonds effectifs](https://ai.google.dev/gemini-api/docs/rate-limits) dépendent du projet et peuvent changer. FitLife ne peut pas vérifier le niveau de facturation à partir de la clé seule et ne modifie jamais la facturation.
+
+Les [conditions Google](https://ai.google.dev/gemini-api/terms) limitent cette démonstration de développement à des adultes de 18 ans ou plus dans une [région admise](https://ai.google.dev/gemini-api/docs/available-regions), dont le Maroc. Ne pas proposer cette démo gratuite aux utilisateurs de l’EEE, du Royaume-Uni ou de Suisse, ni dans un service susceptible d’être utilisé par des mineurs. L’attestation dans l’interface repose sur la déclaration de la personne. FitLife ne contrôle pas son âge ou sa localisation. Google peut utiliser les entrées et sorties gratuites pour améliorer ses produits et les faire examiner par des humains. Ne transmettre aucune information personnelle, sensible ou confidentielle.
+
+### Configuration
+
+Dans le fichier ignoré `backend/.env` du poste local, conserver `DEBUG=True`, utiliser une base de développement et définir `FITLIFE_AI_PROVIDER=gemini`. Fournir uniquement dans `FITLIFE_AI_KEY` la clé du projet gratuit. Ne jamais la copier dans un terminal, une variable Expo ou la PR. Relancer le serveur local et ouvrir Coach ou Nutrition puis Vision avec un compte fictif. Le statut doit indiquer **Google Gemini**. Les environnements avec `DEBUG=False` refusent ce fournisseur. Un seul fournisseur est sélectionné à la fois et aucun échec ne déclenche de basculement vers OpenAI. Revenir à `disabled` pour arrêter les appels.
+
+### Limites imposées par le serveur
+
+- Le Coach propose cinq questions guidées en français, anglais et arabe. L’application envoie un identifiant. Django reconstruit la question et les précédentes questions autorisées parmi les six derniers messages. Seuls des textes de référence et les noms des mouvements du catalogue de référence peuvent partir. Aucun titre, identifiant de compte, profil sportif, texte libre ou ancienne réponse ne part vers Google. Une relance reprend les intentions des questions précédentes. Elle ne reproduit pas nécessairement les exercices exacts d’une réponse antérieure.
+- Vision propose une photo publique, consultable avant accord. Django fournit et analyse la même copie réencodée sans métadonnées. Les clés `image`, `content` et `share_context` sont interdites dans les requêtes Gemini. Les résultats restent modifiables et leur ajout au journal exige toujours une confirmation. Aucune correction du membre ne repart chez Google.
+- Photo [Red Apple](https://commons.wikimedia.org/wiki/File:Red_Apple.jpg) d’Abhijit Tembhekar, [CC BY 2.0](https://creativecommons.org/licenses/by/2.0/). La [miniature Wikimedia](../backend/intelligence/red-apple.jpg) de 960 × 870 pixels est redimensionnée par rapport à l’original puis recompressée par FitLife lors du chargement. Sa licence propre s’applique.
+- Chaque envoi requiert le consentement Google et l’attestation de majorité. Le serveur utilise `generateContent` en HTTPS, une clé en en-tête, une [sortie JSON structurée](https://ai.google.dev/gemini-api/docs/generate-content/structured-output) et les mêmes validations métier que pour OpenAI. Les quotas FitLife restent partagés entre fournisseurs. Le serveur respecte le délai numérique `Retry-After` d’un refus 429, borné entre 1 et 86 400 secondes, avec 60 secondes par défaut. Il n’effectue aucune relance automatique.
+
+### Contrat de démonstration
+
+Les routes exigent un JWT. Les requêtes de génération comportent les booléens stricts `consent` et `google_demo`. Une demande destinée à l’autre fournisseur est rejetée avant tout appel externe.
+
+| Requête sous `/api/ai/` | Corps ou résultat |
+| --- | --- |
+| `GET status/` | `demo: true`, fournisseur, quota et questions localisées indexées par `plan`, `short`, `weights`, `recovery` et `habits`. |
+| `POST conversations/{id}/messages/` | `{"prompt":"plan","language":"fr","consent":true,"google_demo":true}` |
+| `GET vision/sample/` | Champ `image` contenant le JPEG public en Base64. Aucun appel à Google. |
+| `POST vision/` | `{"sample":"apple","language":"ar","consent":true,"google_demo":true}` |
+
+### Résultats et reproduction
+
+Le 22 décembre 2026, le [test réel volontaire](../scripts/check-gemini-live.py) a exercé les routes JWT sur une base locale temporaire. Trois réponses HTTP 201 ont passé la validation. Le Coach a proposé deux séances en français, puis une seule après relance en anglais. Vision a identifié la pomme en arabe. Aucune entrée de repas créée. Cet échantillon ne mesure ni la fiabilité générale du modèle ni l’exactitude nutritionnelle.
+
+Pour le reproduire seulement après confirmation du Free Tier, utiliser la configuration locale ci-dessus. Charger dans le processus une `DATABASE_URL` locale sur `127.0.0.1` avec droit de création de bases, puis lancer `backend/.venv/bin/python scripts/check-gemini-live.py --free-tier-confirmed` depuis la racine. Le script crée une base jetable, effectue au plus trois appels espacés de quinze secondes et efface la base. Les tests habituels restent simulés.
+
+## OpenAI · Coûts et conditions consultés le 21 décembre 2026
+
+L’adaptateur utilise l’API Chat Completions et le modèle **GPT-5.4 mini** pour l’entrée texte et image, avec une sortie JSON contrainte. Selon la [fiche du modèle](https://developers.openai.com/api/docs/models/gpt-5.4-mini), le niveau gratuit ne donne pas accès au modèle. Le niveau Build affiche 5 000 requêtes et 2 millions de jetons par minute. Les plafonds propres au projet, ses crédits, sa région et son éligibilité doivent être vérifiés dans son tableau de bord avant activation.
+
+| Tarif standard affiché par million de jetons | USD |
+| --- | ---: |
+| Entrée | 0,75 |
+| Entrée en cache | 0,075 |
+| Sortie | 4,50 |
+
+Une demande de 2 000 jetons en entrée sans cache et 400 en sortie coûterait environ 0,0033 USD. Une photo de 1 024 × 1 024 pixels ajoute environ 1 229 jetons d’entrée, soit 0,00092 USD, d’après le [calcul des coûts Vision](https://developers.openai.com/api/docs/guides/images-vision#calculating-costs). Ces exemples excluent les taxes et les éventuels suppléments régionaux. Les compteurs de FitLife limitent le nombre de demandes. La facture dépend des jetons effectivement consommés.
+
+Les [conditions du service API](https://openai.com/policies/services-agreement/) couvrent l’intégration dans une application et le traitement des données personnelles. Ne pas transmettre de données médicales protégées sans vérifier l’éligibilité du service et les accords requis. Le [règlement d’utilisation](https://openai.com/policies/usage-policies/) encadre notamment les conseils réservés à des professionnels et les comportements alimentaires dangereux. Garder le produit dans le domaine du bien-être général.
+
+## OpenAI · Trajet des données et consentement
+
+```mermaid
+sequenceDiagram
+    participant App as Expo
+    participant API as Django REST
+    participant DB as PostgreSQL
+    participant AI as Fournisseur autorisé
+    App->>API: JWT et demande consentie
+    API->>DB: Vérifier le compte et réserver le quota
+    opt Partage sportif explicite
+        API->>DB: Lire les statistiques de ce compte
+    end
+    API->>AI: Données limitées ou JPEG réencodé
+    AI-->>API: Objet structuré
+    API->>API: Vérifier la réponse
+    API->>DB: Écrire un échange ou des aliments estimés
+    API-->>App: Résultat vérifié par le serveur
+    opt Confirmation manuelle du repas
+        App->>API: Portions corrigées et confirmation
+        API->>DB: Inscrire le repas dans une transaction
+    end
+```
+
+- **Coach.** Le fournisseur reçoit la demande et jusqu’à six messages récents du même fil. Sans partage sportif, les échanges ayant utilisé ce partage sont exclus. Avec partage, Django ajoute le niveau et l’objectif du profil, la cible hebdomadaire, les nombres de séances terminées sur deux périodes consécutives de sept jours UTC et les durées arrondies et nombres de séries des trois dernières séances terminées. Le calcul part des enregistrements du compte. Les champs identité, notes libres, titres des séances et données de sommeil restent hors de cet extrait. Le contenu tapé par le membre peut lui-même inclure des données sensibles.
+- **Programme.** Le modèle choisit le sujet, les conseils, les exercices et le déroulé de une à quatre séances. Chaque séance comporte jusqu’à cinq mouvements distincts, chacun en une à trois séries. Le serveur produit les statistiques et le texte du Coach en français, anglais ou arabe à partir de ces choix validés. Les sujets médicaux sont orientés vers un professionnel. Ce format limite les sujets et les formulations possibles. Les programmes se modifient en poursuivant la conversation. Ils ne créent aucune séance automatiquement.
+- **Vision.** Le client présente l’aperçu local. Le consentement est requis avant l’envoi. Django accepte uniquement un JPEG Base64 de 1 500 000 octets décodés maximum, 4 096 pixels maximum par côté et 6 mégapixels au total. Pillow décode l’image en mémoire, limite le côté à 1 024 pixels puis réencode les pixels sans métadonnées. L’analyse enregistre seulement les aliments et leurs valeurs. Aucune photo n’est écrite par l’application Django dans la base ou sur disque. Les valeurs restent indicatives, même lorsque la confiance indiquée est élevée. Éviter toute personne, donnée privée ou information sensible dans le cadre.
+- **Conservation.** Le membre peut supprimer une analyse ou une conversation. L’effacement de l’analyse préserve les repas déjà confirmés et les aliments associés. Les requêtes envoyées à OpenAI utilisent `store=false`. Selon les [règles de traitement des données de l’API](https://developers.openai.com/api/docs/guides/your-data), l’entraînement sur le contenu est désactivé par défaut. Les journaux de surveillance des abus peuvent conserver du contenu jusqu’à 30 jours, avec des exceptions notamment juridiques et de sécurité ou d’examen d’images signalées. Supprimer l’historique FitLife n’efface pas les journaux du fournisseur.
+
+## Contrat HTTP
+
+Le tableau décrit les routes communes et les corps de génération OpenAI. Pour Gemini, utiliser le contrat de démonstration ci-dessus. Toutes les routes sont relatives à `/api/ai/` et exigent un JWT d’accès. Les écritures acceptent du JSON. Le champ `language` vaut `fr`, `en` ou `ar`. Les indicateurs de consentement et de confirmation doivent être le booléen JSON `true`.
+
+| Route | Contrat |
+| --- | --- |
+| `GET status/` | `configured`, `provider` et `remaining` pour le quota glissant sur 24 h. |
+| `GET conversations/` | Les fils privés du plus récent au plus ancien, avec `id`, `title` et `updated_at`. |
+| `POST conversations/` | `title` de 1 à 80 caractères. Renvoie le fil créé avec le statut 201. Jusqu’à 100 fils par compte. |
+| `DELETE conversations/{id}/` | Supprime le fil et ses messages, statut 204. |
+| `GET conversations/{id}/messages/` | Jusqu’aux 100 derniers messages en ordre chronologique avec `id`, `role`, `content` et `created_at`. |
+| `POST conversations/{id}/messages/` | `content` de 1 à 1 000 caractères, `language`, `consent` et `share_context` facultatif, faux par défaut. Renvoie la liste actualisée, statut 201. |
+| `GET vision/` | Les 50 dernières analyses en ordre antéchronologique avec `id`, `items`, `created_at` et `confirmed_at`. |
+| `POST vision/` | `image` en Base64 brut sans préfixe, `language` et `consent`. Renvoie l’analyse, statut 201. |
+| `POST vision/{id}/confirm/` | `confirm`, `meal_type` et `items` corrigés. Renvoie l’analyse confirmée, statut 201. |
+| `DELETE vision/{id}/` | Supprime uniquement l’analyse, statut 204. |
+
+Pour remonter dans les messages ou analyses, passer `?before=` avec le plus petit identifiant reçu. La confirmation utilise les quatre types de repas du [journal V3](api.md). Une à huit lignes sont acceptées. Une estimation comporte `name` de 1 à 80 caractères, `confidence` parmi `low`, `medium` et `high`, une portion `grams` de 0,01 à 5 000 g et les valeurs **pour 100 g** `calories` de 0 à 1 000 kcal, `protein`, `carbs` et `fat` de 0 à 100 g, avec deux décimales au plus. Pour remplacer une estimation par un aliment existant, transmettre uniquement `food` et `grams`. Le serveur recharge les valeurs authentiques de la fiche autorisée, y compris celles du scanner Open Food Facts. Une estimation confirmée devient un aliment propre au compte, identifié par le préfixe `ai:` dans `source_reference`. La confirmation et la création des lignes du journal sont atomiques.
+
+## Limites et contrôles
+
+- PostgreSQL partage entre instances les limites glissantes de quatre demandes par minute et vingt par 24 h pour chaque compte, et cent par 24 h pour tout le service. Une tentative réservée compte même si le décodage ou le fournisseur échoue. La suppression d’un échange ne restitue pas le quota.
+- La requête Vision reste sous la limite standard de [4,5 Mo des fonctions Vercel](https://vercel.com/docs/functions/limitations#request-body-size). Aucun verrou de base n’est conservé pendant l’attente du fournisseur. Le transport HTTPS fixe un délai de 20 secondes par opération et limite la réponse à 64 Kio et la génération à 1 200 jetons de sortie. L’interface attend la validation complète du [JSON structuré](https://developers.openai.com/api/docs/guides/structured-outputs) avant affichage. Aucun flux brut de texte ne contourne ces contrôles.
+- L’adaptateur isole les consignes des textes utilisateurs et refuse les formats inattendus. Il ne propose ni outil, ni exécution de code, ni navigation vers une URL choisie par le modèle. Voir les recommandations OWASP sur [les injections de consignes](https://cheatsheetseries.owasp.org/cheatsheets/LLM_Prompt_Injection_Prevention_Cheat_Sheet.html) et [la validation des fichiers](https://cheatsheetseries.owasp.org/cheatsheets/File_Upload_Cheat_Sheet.html).
+- Les erreurs courantes sont 400 pour les champs invalides, 401 pour un JWT invalide, 404 pour une ressource absente ou privée, 409 pour un conflit ou une seconde confirmation, 413 pour une requête trop volumineuse, 422 pour un refus ou une image inexploitable, 429 pour une limitation, 502 pour une sortie invalide ou une erreur amont, 503 pour une configuration absente ou refusée et 504 pour un délai dépassé.
+- Depuis `backend/` avec l’environnement Python activé et une base locale isolée, lancer `python manage.py test intelligence`. La suite utilise de vrais contrôles JWT et PostgreSQL avec un transport HTTPS simulé. La pertinence des programmes générés et la précision de reconnaissance sur des repas réels restent à mesurer avec un accès autorisé.
+
+## Parcours de validation Web sans frais
+
+Installer Chrome et rendre Playwright disponible dans un dossier de test externe. Utiliser Node 26, l’environnement `backend/.venv` et une variable `DATABASE_URL` déjà chargée dans le processus pointant vers PostgreSQL sur `127.0.0.1`. Le rôle local doit pouvoir créer une base de test. Depuis la racine, remplacer le chemin de QA si nécessaire.
+
+```bash
+EXPO_NO_DOTENV=1 EXPO_PUBLIC_API_URL=https://local.example/api/ npx expo export --platform web --output-dir /tmp/fitlife-ai-web
+NODE_PATH=/chemin/qa/node_modules node scripts/check-ai.mjs /tmp/fitlife-ai-web
+for language in fr en ar; do
+  NODE_PATH=/chemin/qa/node_modules node scripts/check-ai.mjs /tmp/fitlife-ai-web --gemini "$language"
+done
+```
+
+[Le test](../scripts/check-ai.mjs) intercepte l’origine de test dans Chrome. Le [serveur temporaire](../scripts/ai_web_server.py) crée une base aléatoire, simule le transport HTTPS du fournisseur et détruit sa base en fin de parcours. Le premier état vérifie l’absence de fournisseur. Les suivants contrôlent consentement, délai, reprise, panne, quota, historique et ajout de deux aliments. Le sélecteur reçoit une icône du dépôt. Ce scénario ne mesure ni la caméra d’un téléphone ni l’exactitude d’une estimation.

@@ -1,3 +1,4 @@
+import { useLocale } from '../../i18n';
 import React, { useState } from 'react';
 import {
   View,
@@ -12,7 +13,7 @@ import {
 import { LinearGradient } from 'expo-linear-gradient';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
-import { Brand } from './Identity';
+import { Brand, LanguageChoices } from './Identity';
 import { Icon, IconButton, T, row } from '../ui';
 import { Reveal } from '../ui/motion';
 import { useFitTheme } from '../../context/ThemeContext';
@@ -22,7 +23,18 @@ export const webPreview = Platform.OS === 'web' && !__DEV__ && !process.env.EXPO
 export function Sprint({ style }) {
   const { theme } = useFitTheme();
   return (
-    <Reveal style={[{ overflow: 'hidden', backgroundColor: '#090B14', borderRadius: 28 }, style]}>
+    <Reveal
+      style={[
+        {
+          overflow: 'hidden',
+          backgroundColor: '#090B14',
+          borderRadius: 30,
+          borderBottomStartRadius: 8,
+          borderTopEndRadius: 8,
+        },
+        style,
+      ]}
+    >
       <Image
         source={require('../../../assets/fitness/sprint.jpg')}
         resizeMode="cover"
@@ -32,11 +44,26 @@ export function Sprint({ style }) {
         colors={['#090B1400', '#090B1400', theme.dark ? '#090B14CC' : '#090B1455']}
         style={StyleSheet.absoluteFill}
       />
+      <View
+        style={{
+          position: 'absolute',
+          bottom: 22,
+          start: 22,
+          flexDirection: 'row',
+          gap: 5,
+          transform: [{ skewX: '-21deg' }],
+        }}
+      >
+        {['#AAFF45', '#00D9FF', '#8B5CF6'].map((backgroundColor, index) => (
+          <View key={index} style={{ height: 8, width: index ? 10 : 54, borderRadius: 2, backgroundColor }} />
+        ))}
+      </View>
     </Reveal>
   );
 }
 
 export function AccountPage({ children, back = false, welcome = false }) {
+  const { t } = useLocale();
   const { theme, selectTheme } = useFitTheme();
   const { width, height } = useWindowDimensions();
   const wide = width >= 880;
@@ -56,14 +83,14 @@ export function AccountPage({ children, back = false, welcome = false }) {
             <View style={[row, { justifyContent: 'space-between', marginBottom: 14 }]}>
               {back && (
                 <IconButton
-                  label="Retour"
+                  label={t('Retour')}
                   icon="arrow-back"
                   onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))}
                 />
               )}
               <Brand />
               <IconButton
-                label="Changer le thème"
+                label={t('Changer le thème')}
                 icon={theme.dark ? 'sunny-outline' : 'moon-outline'}
                 color="text"
                 onPress={() => selectTheme(theme.dark ? 'light' : 'dark')}
@@ -82,7 +109,7 @@ export function AccountPage({ children, back = false, welcome = false }) {
                 <Sprint style={{ width: '49%', height: Math.min(620, height * 0.74, width * 0.51) }} />
               ) : welcome ? (
                 <Sprint
-                  style={{ width: '100%', height: Math.min(width - 36, Math.max(238, height * 0.408)) }}
+                  style={{ width: '100%', height: Math.min(width - 36, Math.max(238, height * 0.35)) }}
                 />
               ) : null}
               <Reveal
@@ -97,11 +124,13 @@ export function AccountPage({ children, back = false, welcome = false }) {
               >
                 {webPreview && (welcome || back) && (
                   <T kind="small" color="primary">
-                    Aperçu en lecture seule · Connexion et inscription indisponibles tant que le serveur est
-                    hors ligne.
+                    {t(
+                      'Aperçu en lecture seule · Connexion et inscription indisponibles tant que le serveur est hors ligne.',
+                    )}
                   </T>
                 )}
                 {children}
+                {welcome && <LanguageChoices />}
               </Reveal>
             </View>
           </View>
@@ -112,6 +141,7 @@ export function AccountPage({ children, back = false, welcome = false }) {
 }
 
 export function Field({ label, icon, secret = false, error, style, ...props }) {
+  const { t, rtl } = useLocale();
   const { theme, fonts } = useFitTheme();
   const [show, setShow] = useState(false);
   const [focused, setFocused] = useState(false);
@@ -123,7 +153,7 @@ export function Field({ label, icon, secret = false, error, style, ...props }) {
           row,
           {
             minHeight: 51,
-            paddingLeft: 13,
+            paddingStart: 13,
             gap: 9,
             borderWidth: 1,
             borderRadius: 15,
@@ -149,16 +179,17 @@ export function Field({ label, icon, secret = false, error, style, ...props }) {
             flex: 1,
             minWidth: 0,
             minHeight: 48,
-            paddingRight: 8,
+            paddingEnd: 8,
             color: theme.text,
             fontSize: 16,
-            fontFamily: fonts ? 'Manrope_500Medium' : undefined,
+            textAlign: rtl ? 'right' : 'left',
+            fontFamily: !rtl && fonts ? 'Manrope_500Medium' : undefined,
             ...(Platform.OS === 'web' ? { outlineStyle: 'none' } : {}),
           }}
         />
         {secret && (
           <IconButton
-            label={(show ? 'Masquer ' : 'Afficher ') + label.toLowerCase()}
+            label={(show ? t('Masquer ') : t('Afficher ')) + label.toLowerCase()}
             icon={show ? 'eye-off-outline' : 'eye-outline'}
             color="muted"
             onPress={() => setShow(!show)}
@@ -168,7 +199,7 @@ export function Field({ label, icon, secret = false, error, style, ...props }) {
       </View>
       {!!error && (
         <T accessibilityRole="alert" kind="small" color="error">
-          {error}
+          {t(error)}
         </T>
       )}
     </View>
@@ -176,12 +207,13 @@ export function Field({ label, icon, secret = false, error, style, ...props }) {
 }
 
 export function NameFields({ field }) {
+  const { t } = useLocale();
   return (
     <View style={[row, { alignItems: 'flex-start', gap: 10 }]}>
       <Field
         {...field('first_name')}
         icon="person-outline"
-        label="Prénom"
+        label={t('Prénom')}
         maxLength={150}
         autoComplete="given-name"
         autoCapitalize="words"
@@ -190,7 +222,7 @@ export function NameFields({ field }) {
       <Field
         {...field('last_name')}
         icon="person-outline"
-        label="Nom"
+        label={t('Nom')}
         maxLength={150}
         autoComplete="family-name"
         autoCapitalize="words"
@@ -201,10 +233,11 @@ export function NameFields({ field }) {
 }
 
 export function EmailField({ field }) {
+  const { t } = useLocale();
   return (
     <Field
       {...field('email')}
-      label="Adresse e-mail"
+      label={t('Adresse e-mail')}
       icon="mail-outline"
       autoComplete="email"
       keyboardType="email-address"

@@ -1,4 +1,6 @@
-from datetime import timedelta
+from drf_spectacular.utils import extend_schema_view, extend_schema
+from core.schema import days, end, day, record
+from datetime import UTC, date, timedelta
 
 from django.db import IntegrityError, transaction
 from django.utils import timezone
@@ -26,11 +28,29 @@ def requested_period(request, default="7"):
     return int(period)
 
 
+@extend_schema_view(
+    get=extend_schema(parameters=[days, end], responses={200: record(period="integer", daily="array", previous="object", totals="object", milestones="object")}),
+)
 class AnalyticsView(PrivateTracking, APIView):
     def get(self, request):
-        return Response(activity_analytics(request.user, requested_period(request)))
+        period = requested_period(request)
+        raw = request.query_params.get("end")
+        through = None
+        if raw is not None:
+            try:
+                through = date.fromisoformat(raw)
+            except ValueError as error:
+                raise ValidationError({"end": "Use YYYY-MM-DD."}) from error
+            today = timezone.now().astimezone(UTC).date()
+            if raw != through.isoformat() or through > today or through.toordinal() < 2 * period:
+                raise ValidationError({"end": "Use an elapsed or current UTC date in YYYY-MM-DD format."})
+        return Response(activity_analytics(request.user, period, through))
 
 
+@extend_schema_view(
+    get=extend_schema(responses=TrackingTargetsSerializer),
+    patch=extend_schema(request=TrackingTargetsSerializer, responses=TrackingTargetsSerializer),
+)
 class TargetsView(PrivateTracking, APIView):
     def get(self, request):
         target = TrackingTargets.objects.filter(user=request.user).first()
@@ -45,6 +65,9 @@ class TargetsView(PrivateTracking, APIView):
         return Response(TrackingTargetsSerializer(target).data)
 
 
+@extend_schema_view(
+    get=extend_schema(parameters=[day]),
+)
 class WaterListCreateView(PrivateTracking, generics.ListCreateAPIView):
     serializer_class = WaterEntrySerializer
 
@@ -63,6 +86,9 @@ class WaterDetailView(PrivateTracking, generics.RetrieveUpdateDestroyAPIView):
         return WaterEntry.objects.filter(user=self.request.user)
 
 
+@extend_schema_view(
+    get=extend_schema(parameters=[days]),
+)
 class WeightListCreateView(PrivateTracking, generics.ListCreateAPIView):
     serializer_class = WeightEntrySerializer
 

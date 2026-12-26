@@ -1,8 +1,10 @@
-import React, { useState } from 'react';
-import { View } from 'react-native';
+import { useLocale } from '../../i18n';
+import { available } from '../../context/biometrics';
+import React, { useEffect, useState } from 'react';
+import { Platform, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
-import { Avatar, ThemeChoices } from '../../components/account/Identity';
+import { Avatar, ThemeChoices, LanguageChoices } from '../../components/account/Identity';
 import { EmailField, NameFields } from '../../components/account/AccountUI';
 import {
   Screen,
@@ -19,7 +21,6 @@ import {
   T,
   row,
 } from '../../components/ui';
-import { number } from '../../constants/format';
 import { useConfirm } from '../../components/ui/Confirm';
 import { useFitTheme } from '../../context/ThemeContext';
 import { useAuth } from '../../context/AuthContext';
@@ -64,6 +65,7 @@ async function loadActivity(signal) {
 }
 
 function ProfileEditor({ user, onClose, onSaved }) {
+  const { t } = useLocale();
   const { saveProfile } = useAuth();
   const { run, busy, error, setError } = useMutation();
   const [form, setForm] = useState(() =>
@@ -102,7 +104,7 @@ function ProfileEditor({ user, onClose, onSaved }) {
         await saveProfile(changes);
         onSaved();
       } catch (e) {
-        setIssues(accountErrors(e));
+        setIssues(accountErrors(e, t));
         throw e;
       }
     });
@@ -110,25 +112,29 @@ function ProfileEditor({ user, onClose, onSaved }) {
   return (
     <Sheet
       visible
-      title="Modifier mon profil"
+      title={t('Modifier mon profil')}
       onClose={() => {
         if (!busy) onClose();
       }}
     >
       <NameFields field={field} />
       <EmailField field={field} />
-      <T kind="section">Motivation</T>
-      <Chips values={FITNESS_GOALS} value={form.fitness_goal} onChange={field('fitness_goal').onChangeText} />
-      <T kind="section">Niveau sportif</T>
+      <T kind="section">{t('Motivation')}</T>
       <Chips
-        values={ACTIVITY_LEVELS}
+        values={FITNESS_GOALS.map((item) => ({ ...item, label: t(item.label) }))}
+        value={form.fitness_goal}
+        onChange={field('fitness_goal').onChangeText}
+      />
+      <T kind="section">{t('Niveau sportif')}</T>
+      <Chips
+        values={ACTIVITY_LEVELS.map((item) => ({ ...item, label: t(item.label) }))}
         value={form.activity_level}
         onChange={field('activity_level').onChangeText}
       />
       <Feedback message={error} error />
       <Button
         busy={busy}
-        label="Enregistrer les modifications"
+        label={t('Enregistrer les modifications')}
         icon="checkmark"
         onPress={submit}
         disabled={!Object.keys(changes).length}
@@ -137,7 +143,53 @@ function ProfileEditor({ user, onClose, onSaved }) {
   );
 }
 
+function DeviceLock() {
+  const { t } = useLocale();
+  const { protectedSession, toggleProtection } = useAuth();
+  const [supported, setSupported] = useState(null);
+  const [busy, wait] = useState(false);
+  const [issue, warn] = useState(false);
+  useEffect(() => {
+    available()
+      .then(setSupported)
+      .catch(() => setSupported(false));
+  }, []);
+  if (Platform.OS === 'web' || supported === null) return null;
+  return (
+    <Card>
+      <T kind="section">{t('Verrou biométrique')}</T>
+      <T color="muted">
+        {t(
+          supported
+            ? 'Au lancement et après 5 minutes d’inactivité sur cet appareil. La déconnexion désactive le verrou.'
+            : 'Biométrie indisponible. Vérifie les réglages de ton appareil.',
+        )}
+      </T>
+      {supported && (
+        <Button
+          secondary
+          busy={busy}
+          icon="finger-print"
+          label={t(protectedSession ? 'Désactiver le verrou' : 'Activer le verrou')}
+          onPress={async () => {
+            wait(true);
+            try {
+              warn(!(await toggleProtection()));
+            } catch {
+              warn(true);
+            } finally {
+              wait(false);
+            }
+          }}
+        />
+      )}
+      {issue && <Feedback error message={t('Vérification interrompue. Réessaie ou reconnecte-toi.')} />}
+    </Card>
+  );
+}
+
 export default function ProfileScreen() {
+  const { t, number } = useLocale();
   const { user, signOut } = useAuth();
   const { theme } = useFitTheme();
   const confirm = useConfirm();
@@ -153,81 +205,95 @@ export default function ProfileScreen() {
       <Screen compact refreshing={loading} onRefresh={refresh} style={{ paddingBottom: 30 }}>
         <View style={row}>
           <IconButton
-            label="Retour"
+            label={t('Retour')}
             icon="arrow-back"
             onPress={() => (router.canGoBack() ? router.back() : router.replace('/accueil'))}
           />
-          <T kind="title">Mon profil</T>
+          <T kind="title">{t('Mon profil')}</T>
         </View>
         <Card gradient={theme.hero}>
           <View style={row}>
-            <Avatar user={user} size={72} />
+            <View style={{ padding: 4, borderWidth: 2, borderRadius: 44, borderColor: theme.water }}>
+              <Avatar user={user} size={64} />
+            </View>
             <View style={{ flex: 1, gap: 3 }}>
               <T kind="title">{displayName}</T>
               <T kind="label" color="primary">
                 @{user.username}
               </T>
               <T color="muted" kind="label">
-                {user.email || 'Adresse e-mail non renseignée'}
+                {user.email || t('Adresse e-mail non renseignée')}
               </T>
             </View>
           </View>
           <T kind="label" color="fitness">
-            {motivation} · {level}
+            {t(motivation)} · {t(level)}
           </T>
-          <Button label="Modifier mon profil" icon="create-outline" onPress={() => setEditing(true)} />
+          <Button label={t('Modifier mon profil')} icon="create-outline" onPress={() => setEditing(true)} />
+        </Card>
+        <Card>
+          <T kind="section">{t('Langue')}</T>
+          <LanguageChoices />
+          <T kind="section">{t('Apparence')}</T>
+          <ThemeChoices />
         </Card>
         {loading ? (
           <Skeleton height={190} />
         ) : error ? (
-          <ErrorState message="Activité indisponible." retry={refresh} />
+          <ErrorState message={t('Activité indisponible.')} retry={refresh} />
         ) : (
           data && (
             <>
               <Card>
-                <T kind="section">Mon activité</T>
+                <T kind="section">{t('Mon activité')}</T>
                 <View style={row}>
                   <Metric
                     icon="barbell"
                     color="fitness"
-                    label="Séances cette semaine"
+                    label={t('Séances cette semaine')}
                     value={data.sessions}
                   />
-                  <Metric icon="trophy" color="goals" label="Badges obtenus" value={data.badges} />
+                  <Metric icon="trophy" color="goals" label={t('Badges obtenus')} value={data.badges} />
                 </View>
                 <View style={row}>
-                  <Metric icon="flame" color="energy" label="Aujourd’hui" value={data.calories} unit="kcal" />
+                  <Metric
+                    icon="flame"
+                    color="energy"
+                    label={t('Aujourd’hui')}
+                    value={data.calories}
+                    unit={t('kcal')}
+                  />
                   <Metric
                     icon="scale-outline"
                     color="water"
-                    label="Dernière pesée · 90 j"
+                    label={t('Dernière pesée · 90 j')}
                     value={number(data.weight, 2)}
-                    unit={data.weight ? 'kg' : ''}
+                    unit={data.weight ? t('kg') : ''}
                   />
                 </View>
               </Card>
               <Card>
-                <T kind="section">Mes objectifs</T>
+                <T kind="section">{t('Mes objectifs')}</T>
                 {[
-                  ['Calories par jour', data.goals?.daily_calorie_target, 'kcal'],
-                  ['Séances par semaine', data.goals?.weekly_workout_target, ''],
-                  ['Eau par jour', data.targets.daily_water_target_ml, 'ml'],
-                  ['Poids cible', data.targets.target_weight_kg, 'kg'],
+                  [t('Calories par jour'), data.goals?.daily_calorie_target, 'kcal'],
+                  [t('Séances par semaine'), data.goals?.weekly_workout_target, ''],
+                  [t('Eau par jour'), data.targets.daily_water_target_ml, 'ml'],
+                  [t('Poids cible'), data.targets.target_weight_kg, 'kg'],
                 ].map(([label, value, unit]) => (
                   <View key={label} style={[row, { justifyContent: 'space-between' }]}>
                     <T color="muted">{label}</T>
                     <T kind="label">
                       {value == null
-                        ? 'À définir'
+                        ? t('À définir')
                         : value === 0
-                          ? 'Désactivé'
-                          : [number(value, 2), unit].join(' ').trim()}
+                          ? t('Désactivé')
+                          : [number(value, 2), t(unit)].join(' ').trim()}
                     </T>
                   </View>
                 ))}
                 <Button
                   secondary
-                  label="Gérer mes objectifs"
+                  label={t('Gérer mes objectifs')}
                   icon="flag-outline"
                   onPress={() => router.dismissTo('/objectifs')}
                 />
@@ -235,25 +301,22 @@ export default function ProfileScreen() {
             </>
           )
         )}
+        <DeviceLock />
         <Button
-          label="Notifications"
+          label={t('Notifications')}
           icon="notifications-outline"
           secondary
           onPress={() => router.push('/notifications')}
         />
-        <Card>
-          <T kind="section">Apparence</T>
-          <ThemeChoices />
-        </Card>
         <Button
-          label="Déconnexion"
+          label={t('Déconnexion')}
           destructive
           icon="log-out-outline"
           onPress={() =>
             confirm(
-              'Se déconnecter ?',
-              'Tes données resteront disponibles lors de ta prochaine connexion.',
-              'Se déconnecter',
+              t('Se déconnecter ?'),
+              t('Tes données resteront disponibles lors de ta prochaine connexion.'),
+              t('Se déconnecter'),
               signOut,
               true,
             )

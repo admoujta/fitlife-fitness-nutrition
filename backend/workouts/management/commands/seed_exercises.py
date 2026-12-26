@@ -1,6 +1,8 @@
 from django.core.management.base import BaseCommand
+from django.db import transaction
 
-from workouts.models import Exercise
+from workouts.guides import GUIDES
+from workouts.models import Exercise, ExerciseGuide
 
 
 # Standard movements; original French descriptions. The reference catalogue
@@ -51,6 +53,7 @@ EXERCISES = [
 class Command(BaseCommand):
     help = "Create the exercise reference catalogue and fill missing French labels."
 
+    @transaction.atomic
     def handle(self, *args, **options):
         created = 0
         for name, french, description, muscle_group, equipment in EXERCISES:
@@ -59,6 +62,7 @@ class Command(BaseCommand):
                     "description_fr": description, "muscle_group": muscle_group, "equipment": equipment},
             )
             created += new
+            ExerciseGuide.objects.get_or_create(exercise=exercise, defaults=GUIDES[name])
             Exercise.objects.filter(pk=exercise.pk, display_name_fr="").update(display_name_fr=french)
             Exercise.objects.filter(pk=exercise.pk, description_fr="").update(description_fr=description)
         self.stdout.write(self.style.SUCCESS(f"Created {created} exercises from {len(EXERCISES)} reference movements."))

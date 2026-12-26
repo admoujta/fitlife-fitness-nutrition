@@ -1,3 +1,5 @@
+from drf_spectacular.utils import extend_schema_view, extend_schema
+from core.schema import record
 from django.db import transaction
 from rest_framework import status
 from rest_framework.exceptions import NotFound
@@ -18,6 +20,11 @@ def goal_response(goal, status_code=status.HTTP_200_OK):
     )
 
 
+@extend_schema_view(
+    get=extend_schema(responses={200: record(goal="object")}),
+    put=extend_schema(request=GoalSerializer, responses={200: record(goal="object"), 201: record(goal="object")}),
+    patch=extend_schema(request=GoalSerializer, responses={200: record(goal="object")}),
+)
 class GoalsView(APIView):
     authentication_classes = [JWTAuthentication]
     permission_classes = [IsAuthenticated]

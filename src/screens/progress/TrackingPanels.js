@@ -1,3 +1,5 @@
+import { normalizeDigits } from '../../i18n/format';
+import { useLocale } from '../../i18n';
 import { useFitTheme } from '../../context/ThemeContext';
 import { useTween } from '../../components/ui/motion';
 import { fraction } from '../../components/charts/values';
@@ -31,7 +33,7 @@ import {
   row,
 } from '../../components/ui';
 import { DailyChart, WeightChart } from '../../components/charts';
-import { dayLabel, number, shiftDay, todayUTC } from '../../constants/format';
+import { shiftDay, todayUTC } from '../../constants/format';
 import { isJournalDate } from '../nutrition/nutritionValues';
 import { useMutation } from '../../hooks/useMutation';
 import { useConfirm } from '../../components/ui/Confirm';
@@ -62,6 +64,7 @@ function Glass({ value, target }) {
 }
 
 export function WaterPanel() {
+  const { t, number, dayLabel, locale } = useLocale();
   const confirmAction = useConfirm();
   const [date, setDate] = useState(todayUTC);
   const [editing, setEditing] = useState(null);
@@ -106,9 +109,9 @@ export function WaterPanel() {
 
   function remove(entry) {
     confirmAction(
-      'Supprimer cette prise ?',
-      'La quantité sera retirée du journal.',
-      'Supprimer',
+      t('Supprimer cette prise ?'),
+      t('La quantité sera retirée du journal.'),
+      t('Supprimer'),
       () =>
         run(async () => {
           await deleteWaterEntry(entry.id);
@@ -124,7 +127,7 @@ export function WaterPanel() {
         <View style={row}>
           <IconButton
             icon="chevron-back"
-            label="Jour précédent"
+            label={t('Jour précédent')}
             onPress={() => setDate(shiftDay(date, -1))}
             disabled={busy}
           />
@@ -133,7 +136,7 @@ export function WaterPanel() {
           </T>
           <IconButton
             icon="chevron-forward"
-            label="Jour suivant"
+            label={t('Jour suivant')}
             onPress={() => setDate(shiftDay(date, 1))}
             disabled={date >= todayUTC() || busy}
           />
@@ -141,32 +144,32 @@ export function WaterPanel() {
         {loading ? (
           <Skeleton />
         ) : loadError || entries == null ? (
-          <ErrorState message="Journal d’hydratation indisponible." retry={refresh} />
+          <ErrorState message={t('Journal d’hydratation indisponible.')} retry={refresh} />
         ) : (
           <>
             <View style={row}>
               <Glass value={consumed} target={target} />
-              <Metric label="Eau enregistrée" value={number(consumed, 0)} unit="ml" />
-              <Metric label="Objectif" value={number(target, 0)} unit="ml" />
+              <Metric label={t('Eau enregistrée')} value={number(consumed, 0)} unit={t('ml')} />
+              <Metric label={t('Objectif')} value={number(target, 0)} unit={t('ml')} />
             </View>
             {target > 0 ? (
               <>
                 <ProgressBar value={consumed / target} color="water" />
                 <T kind="small" color="muted">
-                  {number(Math.max(0, target - consumed), 0)} ml avant l’objectif
+                  {number(Math.max(0, target - consumed), 0)} {t('ml avant l’objectif')}
                 </T>
               </>
             ) : (
               <T kind="small" color="muted">
-                Personnalise ton objectif dans l’onglet Objectifs.
+                {t('Personnalise ton objectif dans l’onglet Objectifs.')}
               </T>
             )}
-            <SectionHeader title="Ajouter de l’eau" />
+            <SectionHeader title={t('Ajouter de l’eau')} />
             <View style={row}>
               {[150, 250, 500].map((value) => (
                 <Button
                   key={value}
-                  label={`+${value} ml`}
+                  label={'+' + number(value) + ' ' + t('ml')}
                   accent="water"
                   secondary
                   disabled={busy}
@@ -177,7 +180,7 @@ export function WaterPanel() {
             </View>
             <Button
               accent="water"
-              label="Quantité personnalisée"
+              label={t('Quantité personnalisée')}
               icon="add-outline"
               onPress={() => open()}
               disabled={busy}
@@ -188,27 +191,29 @@ export function WaterPanel() {
       </Card>
       {data?.analytics.status === 'fulfilled' && (
         <Card>
-          <SectionHeader title="Eau · 7 derniers jours" detail="Volume quotidien en ml" />
+          <SectionHeader title={t('Eau · 7 derniers jours')} detail={t('Volume quotidien en ml')} />
           <DailyChart days={data.analytics.value.daily} field="water_ml" color="water" />
         </Card>
       )}
       {entries && (
         <Card>
-          <SectionHeader title="Prises enregistrées" />
+          <SectionHeader title={t('Prises enregistrées')} />
           {entries.length === 0 ? (
             <EmptyState
               icon="water-outline"
-              title="Aucune prise"
-              message="Ajoute un verre d’eau pour commencer."
+              title={t('Aucune prise')}
+              message={t('Ajoute un verre d’eau pour commencer.')}
             />
           ) : (
             entries.map((entry) => (
               <View key={entry.id} style={row}>
                 <Icon name="water-outline" color="water" />
                 <View style={{ flex: 1 }}>
-                  <T kind="section">{entry.amount_ml} ml</T>
+                  <T kind="section">
+                    {number(entry.amount_ml)} {t('ml')}
+                  </T>
                   <T kind="small" color="muted">
-                    {new Date(entry.created_at).toLocaleTimeString('fr-FR', {
+                    {new Date(entry.created_at).toLocaleTimeString(locale, {
                       hour: '2-digit',
                       minute: '2-digit',
                     })}
@@ -216,13 +221,13 @@ export function WaterPanel() {
                 </View>
                 <IconButton
                   icon="pencil-outline"
-                  label="Modifier la prise"
+                  label={t('Modifier la prise')}
                   onPress={() => open(entry)}
                   disabled={busy}
                 />
                 <IconButton
                   icon="trash-outline"
-                  label="Supprimer la prise"
+                  label={t('Supprimer la prise')}
                   color="error"
                   onPress={() => remove(entry)}
                   disabled={busy}
@@ -233,25 +238,26 @@ export function WaterPanel() {
         </Card>
       )}
       <Sheet
-        title={editing ? 'Modifier la prise' : 'Ajouter de l’eau'}
+        title={editing ? t('Modifier la prise') : t('Ajouter de l’eau')}
         visible={visible}
         onClose={() => !busy && setVisible(false)}
       >
         <Input
-          label="Quantité en ml"
+          label={t('Quantité en ml')}
           value={amount}
           onChangeText={setAmount}
           keyboardType="number-pad"
           editable={!busy}
         />
         <Feedback message={error} error />
-        <Button label="Enregistrer" onPress={() => save(amount, editing?.id)} busy={busy} />
+        <Button label={t('Enregistrer')} onPress={() => save(amount, editing?.id)} busy={busy} />
       </Sheet>
     </>
   );
 }
 
 export function WeightPanel() {
+  const { t, number, dayLabel } = useLocale();
   const confirmAction = useConfirm();
   const [date, setDate] = useState(todayUTC);
   const [weight, setWeight] = useState('');
@@ -306,9 +312,9 @@ export function WeightPanel() {
 
   function remove(entry) {
     confirmAction(
-      'Supprimer la mesure ?',
-      'Elle sera retirée de ton historique.',
-      'Supprimer',
+      t('Supprimer la mesure ?'),
+      t('Elle sera retirée de ton historique.'),
+      t('Supprimer'),
       () =>
         run(async () => {
           await deleteWeightEntry(entry.id);
@@ -323,51 +329,58 @@ export function WeightPanel() {
       {loading ? (
         <Skeleton height={180} />
       ) : loadError || entries == null ? (
-        <ErrorState message="Historique du poids indisponible." retry={refresh} />
+        <ErrorState message={t('Historique du poids indisponible.')} retry={refresh} />
       ) : (
         <Card>
-          <SectionHeader title="Évolution du poids" detail="90 derniers jours" />
+          <SectionHeader title={t('Évolution du poids')} detail={t('90 derniers jours')} />
           <View style={row}>
-            <Metric label="Dernière mesure" value={number(entries[0]?.weight_kg, 2)} unit="kg" />
+            <Metric label={t('Dernière mesure')} value={number(entries[0]?.weight_kg, 2)} unit={t('kg')} />
             <Metric
-              label="Variation"
+              label={t('Variation')}
               value={variation == null ? null : `${variation > 0 ? '+' : ''}${number(variation, 2)}`}
-              unit="kg"
+              unit={t('kg')}
             />
-            <Metric label="Objectif" value={number(target, 2)} unit="kg" />
+            <Metric label={t('Objectif')} value={number(target, 2)} unit={t('kg')} />
           </View>
           <WeightChart entries={entries} />
-          <Button label="Enregistrer une mesure" icon="add-outline" onPress={() => open()} disabled={busy} />
+          <Button
+            label={t('Enregistrer une mesure')}
+            icon="add-outline"
+            onPress={() => open()}
+            disabled={busy}
+          />
         </Card>
       )}
       {!visible && <Feedback message={error} error />}
       {entries && (
         <Card>
-          <SectionHeader title="Historique des mesures" />
+          <SectionHeader title={t('Historique des mesures')} />
           {!entries.length ? (
             <EmptyState
               icon="scale-outline"
-              title="Aucune mesure"
-              message="Les mesures que tu enregistres apparaîtront ici."
+              title={t('Aucune mesure')}
+              message={t('Les mesures que tu enregistres apparaîtront ici.')}
             />
           ) : (
             entries.map((entry) => (
               <View key={entry.id} style={row}>
                 <View style={{ flex: 1 }}>
-                  <T kind="section">{number(entry.weight_kg, 2)} kg</T>
+                  <T kind="section">
+                    {number(entry.weight_kg, 2)} {t('kg')}
+                  </T>
                   <T color="muted" kind="small">
                     {dayLabel(entry.date)}
                   </T>
                 </View>
                 <IconButton
                   icon="pencil-outline"
-                  label="Modifier la mesure"
+                  label={t('Modifier la mesure')}
                   disabled={busy}
                   onPress={() => open(entry)}
                 />
                 <IconButton
                   icon="trash-outline"
-                  label="Supprimer la mesure"
+                  label={t('Supprimer la mesure')}
                   color="error"
                   disabled={busy}
                   onPress={() => remove(entry)}
@@ -378,20 +391,25 @@ export function WeightPanel() {
         </Card>
       )}
       <Sheet
-        title={editing ? 'Modifier la mesure' : 'Enregistrer le poids'}
+        title={editing ? t('Modifier la mesure') : t('Enregistrer le poids')}
         visible={visible}
         onClose={() => !busy && setVisible(false)}
       >
-        <Input label="Date (AAAA-MM-JJ)" value={date} onChangeText={setDate} editable={!busy} />
         <Input
-          label="Poids (kg)"
+          label={t('Date (AAAA-MM-JJ)')}
+          value={date}
+          onChangeText={(value) => setDate(normalizeDigits(value))}
+          editable={!busy}
+        />
+        <Input
+          label={t('Poids (kg)')}
           value={weight}
           onChangeText={setWeight}
           keyboardType="decimal-pad"
           editable={!busy}
         />
         <Feedback message={error} error />
-        <Button label="Enregistrer" onPress={save} busy={busy} />
+        <Button label={t('Enregistrer')} onPress={save} busy={busy} />
       </Sheet>
     </>
   );

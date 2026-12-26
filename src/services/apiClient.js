@@ -4,7 +4,7 @@ import { ApiError, normalizeApiError } from './apiErrors.js';
 
 /**
  * @typedef {{ read: () => Promise<string | null>, write: (token: string) => Promise<void>,
- *   clear: () => Promise<void> }} TokenStore
+ *   protect?: (token: string, enabled: boolean) => Promise<void>, clear: () => Promise<void> }} TokenStore
  * @typedef {{ access: string | null, refresh: string }} Session
  * @typedef {import('axios').InternalAxiosRequestConfig & {
  *   sessionVersion?: number, retried?: boolean
@@ -98,9 +98,13 @@ export function createApiClient({ baseURL, allowHttp = false, tokenStore, adapte
     return withStorage(() => tokenStore.clear());
   }
 
-  async function clearSession() {
+  async function clearSession({ revoke = false } = {}) {
+    const refresh = session?.refresh;
     loginAttempt += 1;
-    await invalidateSession();
+    const cleared = invalidateSession();
+    // Local logout must also work offline, and never wait on Vercel.
+    if (revoke && refresh) publicApi.post('auth/logout/', { refresh }, { timeout: 5000 }).catch(() => {});
+    await cleared;
   }
 
   /** @param {{ username: string, password: string }} credentials */
@@ -202,6 +206,15 @@ export function createApiClient({ baseURL, allowHttp = false, tokenStore, adapte
     publicApi,
     login,
     clearSession,
+    /** @param {boolean} enabled */
+    async setProtection(enabled) {
+      const previousVersion = version;
+      await withStorage(async () => {
+        if (version !== previousVersion || !session || !tokenStore.protect) throw sessionChanged();
+        await tokenStore.protect(session.refresh, enabled);
+        if (version !== previousVersion) throw sessionChanged();
+      });
+    },
     async hasSession() {
       await restoreSession();
       return session !== null && session !== undefined;

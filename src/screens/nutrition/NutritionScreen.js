@@ -1,3 +1,5 @@
+import { normalizeDigits } from '../../i18n/format';
+import { useLocale } from '../../i18n';
 import { MEALS } from './meals';
 import { router, useLocalSearchParams } from 'expo-router';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
@@ -29,7 +31,7 @@ import {
 } from '../../components/ui';
 import { CircularProgress, MacroChart } from '../../components/charts';
 import { useConfirm } from '../../components/ui/Confirm';
-import { dayLabel, number, shiftDay, todayUTC } from '../../constants/format';
+import { shiftDay, todayUTC } from '../../constants/format';
 import { useMutation, uiError } from '../../hooks/useMutation';
 import { getGoals } from '../../services/dashboardService';
 import {
@@ -66,6 +68,7 @@ const categories = [
   ['Boissons', /^(eau|café|thé|jus)/i],
 ];
 export default function NutritionScreen() {
+  const { t, number, dayLabel, foodLabel, lang } = useLocale();
   const params = useLocalSearchParams();
   const { theme } = useFitTheme();
   const confirmAction = useConfirm();
@@ -76,6 +79,7 @@ export default function NutritionScreen() {
   const [category, setCategory] = useState(0);
   const [limit, setLimit] = useState(12);
   const [search, setSearch] = useState('');
+  const remoteSearch = lang === 'ar' ? '' : search;
   const [grams, setGrams] = useState('100');
   const [mealDate, setMealDate] = useState(date);
   const [mealType, setMealType] = useState('breakfast');
@@ -131,7 +135,7 @@ export default function NutritionScreen() {
   useEffect(() => {
     if (params.addRequest) {
       const timer = setTimeout(() => {
-        startMeal('breakfast', todayUTC());
+        startMeal(['lunch', 'dinner'].includes(params.addRequest) ? params.addRequest : 'breakfast', todayUTC());
         router.setParams({ addRequest: undefined });
       }, 0);
       return () => clearTimeout(timer);
@@ -143,18 +147,23 @@ export default function NutritionScreen() {
     const controller = new AbortController();
     const timer = setTimeout(async () => {
       try {
-        const result = await searchFoods(search, controller.signal);
-        if (!controller.signal.aborted) setCatalogue({ search, revision: searchRevision, items: result });
+        const result = await searchFoods(remoteSearch, controller.signal);
+        if (!controller.signal.aborted)
+          setCatalogue({ search: remoteSearch, revision: searchRevision, items: result });
       } catch (e) {
         if (!controller.signal.aborted)
-          setCatalogue({ search, revision: searchRevision, error: uiError(e, 'Catalogue indisponible.') });
+          setCatalogue({
+            search: remoteSearch,
+            revision: searchRevision,
+            error: uiError(e, 'Catalogue indisponible.'),
+          });
       }
     }, 180);
     return () => {
       clearTimeout(timer);
       controller.abort();
     };
-  }, [visible, food, search, searchRevision, browseMode]);
+  }, [visible, food, remoteSearch, searchRevision, browseMode]);
 
   useEffect(() => {
     if (!visible) return;
@@ -192,7 +201,7 @@ export default function NutritionScreen() {
     setBrowseMode('all');
     setEditing(entry);
     setFood(null);
-    setSearch(entry.food_name_fr || entry.food_name);
+    setSearch(foodLabel(entry));
     setGrams(String(entry.quantity_grams));
     setMealDate(entry.consumed_at.slice(0, 10));
     setMealType(entry.meal_type);
@@ -246,9 +255,9 @@ export default function NutritionScreen() {
 
   function remove(entry) {
     confirmAction(
-      'Supprimer cet aliment ?',
-      'Il sera retiré du journal alimentaire.',
-      'Supprimer',
+      t('Supprimer cet aliment ?'),
+      t('Il sera retiré du journal alimentaire.'),
+      t('Supprimer'),
       () =>
         action.run(async () => {
           await deleteMealEntry(entry.id);
@@ -265,12 +274,16 @@ export default function NutritionScreen() {
   }
 
   const activeCatalogue =
-    catalogue?.search === search && catalogue.revision === searchRevision ? catalogue : null;
+    catalogue?.search === remoteSearch && catalogue.revision === searchRevision ? catalogue : null;
+  const source =
+    browseMode === 'all' ? activeCatalogue?.items || [] : browseMode === 'recent' ? recent : favorites;
+  // The API searches the French and English names. Match local Arabic labels too.
+  const query = search.trim().toLowerCase();
   const matches =
-    browseMode === 'all'
-      ? activeCatalogue?.items || []
-      : (browseMode === 'recent' ? recent : favorites).filter((item) =>
-          (item.display_name_fr + ' ' + item.name).toLowerCase().includes(search.trim().toLowerCase()),
+    browseMode === 'all' && lang !== 'ar'
+      ? source
+      : source.filter((item) =>
+          [foodLabel(item), item.display_name_fr, item.name].join(' ').toLowerCase().includes(query),
         );
   const suggested = category
     ? matches.filter((item) => categories[category][1].test(item.display_name_fr || item.name))
@@ -281,23 +294,28 @@ export default function NutritionScreen() {
   return (
     <>
       <Screen refreshing={loading} onRefresh={refresh}>
-        <PageIntro
-          title="Nutrition"
-          action={
-            <Button
-              label="Scanner"
-              icon="scan-outline"
-              secondary
-              disabled={action.busy}
-              onPress={() => router.push({ pathname: '/scanner', params: { day: date } })}
-            />
-          }
-        />
+        <PageIntro icon="restaurant" accent="energy" title={t('Nutrition')} />
+        <View style={[row, { gap: 10 }]}>
+          <Button
+            style={{ flex: 1 }}
+            label={t('Scanner')}
+            icon="scan-outline"
+            secondary
+            disabled={action.busy}
+            onPress={() => router.push({ pathname: '/scanner', params: { day: date } })}
+          />
+          <Button
+            style={{ flex: 1.45 }}
+            label={t('Analyser une photo')}
+            icon="camera"
+            onPress={() => router.push('/vision')}
+          />
+        </View>
         <View>
           <View style={row}>
             <IconButton
               icon="chevron-back"
-              label="Jour précédent"
+              label={t('Jour précédent')}
               onPress={() => changeDate(-1)}
               disabled={action.busy}
             />
@@ -305,20 +323,20 @@ export default function NutritionScreen() {
               <T kind="label">{dayLabel(date)}</T>
               {date === todayUTC() && (
                 <T kind="small" color="muted">
-                  Aujourd’hui · UTC
+                  {t('Aujourd’hui · UTC')}
                 </T>
               )}
             </View>
             <IconButton
               icon="chevron-forward"
-              label="Jour suivant"
+              label={t('Jour suivant')}
               onPress={() => changeDate(1)}
               disabled={date >= todayUTC() || action.busy}
             />
           </View>
           {date !== todayUTC() && (
             <Button
-              label="Revenir à aujourd’hui"
+              label={t('Revenir à aujourd’hui')}
               secondary
               disabled={action.busy}
               onPress={() => setDate(todayUTC())}
@@ -331,63 +349,66 @@ export default function NutritionScreen() {
           <>
             <Columns>
               <Card gradient={[theme.energy + '24', theme.surface, theme.goals + '10']}>
-                <SectionHeader title="Résumé calorique" />
+                <SectionHeader title={t('Résumé calorique')} />
                 {summary ? (
                   <View style={row}>
                     <CircularProgress color="energy" size={132} value={calories} target={target}>
                       <Counter value={calories} />
                       <T color="energy" kind="label">
-                        kcal
+                        {t('kcal')}
                       </T>
                     </CircularProgress>
                     <View style={{ flex: 1, gap: 12 }}>
-                      <Metric label="Objectif" value={number(target, 0)} unit="kcal" />
+                      <Metric label={t('Objectif')} value={number(target, 0)} unit={t('kcal')} />
                       <Metric
-                        label={target && calories > target ? 'Dépassement' : 'Restantes'}
+                        label={target && calories > target ? t('Dépassement') : t('Restantes')}
                         value={target ? number(Math.abs(target - calories), 0) : null}
-                        unit="kcal"
+                        unit={t('kcal')}
                       />
                     </View>
                   </View>
                 ) : (
-                  <ErrorState message="Résumé indisponible." retry={refresh} />
+                  <ErrorState message={t('Résumé indisponible.')} retry={refresh} />
                 )}
                 {summary?.entries_count === 0 && (
                   <T color="muted" kind="small">
-                    Aucun repas enregistré ce jour.
+                    {t('Aucun repas enregistré ce jour.')}
                   </T>
                 )}
                 {data?.goals.status === 'rejected' && (
                   <T color="muted" kind="small">
-                    Objectif indisponible.
+                    {t('Objectif indisponible.')}
                   </T>
                 )}
               </Card>
               <Card>
-                <SectionHeader title="Macronutriments" detail="Grammes et part énergétique des macros" />
+                <SectionHeader
+                  title={t('Macronutriments')}
+                  detail={t('Grammes et part énergétique des macros')}
+                />
                 {summary ? (
                   <MacroChart totals={summary.totals} />
                 ) : (
-                  <ErrorState message="Données indisponibles." retry={refresh} />
+                  <ErrorState message={t('Données indisponibles.')} retry={refresh} />
                 )}
               </Card>
             </Columns>
             <Button
-              label="Ajouter un aliment"
+              label={t('Ajouter un aliment')}
               accent="energy"
               icon="add-outline"
               onPress={() => startMeal()}
               disabled={action.busy}
             />
-            <SuccessToast message={success} clear={setSuccess} />
-            <Feedback message={!visible ? action.error : ''} error />
+            <SuccessToast message={t(success)} clear={setSuccess} />
+            <Feedback message={!visible ? t(action.error) : ''} error />
             {error || !entries ? (
-              <ErrorState message="Journal indisponible." retry={refresh} />
+              <ErrorState message={t('Journal indisponible.')} retry={refresh} />
             ) : (
               <>
                 <SectionHeader
-                  title="Mes repas"
-                  detail={`${entries.length} aliment${entries.length > 1 ? 's enregistrés' : ' enregistré'}`}
+                  title={t('Mes repas')}
+                  detail={t('Aliments enregistrés · {n}', { n: number(entries.length) })}
                 />
                 {MEALS.map((meal) => {
                   const items = entries.filter((entry) => entry.meal_type === meal.value);
@@ -397,14 +418,14 @@ export default function NutritionScreen() {
                       <View style={row}>
                         <Icon name={meal.icon} color="energy" />
                         <View style={{ flex: 1 }}>
-                          <T kind="section">{meal.label}</T>
+                          <T kind="section">{t(meal.label)}</T>
                           <T color="muted" kind="small">
-                            {items.length ? `${number(total)} kcal` : 'Aucun aliment'}
+                            {items.length ? [number(total), t('kcal')].join(' ') : t('Aucun aliment')}
                           </T>
                         </View>
                         <IconButton
                           icon="add-outline"
-                          label={`Ajouter à ${meal.label}`}
+                          label={t('Ajouter à {meal}', { meal: t(meal.label) })}
                           onPress={() => startMeal(meal.value)}
                           disabled={action.busy}
                         />
@@ -426,22 +447,26 @@ export default function NutritionScreen() {
           </>
         )}
       </Screen>
-      <Sheet title={editing ? 'Modifier le repas' : 'Ajouter un aliment'} visible={visible} onClose={close}>
+      <Sheet
+        title={editing ? t('Modifier le repas') : t('Ajouter un aliment')}
+        visible={visible}
+        onClose={close}
+      >
         {food ? (
           <Card tone="surfaceAlt">
             <View style={row}>
               <View style={{ flex: 1 }}>
-                <T kind="section">{food.display_name_fr || food.name}</T>
+                <T kind="section">{foodLabel(food)}</T>
               </View>
               <IconButton
                 icon={favorites.some((item) => item.id === food.id) ? 'heart' : 'heart-outline'}
-                label="Modifier le favori"
+                label={t('Modifier le favori')}
                 onPress={toggleFavorite}
                 disabled={action.busy}
               />
             </View>
             <Button
-              label="Changer d’aliment"
+              label={t('Changer d’aliment')}
               secondary
               onPress={() => {
                 setFood(null);
@@ -450,24 +475,24 @@ export default function NutritionScreen() {
               disabled={action.busy}
             />
             <T color="muted" kind="small">
-              {number(food.calories_per_100g)} kcal / 100 g{' '}
-              {food.source_reference ? `· ${food.source_reference}` : ''}
+              {number(food.calories_per_100g)} {t('kcal/100 g')}{' '}
+              {food.source_reference?.startsWith('ai:') ? t('Estimation IA') : food.source_reference}
             </T>
           </Card>
         ) : (
           <>
             <Input
-              label="Rechercher un aliment"
-              placeholder="Pomme, couscous, poulet…"
+              label={t('Rechercher un aliment')}
+              placeholder={t('Pomme, couscous, poulet…')}
               value={search}
               onChangeText={setSearch}
               editable={!action.busy}
             />
             <Chips
               values={[
-                { value: 'all', label: 'Catalogue' },
-                { value: 'recent', label: 'Récents' },
-                { value: 'favorites', label: 'Favoris' },
+                { value: 'all', label: t('Catalogue') },
+                { value: 'recent', label: t('Récents') },
+                { value: 'favorites', label: t('Favoris') },
               ]}
               value={browseMode}
               onChange={setBrowseMode}
@@ -475,7 +500,7 @@ export default function NutritionScreen() {
             <Chips
               horizontal
               accent="energy"
-              values={categories.map(([label], value) => ({ label, value }))}
+              values={categories.map(([label], value) => ({ label: t(label), value }))}
               value={category}
               onChange={(value) => {
                 setCategory(value);
@@ -484,15 +509,15 @@ export default function NutritionScreen() {
             />
             {browseMode === 'all' && activeCatalogue?.error && (
               <ErrorState
-                message={activeCatalogue.error}
+                message={t(activeCatalogue.error)}
                 retry={() => setSearchRevision((value) => value + 1)}
               />
             )}
             {browseMode === 'all' && !activeCatalogue && <Skeleton height={72} />}
             {(browseMode !== 'all' || activeCatalogue?.items) && !suggested.length && (
               <EmptyState
-                title="Aucun aliment trouvé"
-                message="Essaie un autre mot-clé."
+                title={t('Aucun aliment trouvé')}
+                message={t('Essaie un autre mot-clé.')}
                 icon="search-outline"
               />
             )}
@@ -500,14 +525,14 @@ export default function NutritionScreen() {
               <FoodResult key={item.id} food={item} onSelect={chooseFood} disabled={action.busy} />
             ))}
             {suggested.length > limit && (
-              <Button secondary label="Voir plus" onPress={() => setLimit(limit + 12)} />
+              <Button secondary label={t('Voir plus')} onPress={() => setLimit(limit + 12)} />
             )}
           </>
         )}
         {food && (
           <>
             <Input
-              label="Quantité en grammes"
+              label={t('Quantité en grammes')}
               value={grams}
               onChangeText={setGrams}
               keyboardType="decimal-pad"
@@ -515,21 +540,30 @@ export default function NutritionScreen() {
             />
             <Chips
               accent="energy"
-              values={['50', '100', '150', '200'].map((value) => ({ value, label: value + ' g' }))}
+              values={['50', '100', '150', '200'].map((value) => ({
+                value,
+                label: number(value) + ' ' + t('g'),
+              }))}
               value={grams}
               onChange={setGrams}
             />
             <Input
-              label="Date (AAAA-MM-JJ)"
+              label={t('Date (AAAA-MM-JJ)')}
               value={mealDate}
-              onChangeText={setMealDate}
+              onChangeText={(value) => setMealDate(normalizeDigits(value))}
               editable={!action.busy}
             />
-            <T kind="label">Type de repas</T>
-            <Chips values={MEALS} value={mealType} onChange={setMealType} />
+            <T kind="label">{t('Type de repas')}</T>
+            <Chips
+              values={MEALS.map((item) => ({ ...item, label: t(item.label) }))}
+              value={mealType}
+              onChange={setMealType}
+            />
             {preview && (
               <Card tone="surfaceAlt">
-                <T kind="section">{number(preview.kcal)} kcal</T>
+                <T kind="section">
+                  {number(preview.kcal)} {t('kcal')}
+                </T>
                 <MacroChart
                   totals={{
                     protein: Number(preview.protein),
@@ -541,11 +575,11 @@ export default function NutritionScreen() {
             )}
           </>
         )}
-        <Feedback message={action.error} error />
+        <Feedback message={t(action.error)} error />
         {food && (
           <Button
             accent="energy"
-            label={editing ? 'Enregistrer la modification' : 'Enregistrer le repas'}
+            label={editing ? t('Enregistrer la modification') : t('Enregistrer le repas')}
             onPress={save}
             busy={action.busy}
             icon="checkmark-outline"

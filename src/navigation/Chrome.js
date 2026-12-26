@@ -1,3 +1,4 @@
+import { useLocale } from '../i18n';
 import { Avatar, Brand } from '../components/account/Identity';
 import { useAuth } from '../context/AuthContext';
 import React, { useEffect, useState } from 'react';
@@ -11,6 +12,7 @@ import { Touch } from '../components/ui/motion';
 import { motion } from '../constants/theme';
 
 const tabs = {
+  coach: ['sparkles', 'primary', 'Coach'],
   accueil: ['home', 'primary', 'Accueil'],
   fitness: ['barbell', 'fitness', 'Entraînements'],
   nutrition: ['restaurant', 'energy', 'Nutrition'],
@@ -21,6 +23,7 @@ const tabs = {
 export function SmartHeader({ onProfile, onAppearance }) {
   const { theme, preference } = useFitTheme();
   const { user } = useAuth();
+  const { t } = useLocale();
   const { top } = useSafeAreaInsets();
   return (
     <LinearGradient
@@ -38,12 +41,12 @@ export function SmartHeader({ onProfile, onAppearance }) {
         </View>
         <IconButton
           icon={preference === 'system' ? 'contrast-outline' : theme.dark ? 'moon-outline' : 'sunny-outline'}
-          label="Changer le thème"
+          label={t('Changer le thème')}
           onPress={onAppearance}
           style={{ backgroundColor: 'transparent' }}
           color="text"
         />
-        <Touch accessibilityLabel="Mon profil" onPress={onProfile} style={{ padding: 3 }}>
+        <Touch accessibilityLabel={t('Mon profil')} onPress={onProfile} style={{ padding: 3 }}>
           <Avatar user={user} />
         </Touch>
       </View>
@@ -52,6 +55,7 @@ export function SmartHeader({ onProfile, onAppearance }) {
 }
 
 export function CustomTabBar({ state, emitter, navigateToTab }) {
+  const { t, rtl } = useLocale();
   const { width } = useWindowDimensions();
   const { bottom } = useSafeAreaInsets();
   const { theme, reducedMotion } = useFitTheme();
@@ -100,7 +104,7 @@ export function CustomTabBar({ state, emitter, navigateToTab }) {
             position: 'absolute',
             width: size,
             alignItems: 'center',
-            transform: [{ translateX: Animated.multiply(index, size) }],
+            transform: [{ translateX: Animated.multiply(index, rtl ? -size : size) }],
           }}
         >
           <View
@@ -121,7 +125,7 @@ export function CustomTabBar({ state, emitter, navigateToTab }) {
             <Touch
               key={route.key}
               accessibilityRole="tab"
-              accessibilityLabel={label}
+              accessibilityLabel={t(label)}
               accessibilityState={{ selected: active }}
               onLongPress={() => emitter.emit({ type: 'tabLongPress', target: route.key })}
               onPress={() => {
@@ -134,9 +138,26 @@ export function CustomTabBar({ state, emitter, navigateToTab }) {
               }}
               style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 3, minHeight: 65 }}
             >
-              <Icon name={active ? icon : icon + '-outline'} size={22} color={tint} />
-              <T kind="label" color={tint} style={{ fontSize: width < 390 ? 10 : width < 600 ? 11 : 13 }}>
-                {route.name === 'fitness' && width < 600 ? 'Fitness' : label}
+              {route.name === 'coach' ? (
+                <LinearGradient
+                  colors={['#8850F4', '#5933C2']}
+                  style={{ borderRadius: 16, padding: 5, boxShadow: '0 2px 14px #8B5CF65A' }}
+                >
+                  <Icon name="sparkles" size={18} color="#FFFFFF" />
+                </LinearGradient>
+              ) : (
+                <Icon name={active ? icon : icon + '-outline'} size={22} color={tint} />
+              )}
+              <T
+                kind="label"
+                color={tint}
+                style={{ fontSize: width < 390 ? 10 : width < 600 ? 11 : 13, textAlign: 'center' }}
+              >
+                {t(
+                  width < 580
+                    ? { fitness: 'Sport', progression: 'Bilan', nutrition: 'Repas' }[route.name] || label
+                    : label,
+                )}
               </T>
             </Touch>
           );

@@ -11,6 +11,41 @@ Utilisez `Accept: application/json` et envoyez les corps de requête avec `Conte
 
 Health vérifie que le processus Django sert l’API. L’état de PostgreSQL est indiqué par le healthcheck Compose. Les jetons d’accès durent 15 minutes. Les jetons de renouvellement durent 24 heures, et le renouvellement conserve le jeton d’origine et son échéance. `/api/auth/me/` permet d’identifier le compte connecté.
 
+## Extensions V4
+
+Ces routes sont disponibles après migration du backend V4. Le JWT d’accès est obligatoire sauf pour la révocation qui exige le jeton à invalider. Les ressources privées sont filtrées par propriétaire. Le serveur refuse tout identifiant de propriétaire dans la saisie du sommeil.
+
+| Méthode et chemin | Données et réponse |
+| --- | --- |
+| `POST /api/auth/logout/` | Corps avec le seul champ `refresh`. Révocation idempotente du jeton valide, 204. |
+| `GET /api/preferences/` | Renvoie la langue du compte, français par défaut. |
+| `PATCH /api/preferences/` | `{"language":"ar"}` avec `fr`, `en` ou `ar`. Renvoie le choix enregistré. |
+| `GET /api/sleep/?days=7&end=2026-12-22` | Période de 7, 30 ou 90 jours, fin incluse. Par défaut 7 jours jusqu’au jour UTC courant. |
+| `PUT /api/sleep/{date}/` | Crée une nuit (201) ou remplace celle du compte (200). Pour une création seule, utiliser `If-None-Match: *`. Le statut 412 indique que la nuit existe déjà. |
+| `DELETE /api/sleep/{date}/` | 204 ou 404 si absente pour ce compte. |
+| `PUT /api/workouts/exercises/{id}/favorite/` | Corps vide JSON. Le serveur renvoie `{"is_favorite":true}`. |
+| `DELETE /api/workouts/exercises/{id}/favorite/` | Retire le favori du compte, 204. |
+| `GET /api/ai/status/` | Configuration du fournisseur et quota disponible. |
+| `GET, POST /api/ai/conversations/` | Liste ou création d’un fil. |
+| `DELETE /api/ai/conversations/{id}/` | Suppression du fil et de ses messages. |
+| `GET, POST /api/ai/conversations/{id}/messages/` | Lecture ou envoi avec consentement et contexte sportif optionnel. |
+| `GET /api/ai/vision/sample/` | JPEG public de démonstration pour Gemini local uniquement. |
+| `GET, POST /api/ai/vision/` | Historique ou analyse d’un JPEG après consentement. |
+| `DELETE /api/ai/vision/{id}/` | Suppression de l’analyse. |
+| `POST /api/ai/vision/{id}/confirm/` | Confirmation atomique des lignes corrigées, 201. Une seconde confirmation renvoie 409. |
+
+Le mode Gemini accepte uniquement les [questions et photo de démonstration avec consentement Google](ai.md#contrat-de-démonstration). Voir les [schémas, limites, pagination et erreurs IA](ai.md#contrat-http) et les [champs des guides sportifs](fitness-v4.md#api-et-migration). Le journal expose en lecture seule la provenance `source_reference` des aliments. Le préfixe `ai:` désigne une estimation.
+
+### Exemple de nuit déclarée
+
+Pour la date locale de réveil au format `YYYY-MM-DD`, envoyer les heures locales sur 24 h, la qualité de 1 à 5, le nombre de réveils de 0 à 100 et éventuellement une note de 1 000 caractères maximum.
+
+```json
+{"bedtime":"23:15","wake_time":"07:00","quality":4,"awakenings":1,"notes":"Lecture avant le coucher"}
+```
+
+La réponse ajoute `date` et `duration_minutes` (465 ici). Les heures identiques sont refusées. La durée est l’intervalle sur l’horloge, avec passage éventuel de minuit. Elle ignore la durée des réveils et les changements d’heure. La liste fournit `entries`, `nights`, `average_minutes`, `average_quality` et le total `awakenings`. Les deux moyennes et le total valent `null` si aucune nuit n’a été saisie. Les jours absents sont exclus du calcul.
+
 ### Inscription et profil personnel
 
 - `POST /api/auth/register/` est public. Le corps comporte `username`, `email`, `password`, `password_confirm` et, au choix, `first_name` et `last_name`. Django valide le mot de passe avec les attributs du compte et conserve les espaces du secret. Le nom d’utilisateur et l’e-mail doivent être disponibles, y compris avec une casse différente. La réponse `201` contient l’identité publique du nouveau compte. La connexion utilise ensuite le nom d’utilisateur.
@@ -86,9 +121,9 @@ Importez depuis `src/services/api.js`.
 - `await clearSession()` efface la session locale. Cette opération laisse les jetons déjà délivrés expirer côté serveur.
 - `const unsubscribe = onSessionExpired(handler)` permet de revenir à l'écran de connexion quand le serveur refuse le jeton de renouvellement. Appelez `unsubscribe()` au démontage de l’abonnement.
 
-Au démarrage, `AuthContext` attend `hasSession()`. Si une session est présente, il charge `auth/me/` puis `profile/` avant de monter les cinq onglets protégés. Le formulaire de connexion utilise `login` avec un compte Django existant. Le bouton Déconnexion appelle `clearSession`. Une session web vit en mémoire, donc un rechargement complet demande une nouvelle connexion. Sur Android et iOS, le refresh token est restauré depuis SecureStore.
+Au démarrage, `AuthContext` attend `hasSession()`. Si une session est présente, il charge `auth/me/` puis `profile/` avant de monter les six onglets protégés. Le formulaire de connexion utilise `login` avec un compte Django existant. Le bouton Déconnexion appelle `clearSession({ revoke: true })` pour demander aussi la révocation au serveur. Hors ligne, le jeton distant peut rester valide jusqu’à son expiration. Une session web vit en mémoire, donc un rechargement complet demande une nouvelle connexion. Sur Android et iOS, le refresh token est restauré depuis SecureStore.
 
-Les requêtes expirent après 10 secondes. Le client partage un seul renouvellement entre les requêtes concurrentes et rejoue chaque requête au plus une fois après un `401`. Une erreur réseau lors du renouvellement conserve la session pour un prochain essai. Les erreurs du client exposent `code`, `status`, `message` et `data`. Utilisez `session_expired` pour demander une reconnexion, `storage_error` pour signaler un échec de SecureStore, `network_error` ou `timeout` pour permettre une nouvelle tentative, et `http_error` pour traiter les réponses de validation ou de permission. Évitez de consigner les identifiants et les en-têtes d’authentification.
+Le délai par défaut est de 10 secondes. Les demandes de génération IA disposent de 35 secondes. Le client partage un seul renouvellement entre les requêtes concurrentes et rejoue chaque requête au plus une fois après un `401`. Une erreur réseau lors du renouvellement conserve la session pour un prochain essai. Les erreurs du client exposent `code`, `status`, `message` et `data`. Utilisez `session_expired` pour demander une reconnexion, `storage_error` pour signaler un échec de SecureStore, `network_error` ou `timeout` pour permettre une nouvelle tentative, et `http_error` pour traiter les réponses de validation ou de permission. Évitez de consigner les identifiants et les en-têtes d’authentification.
 
 Vérifications depuis la racine.
 
@@ -210,7 +245,7 @@ Les quatre opérations exigent `Authorization: Bearer <access>`. Django détermi
 
 ### Rappels
 
-`GET /api/profile/reminders/` renvoie les préférences enregistrées du compte, triées par type. Une liste vide signifie que le client doit présenter ses sept rappels désactivés.
+`GET /api/profile/reminders/` renvoie les préférences enregistrées du compte, triées par type. Une liste vide signifie que le client doit présenter ses huit rappels désactivés.
 
 `PUT /api/profile/reminders/` remplace un seul rappel, le crée au besoin et renvoie la liste actualisée avec le statut `200`.
 
@@ -218,7 +253,7 @@ Les quatre opérations exigent `Authorization: Bearer <access>`. Django détermi
 {"kind":"water","enabled":true,"local_time":"09:15","weekdays":[1,3,7]}
 ```
 
-- `kind` accepte `water`, `workout`, `breakfast`, `lunch`, `dinner`, `weight` ou `goals`.
+- `kind` accepte `water`, `workout`, `breakfast`, `lunch`, `dinner`, `weight`, `goals` ou `bedtime`.
 - `enabled` est un booléen. Pour désactiver un rappel, envoyer les quatre champs avec `enabled` à `false`.
 - `local_time` indique l’heure locale au format 24 h `HH:mm`. `weekdays` contient de un à sept entiers distincts, du lundi (1) au dimanche (7).
 - Le téléphone applique son fuseau horaire. Les permissions et les identifiants des notifications restent locaux.

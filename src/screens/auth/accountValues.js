@@ -31,7 +31,7 @@ export function strength(value) {
   return Math.min(4, 1 + Number(value.length >= 12) + Number(variety >= 2) + Number(variety >= 3));
 }
 
-export function accountErrors(error) {
+export function accountErrors(error, t) {
   if (error?.status !== 400 || !error.data) return {};
   const fields = [
     'first_name',
@@ -46,6 +46,21 @@ export function accountErrors(error) {
   return Object.fromEntries(
     Object.entries(error.data)
       .filter(([key]) => fields.includes(key))
-      .map(([key, value]) => [key, Array.isArray(value) ? value.join(' ') : String(value)]),
+      .map(([key, value]) => {
+        const message = Array.isArray(value) ? value.join(' ') : String(value);
+        if (!t) return [key, message];
+        const known = [
+          'Ce nom d’utilisateur est déjà pris.',
+          'Cette adresse e-mail est déjà utilisée.',
+          'Les mots de passe sont différents.',
+        ];
+        const fallback =
+          key === 'password'
+            ? 'Choisis un mot de passe moins courant et différent de tes informations personnelles.'
+            : key === 'email'
+              ? 'Saisis une adresse e-mail valide.'
+              : 'Vérifie ce champ.';
+        return [key, t(known.includes(message) ? message : fallback)];
+      }),
   );
 }

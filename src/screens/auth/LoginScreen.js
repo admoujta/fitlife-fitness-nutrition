@@ -1,3 +1,4 @@
+import { useLocale } from '../../i18n';
 import React, { useState, useRef } from 'react';
 import { View } from 'react-native';
 import { router } from 'expo-router';
@@ -7,6 +8,7 @@ import { Button, Feedback, PageIntro, T } from '../../components/ui';
 import { authErrorMessage } from './authMessages';
 
 export default function LoginScreen() {
+  const { t } = useLocale();
   const { signIn } = useAuth();
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
@@ -35,12 +37,17 @@ export default function LoginScreen() {
     <AccountPage back>
       <View style={{ gap: 8 }}>
         <T kind="eyebrow" color="primary">
-          Connexion
+          {t('Connexion')}
         </T>
-        <PageIntro title="Bon retour" subtitle="Retrouve tes séances et tes objectifs." />
+        <PageIntro
+          icon="lock-closed"
+          accent="primary"
+          title={t('Bon retour')}
+          subtitle={t('Retrouve tes séances et tes objectifs.')}
+        />
       </View>
       <Field
-        label="Nom d’utilisateur"
+        label={t('Nom d’utilisateur')}
         icon="at"
         autoComplete="username"
         editable={!busy && !webPreview}
@@ -51,7 +58,7 @@ export default function LoginScreen() {
         }}
       />
       <Field
-        label="Mot de passe"
+        label={t('Mot de passe')}
         icon="lock-closed-outline"
         secret
         autoComplete="current-password"
@@ -64,10 +71,16 @@ export default function LoginScreen() {
         onSubmitEditing={submit}
       />
       <Feedback message={error} error />
-      <Button label="Se connecter" icon="arrow-forward" busy={busy} disabled={webPreview} onPress={submit} />
+      <Button
+        label={t('Se connecter')}
+        icon="arrow-forward"
+        busy={busy}
+        disabled={webPreview}
+        onPress={submit}
+      />
       <Button
         secondary
-        label="Créer mon compte"
+        label={t('Créer mon compte')}
         disabled={busy}
         onPress={() => router.replace('/inscription')}
       />

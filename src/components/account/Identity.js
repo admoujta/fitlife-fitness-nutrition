@@ -1,15 +1,18 @@
+import { languages } from '../../i18n/format';
+import { useLocale } from '../../i18n';
 import React from 'react';
 import { Image, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useFitTheme } from '../../context/ThemeContext';
-import { T, Chip, row } from '../ui';
+import { T, Chip, row, Feedback } from '../ui';
 import { Reveal } from '../ui/motion';
 import { initials } from '../../screens/auth/accountValues';
 
 export function Brand() {
+  const { theme } = useFitTheme();
   return (
-    <View style={[row, { gap: 8 }]}>
-      <Reveal zoom>
+    <View style={[row, { gap: 8, direction: 'ltr', alignSelf: 'flex-start' }]}>
+      <Reveal zoom style={{ borderRadius: 16, boxShadow: '0 3px 18px ' + theme.primary + '33' }}>
         <Image
           source={require('../../../assets/brand/mark.png')}
           style={{ width: 40, height: 40, borderRadius: 13 }}
@@ -17,7 +20,7 @@ export function Brand() {
       </Reveal>
       <T kind="title">
         Fit
-        <T kind="title" color="primary">
+        <T kind="title" color="fitness">
           Life
         </T>
       </T>
@@ -48,13 +51,14 @@ export function Avatar({ user, size = 38 }) {
 }
 
 export function ThemeChoices({ onSelect }) {
+  const { t } = useLocale();
   const { preference, selectTheme } = useFitTheme();
   return (
     <View style={[row, { flexWrap: 'wrap', gap: 8 }]}>
       {[
-        ['dark', 'Sombre', 'moon'],
-        ['light', 'Clair', 'sunny'],
-        ['system', 'Auto', 'contrast'],
+        ['dark', t('Sombre'), 'moon'],
+        ['light', t('Clair'), 'sunny'],
+        ['system', t('Auto'), 'contrast'],
       ].map(([value, label, icon]) => (
         <Chip
           key={value}
@@ -67,6 +71,22 @@ export function ThemeChoices({ onSelect }) {
           }}
         />
       ))}
+    </View>
+  );
+}
+
+export function LanguageChoices() {
+  const { lang, setLang, t, pending } = useLocale();
+  return (
+    <View style={{ gap: 8 }}>
+      <View style={[row, { flexWrap: 'wrap', gap: 8 }]}>
+        {Object.entries(languages).map(([code, label]) => (
+          <Chip key={code} label={label} active={lang === code} onPress={() => setLang(code)} />
+        ))}
+      </View>
+      {pending && (
+        <Feedback error message={t('Langue choisie sur cet appareil. Synchronisation en attente.')} />
+      )}
     </View>
   );
 }

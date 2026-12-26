@@ -1,4 +1,25 @@
-# FitLife V3 sur Vercel et Neon
+# Préparer une préproduction V4 isolée
+
+La procédure de production V3 en fin de guide reste réservée à la version publiée. Conserver les variables de production, les domaines, le déploiement V3 et ses bases inchangés pendant la validation.
+
+1. Préparer une base Neon vide ou anonymisée avec son propre rôle et une sauvegarde restaurable. Charger les clés serveur de test décrites ci-dessous. Depuis un poste de confiance, utiliser une connexion **directe** TLS à la base de test, sans variable `VERCEL`, avec `DEBUG=False` et un hôte de test explicite. Contrôler la cible dans le gestionnaire de secrets avant de lancer les commandes.
+2. Depuis la racine, dans l’environnement Python du projet, exécuter sur la base de test les commandes ci-dessous. Le peuplement est idempotent.
+
+```bash
+python backend/manage.py migrate --plan
+python backend/manage.py migrate
+python backend/manage.py seed_reference_foods
+python backend/manage.py seed_exercises
+python backend/manage.py migrate --check
+```
+
+3. Préparer un projet Vercel de test sur le répertoire `backend/`. Utiliser un environnement Preview et une [connexion Neon mutualisée](https://neon.com/docs/connect/connection-pooling) pour `DATABASE_URL`. Django impose TLS, désactive les curseurs serveur sur le pool et libère la connexion à la fin de la requête. Ne pas lancer les migrations au démarrage d’une fonction.
+4. Fournir `DJANGO_SECRET_KEY` et `DJANGO_JWT_SIGNING_KEY` indépendants et spécifiques à la préproduction. Laisser `FITLIFE_AI_PROVIDER=disabled` et omettre `FITLIFE_AI_KEY`. Vérifier la taille du paquet avec Pillow, les délais et les [limites de Vercel](https://vercel.com/docs/functions/limitations). Le maximum Vision applicatif est de 2,1 Mo avec le JSON. Éviter la capture du corps et des en-têtes dans la télémétrie.
+5. Vérifier la santé, l’inscription, une nuit et un favori avec deux comptes fictifs, la révocation et l’état IA désactivé. Prévoir la [purge des événements](security.md). Pour une prévisualisation Web sur une autre origine, ajouter uniquement cette origine à la configuration CORS du backend de test. La configuration actuelle hors debug autorise l’origine Pages existante.
+6. Construire localement avec `EXPO_PUBLIC_API_URL` pointant vers l’API de test HTTPS puis `npm run build:pages`. Le workflow de PR vérifie la construction. La publication est réservée à `main` hors PR. Les clients [EAS](installation-mobile.md) doivent viser le même serveur de test. Ne remplacer la variable Pages de production qu’après validation d’une mise en service.
+7. En cas de défaut, revenir à l’artefact de test précédent compatible et conserver la base pour diagnostic. Tester la restauration dans une autre base avant tout basculement. Éviter les migrations inverses qui supprimeraient les lignes V4.
+
+## Référence de production V3
 
 Le [site GitHub Pages](https://admoujta.github.io/fitlife-fitness-nutrition/) et les applications EAS du profil `preview` utilisent `https://fitlife-v3-api.vercel.app/api/`. Le [contrôle de santé](https://fitlife-v3-api.vercel.app/api/health/) vérifie le démarrage de Django. Pour tester aussi PostgreSQL, ouvrir une session et relire le profil.
 
@@ -16,7 +37,7 @@ Dans Vercel, définir les trois variables suivantes comme **Sensitive**, uniquem
 
 Laisser les variables système Vercel activées. Django reconnaît `VERCEL=1`, refuse le mode debug et utilise les hôtes exacts de `VERCEL_PROJECT_PRODUCTION_URL` et `VERCEL_URL`. Ajouter tout domaine personnalisé dans `ALLOWED_HOSTS`. Seule l’origine `https://admoujta.github.io` est autorisée pour CORS en production. Les routes privées exigent toujours une session authentifiée. Les applications mobiles utilisent un JWT.
 
-## Publier une version
+## Procédure de production V3 après autorisation
 
 1. Tester les migrations sur une base isolée. Depuis un poste de confiance, charger les clés et utiliser temporairement la connexion **directe** Neon comme `DATABASE_URL`, avec `DEBUG=False` et `ALLOWED_HOSTS=fitlife-v3-api.vercel.app`. Laisser `VERCEL` absent pour cette étape. Depuis `backend/`, exécuter `python manage.py migrate --plan`, vérifier le plan et les sauvegardes, puis `python manage.py migrate` si nécessaire. Terminer par `python manage.py migrate --check`. Ne jamais lancer les migrations dans une requête ou une construction Vercel.
 2. Depuis la racine du dépôt, vérifier le commit et le forfait Hobby de l’équipe avant de déployer. Utiliser la CLI authentifiée dans un dossier temporaire privé.

@@ -1,3 +1,4 @@
+import { useLocale } from '../../i18n';
 import React, { useState } from 'react';
 import { Linking, Switch, View } from 'react-native';
 import { useAuth } from '../../context/AuthContext';
@@ -22,10 +23,18 @@ import { types, days, defaults } from '../../reminders/plan';
 import { supported, syncReminders, testReminder } from '../../reminders/device';
 import { getReminders, saveReminder } from '../../services/reminderService';
 
-const scheduleLabel = (daysList) =>
-  daysList.length === 7 ? 'Tous les jours' : daysList.map((day) => days[day - 1].slice(0, 3)).join(' · ');
 const denied = 'Notifications indisponibles. Autorise FitLife dans les réglages de ton appareil.';
 export default function NotificationsScreen() {
+  const { t, locale, rtl, number } = useLocale();
+  const dayAbbr = (i) => (rtl ? t(days[i]).replace(/^ال/, '').slice(0, 3) : t(days[i]).slice(0, 3));
+  const scheduleLabel = (weekdays) =>
+    weekdays.length === 7 ? t('Tous les jours') : weekdays.map((day) => dayAbbr(day - 1)).join(' · ');
+  const clock = new Intl.DateTimeFormat(locale, {
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+    timeZone: 'UTC',
+  });
   const { user } = useAuth();
   const { theme } = useFitTheme();
   const { data, error, loading, refresh } = useDashboardLoad(getReminders);
@@ -69,31 +78,45 @@ export default function NotificationsScreen() {
     });
   }
   return (
-    <FeaturePage title="Notifications" back="/profil">
+    <FeaturePage title={t('Notifications')} back="/profil">
       <Card gradient={theme.hero}>
         <View style={row}>
           <Icon name="notifications" color="primary" size={30} />
           <View style={{ flex: 1 }}>
             <T kind="section">
-              {enabled} rappel{enabled === 1 ? '' : 's'} actif{enabled === 1 ? '' : 's'} sur 7
+              {t('Rappels actifs · {n} sur {total}', {
+                n: number(enabled),
+                total: number(Object.keys(types).length),
+              })}
             </T>
             <T kind="small" color="muted">
-              Heure locale · {Intl.DateTimeFormat().resolvedOptions().timeZone}
+              {t('Heure locale ·')} {Intl.DateTimeFormat().resolvedOptions().timeZone}
             </T>
           </View>
         </View>
         <T color="muted">
           {supported
-            ? 'Les rappels suivent le fuseau horaire de ton appareil.'
-            : 'Enregistre tes horaires ici. Ouvre FitLife sur ton téléphone pour recevoir et tester les rappels.'}
+            ? t('Les rappels suivent le fuseau horaire de ton appareil.')
+            : t(
+                'Enregistre tes horaires ici. Ouvre FitLife sur ton téléphone pour recevoir et tester les rappels.',
+              )}
         </T>
         {supported && (
-          <Button label="Tester une notification" icon="paper-plane-outline" busy={busy} onPress={test} />
+          <Button
+            label={t('Tester une notification')}
+            icon="paper-plane-outline"
+            busy={busy}
+            onPress={test}
+          />
         )}
         {blocked && (
           <>
             <Feedback error message={denied} />
-            <Button secondary label="Ouvrir les réglages" onPress={() => run(() => Linking.openSettings())} />
+            <Button
+              secondary
+              label={t('Ouvrir les réglages')}
+              onPress={() => run(() => Linking.openSettings())}
+            />
           </>
         )}
         <Feedback message={notice} />
@@ -102,7 +125,7 @@ export default function NotificationsScreen() {
       {loading ? (
         <Skeleton height={310} />
       ) : error ? (
-        <ErrorState message="Rappels indisponibles." retry={refresh} />
+        <ErrorState message={t('Rappels indisponibles.')} retry={refresh} />
       ) : (
         <Card>
           {Object.entries(types).map(([kind, [label, icon, color]]) => {
@@ -111,8 +134,8 @@ export default function NotificationsScreen() {
               <Touch
                 key={kind}
                 style={[row, { paddingVertical: 6 }]}
-                accessibilityLabel={label}
-                accessibilityHint="Modifier le rappel"
+                accessibilityLabel={t(label)}
+                accessibilityHint={t('Modifier le rappel')}
                 disabled={busy}
                 onPress={() => {
                   edit(item);
@@ -124,13 +147,13 @@ export default function NotificationsScreen() {
                   <Icon name={icon} color={color} />
                 </View>
                 <View style={{ flex: 1 }}>
-                  <T kind="body">{label}</T>
+                  <T kind="body">{t(label)}</T>
                   <T kind="small" color={item.enabled ? 'fitness' : 'muted'}>
-                    {item.enabled ? scheduleLabel(item.weekdays) : 'Désactivé'}
+                    {item.enabled ? scheduleLabel(item.weekdays) : t('Désactivé')}
                   </T>
                 </View>
                 <T kind="label" color={item.enabled ? 'primary' : 'muted'}>
-                  {item.local_time}
+                  {clock.format(new Date('2000-01-01T' + item.local_time + ':00Z'))}
                 </T>
                 <Icon name="chevron-forward" size={16} color="muted" />
               </Touch>
@@ -141,15 +164,15 @@ export default function NotificationsScreen() {
       {draft && (
         <Sheet
           visible
-          title={types[draft.kind][0]}
+          title={t(types[draft.kind][0])}
           onClose={() => {
             if (!busy) edit(null);
           }}
         >
           <View style={[row, { justifyContent: 'space-between' }]}>
-            <T>Activer le rappel</T>
+            <T>{t('Activer le rappel')}</T>
             <Switch
-              accessibilityLabel="Activer le rappel"
+              accessibilityLabel={t('Activer le rappel')}
               value={draft.enabled}
               trackColor={{ true: theme.primary }}
               onValueChange={(enabled) => edit({ ...draft, enabled })}
@@ -158,7 +181,7 @@ export default function NotificationsScreen() {
           <View style={row}>
             <Input
               style={{ flex: 1 }}
-              label="Heure"
+              label={t('Heure')}
               keyboardType="number-pad"
               maxLength={2}
               value={hour}
@@ -168,25 +191,25 @@ export default function NotificationsScreen() {
             />
             <Input
               style={{ flex: 1 }}
-              label="Minutes"
+              label={t('Minutes')}
               keyboardType="number-pad"
               maxLength={2}
               value={minute}
               onChangeText={(value) => edit({ ...draft, local_time: hour + ':' + value.replace(/\D/g, '') })}
             />
           </View>
-          <T kind="label">Jours de rappel</T>
+          <T kind="label">{t('Jours de rappel')}</T>
           <View style={[row, { gap: 5, flexWrap: 'wrap' }]}>
             {days.map((label, i) => {
               const selected = draft.weekdays.includes(i + 1);
               return (
                 <Touch
                   key={label}
-                  accessibilityLabel={label}
+                  accessibilityLabel={t(label)}
                   accessibilityState={{ selected }}
                   style={{
                     flexGrow: 1,
-                    minWidth: 36,
+                    minWidth: 39,
                     height: 46,
                     borderRadius: 13,
                     alignItems: 'center',
@@ -196,17 +219,17 @@ export default function NotificationsScreen() {
                   onPress={() => toggle(i + 1)}
                 >
                   <T kind="label" color={selected ? (theme.dark ? '#090B14' : '#FFFFFF') : 'muted'}>
-                    {label.slice(0, 2)}
+                    {dayAbbr(i)}
                   </T>
                 </Touch>
               );
             })}
           </View>
           {!valid && (
-            <Feedback error message="Choisis au moins un jour et une heure entre 00 h 00 et 23 h 59." />
+            <Feedback error message={t('Choisis au moins un jour et une heure entre 00 h 00 et 23 h 59.')} />
           )}
           <Feedback error message={issue} />
-          <Button label="Enregistrer le rappel" disabled={!valid} busy={busy} onPress={save} />
+          <Button label={t('Enregistrer le rappel')} disabled={!valid} busy={busy} onPress={save} />
         </Sheet>
       )}
     </FeaturePage>
