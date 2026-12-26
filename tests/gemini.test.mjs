@@ -67,3 +67,14 @@ test('approved Google payloads bind consent to provider and workout options', as
   assert.equal((await analyze('photo', 'fr', false, true)).body.google_paid, false);
   assert.equal((await analyze('photo', 'en', true, true)).body.google_paid, true);
 });
+
+test('local inference requires a separate consent and never requests a cloud provider', async () => {
+  const plan = { days: 1, equipment: 'gym' };
+  const chat = await askCoach(4, 'Hello', 'en', false, true, false, plan, true);
+  assert.deepEqual(chat.body, {
+    content: 'Hello', language: 'en', share_context: false, consent: true, local_inference: true, plan,
+  });
+  assert.equal(chat.timeout, 100000);
+  const image = await analyze('photo', 'fr', false, false, true);
+  assert.deepEqual(image.body, { image: 'photo', language: 'fr', consent: false, local_inference: false });
+});

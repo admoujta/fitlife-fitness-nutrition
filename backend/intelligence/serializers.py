@@ -117,6 +117,15 @@ class GoogleMessage(MessageInput):
     plan = PlanPreferences(required=False)
 
 
+class LocalMessage(MessageInput):
+    local_inference = Consent()
+    plan = PlanPreferences(required=False)
+
+
+class LocalPhoto(PhotoInput):
+    local_inference = Consent()
+
+
 class GooglePhoto(PhotoInput):
     google_paid = Consent()
 

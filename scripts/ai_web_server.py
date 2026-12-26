@@ -27,6 +27,10 @@ if connection.settings_dict["HOST"] != "127.0.0.1":
     sys.exit(1)
 
 
+local_live = sys.argv[1:] == ["--ollama-live"]
+if local_live:
+    os.environ.update(FITLIFE_AI_PROVIDER="ollama")
+
 paid_mock = sys.argv[1:] == ["--mock-personal"]
 gemini = sys.argv[1:] == ["--gemini"]
 if gemini:
@@ -97,7 +101,7 @@ def serve(environ, start_response):
         user.groups.add(Group.objects.get_or_create(name="fitlife-gemini-adults")[0])
         os.environ.update(FITLIFE_AI_PROVIDER="gemini_paid", FITLIFE_GEMINI_PAID_KEY="x"*40,
                           FITLIFE_GEMINI_PAID_APPROVED="yes")
-    if not gemini and not paid_mock and environ["PATH_INFO"] == "/api/ai/status/":
+    if not local_live and not gemini and not paid_mock and environ["PATH_INFO"] == "/api/ai/status/":
         os.environ.update(FITLIFE_AI_PROVIDER="openai", FITLIFE_AI_KEY="sk-" + "x" * 40)
     return response
 

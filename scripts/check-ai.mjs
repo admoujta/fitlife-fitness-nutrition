@@ -16,7 +16,9 @@ const origin = 'https://local.example';
 const username = 'qa_' + randomUUID().slice(0, 8);
 const password = randomUUID();
 let stage = 'PostgreSQL local';
-const personal = process.argv[3] === '--mock-personal';
+const local = process.argv[3] === '--ollama-live';
+if (local) assert.ok(process.env.FITLIFE_QA_PHOTO, 'Use a public meal photo for this test');
+const personal = local || process.argv[3] === '--mock-personal';
 const gemini = process.argv[3] === '--gemini';
 const language = gemini ? process.argv[4] || 'fr' : 'fr';
 const { t } = makeLocale(language, { ...core, ...v4 });
@@ -83,7 +85,7 @@ try {
         if (path === '/api/ai/vision/') photos.push(request.postDataJSON());
         if (path.endsWith('/confirm/')) confirmations.push(request.postDataJSON());
       }
-      const response = await route.fetch({ url: base + path + url.search, maxRedirects: 0 });
+      const response = await route.fetch({ url: base + path + url.search, maxRedirects: 0, timeout: local ? 100000 : 30000 });
       if (path === '/api/auth/token/') {
         auth = (await response.json()).access;
         if (language !== 'fr') {
@@ -133,19 +135,24 @@ try {
   await click('Se connecter');
   await wait(t('Performance'));
   if (personal) {
-    stage = 'Gemini simulé · consentement et programme';
+    stage = local ? 'Ollama · programme' : 'Gemini simulé · consentement et programme';
     await click('Coach', 'tab');
     await wait(/20 demandes restantes/);
     await click('Construire mon programme');
     await click('1');
     await click('Préparer la question');
-    const consent = page.getByRole('checkbox', { name: /Google Gemini/ });
+    const consent = page.getByRole('checkbox', { name: local ? /Ollama/ : /Google Gemini/ });
     assert.ok(await control('Envoyer').isDisabled());
     await consent.click();
+    const generated = local && page.waitForResponse(
+      (response) => response.url().endsWith('/messages/') && response.request().method() === 'POST',
+      { timeout: 105000 },
+    );
     await click('Envoyer');
-    await wait('Quelle récupération ?');
+    if (local) assert.equal((await generated).status(), 201);
+    await wait(local ? 'Planifier ces séances' : 'Quelle récupération ?');
     assert.equal(sends.length, 1);
-    assert.ok(sends[0].google_paid && sends[0].consent && !sends[0].share_context);
+    assert.ok((local ? sends[0].local_inference : sends[0].google_paid) && sends[0].consent && !sends[0].share_context);
     assert.deepEqual(sends[0].plan, {days: 1, equipment: 'bodyweight'});
     stage = 'Planification et démarrage';
     await click('Planifier ces séances');
@@ -160,19 +167,45 @@ try {
     const workouts = await get('workouts/sessions/');
     assert.equal(workouts.count, 1);
     assert.deepEqual(workouts.results[0].sets, []);
-    stage = 'Google Gemini simulé · photo privée';
+    stage = local ? 'Ollama · Vision' : 'Google Gemini simulé · photo privée';
     await click('Nutrition', 'tab');
     await click('Analyser une photo');
     await select('Choisir dans la galerie');
     assert.ok(await control('Analyser').isDisabled());
-    await page.getByRole('checkbox', { name: /Google Gemini/ }).click();
+    await page.getByRole('checkbox', { name: local ? /Ollama/ : /Google Gemini/ }).click();
+    const detected = local && page.waitForResponse(
+      (response) => response.url().endsWith('/ai/vision/') && response.request().method() === 'POST',
+      { timeout: 105000 },
+    );
     await click('Analyser');
-    await wait(/Estimation IA.*Faible/);
+    if (local) assert.equal((await detected).status(), 201);
+    await wait(local ? /Estimation IA/ : /Estimation IA.*Faible/);
     assert.equal(photos.length, 1);
-    assert.ok(photos[0].google_paid && photos[0].consent);
+    assert.ok((local ? photos[0].local_inference : photos[0].google_paid) && photos[0].consent);
     assert.equal((await get('nutrition/entries/')).length, 0);
+    if (local) {
+      stage = 'Confirmation puis nouvelle session';
+      assert.ok(!photos[0].google_paid && !sends[0].google_paid);
+      const count = await field('Portion (g)').count();
+      assert.ok(count >= 1);
+      await field('Portion (g)').first().fill('123');
+      await click('Ajouter au journal');
+      await click('Confirmer');
+      await wait('Analyse ajoutée au journal.');
+      const previous = auth;
+      const login = await fetch(base + '/api/auth/token/', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        redirect: 'error', body: JSON.stringify({ username, password }),
+      });
+      assert.equal(login.status, 200);
+      auth = (await login.json()).access;
+      assert.notEqual(previous, auth);
+      const entries = await get('nutrition/entries/');
+      assert.equal(entries.length, count);
+      assert.ok(entries.some((item) => Number(item.quantity_grams) === 123 && item.source_reference.startsWith('ai:')));
+      console.log('Ollama local OK · consentement, plan, séance, photo, correction, confirmation et relecture', count);
+    } else console.log('Gemini personnel simulé OK · consentement, planification, séance, photo');
     assert.deepEqual(errors, []);
-    console.log('Gemini personnel simulé OK · consentement, planification, séance, photo');
   } else if (gemini) {
     stage = 'Questions de démonstration';
     await click(t('Coach'), 'tab');

@@ -12,7 +12,7 @@ from workouts.models import Exercise, WorkoutSession
 
 from . import demo
 from .copy import ARABIC_MOVEMENTS, line
-from .providers import InvalidResponse, PaidGemini, object_schema
+from .providers import InvalidResponse, Ollama, PaidGemini, object_schema
 
 TOPICS = ("scope", "professional", "advice", "history", "program", "history_program")
 TIPS = ("warm_up", "pace", "rest", "sleep", "track", "schedule", "habits", "progress")
@@ -172,7 +172,7 @@ def reply(provider, conversation, content, language, share_context, plan=None):
         raise InvalidResponse()
     facts = context(conversation.user) if share_context else {}
     movements = catalog(facts, plan)
-    conversational = isinstance(provider, PaidGemini)
+    conversational = isinstance(provider, (PaidGemini, Ollama))
     history = demo.history(messages) if provider.demo else [
         {"role": msg.role, "content": msg.content} for msg in reversed(messages)
         if (share_context or not msg.shared_context)

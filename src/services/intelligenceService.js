@@ -3,6 +3,7 @@ import { api } from './api.js';
 const threads = 'ai/conversations/';
 const vision = 'ai/vision/';
 const deadline = { timeout: 35000 };
+const localDeadline = { timeout: 100000 };
 
 /** @param {boolean} photos @param {AbortSignal} signal */
 export async function loadSpace(photos, signal) {
@@ -22,7 +23,7 @@ export const previousAnalyses = async (before) => (await api.get(vision, { param
 export const forget = (id, photos) => api.delete((photos ? vision : threads) + id + '/');
 /** @param {string} title */
 export const newThread = async (title) => (await api.post(threads, { title })).data;
-/** @param {number} id @param {string} content @param {string} language @param {boolean} share_context @param {boolean} consent @param {boolean} [google] @param {object|null} [plan] */
+/** @param {number} id @param {string} content @param {string} language @param {boolean} share_context @param {boolean} consent @param {boolean} [google] @param {object|null} [plan] @param {boolean} [local] */
 export const askCoach = async (
   id,
   content,
@@ -31,6 +32,7 @@ export const askCoach = async (
   consent,
   google = false,
   plan = null,
+  local = false,
 ) =>
   (
     await api.post(
@@ -40,18 +42,24 @@ export const askCoach = async (
         language,
         share_context,
         consent,
-        ...(google ? { google_paid: consent, ...(plan ? { plan } : {}) } : {}),
+        ...(local ? { local_inference: consent } : google ? { google_paid: consent } : {}),
+        ...((local || google) && plan ? { plan } : {}),
       },
-      deadline,
+      local ? localDeadline : deadline,
     )
   ).data;
-/** @param {string} image @param {string} language @param {boolean} consent @param {boolean} [google] */
-export const analyze = async (image, language, consent, google = false) =>
+/** @param {string} image @param {string} language @param {boolean} consent @param {boolean} [google] @param {boolean} [local] */
+export const analyze = async (image, language, consent, google = false, local = false) =>
   (
     await api.post(
       vision,
-      { image, language, consent, ...(google ? { google_paid: consent } : {}) },
-      deadline,
+      {
+        image,
+        language,
+        consent,
+        ...(local ? { local_inference: consent } : google ? { google_paid: consent } : {}),
+      },
+      local ? localDeadline : deadline,
     )
   ).data;
 /** @param {number} id @param {string} meal_type @param {Array<object>} items */

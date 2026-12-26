@@ -16,7 +16,7 @@ from . import coach, demo, providers, quota, vision
 from .models import Conversation, MealAnalysis, Message, PlannedSession, Program
 from .serializers import (
     AnalysisSerializer, Confirmation, ConversationInput, ConversationSerializer, MessageInput,
-    MessageSerializer, PhotoInput, GoogleMessage, GooglePhoto, ProgramSerializer, ScheduleInput, ConfirmStart,
+    MessageSerializer, PhotoInput, GoogleMessage, GooglePhoto, LocalMessage, LocalPhoto, ProgramSerializer, ScheduleInput, ConfirmStart,
 )
 
 
@@ -45,7 +45,7 @@ class PrivateView(APIView):
 
 
 @extend_schema_view(
-    get=extend_schema(responses={200: record(configured="boolean", provider="string", demo="boolean", google_paid="boolean", remaining="integer")}),
+    get=extend_schema(responses={200: record(configured="boolean", provider="string", demo="boolean", google_paid="boolean", local_inference="boolean", remaining="integer")}),
 )
 class Status(PrivateView):
     def get(self, request):
@@ -57,6 +57,8 @@ class Status(PrivateView):
                   "remaining": quota.remaining(request.user)}
         if isinstance(provider, providers.PaidGemini):
             status["google_paid"] = True
+        if isinstance(provider, providers.Ollama):
+            status["local_inference"] = True
         if provider.demo:
             status["prompts"] = demo.PROMPTS
         return Response(status)
@@ -103,7 +105,7 @@ class ConversationDetail(PrivateView):
 
 @extend_schema_view(
     get=extend_schema(responses=MessageSerializer(many=True), parameters=[before]),
-    post=extend_schema(request=variants("CoachInput", demo.Question, GoogleMessage, MessageInput), responses={201: MessageSerializer(many=True)}),
+    post=extend_schema(request=variants("CoachInput", demo.Question, GoogleMessage, LocalMessage, MessageInput), responses={201: MessageSerializer(many=True)}),
 )
 class Messages(PrivateView):
     def get(self, request, pk):
@@ -119,7 +121,9 @@ class Messages(PrivateView):
             lang = example["language"]
             values = {"content": demo.PROMPTS[example["prompt"]][lang], "language": lang, "share_context": False}
         else:
-            values = self.validated(GoogleMessage if isinstance(provider, providers.PaidGemini) else MessageInput)
+            inputs = {"ollama": LocalMessage, "gemini_paid": GoogleMessage, "openai": MessageInput}
+            values = self.validated(inputs[provider.mode])
+            values.pop("local_inference", None)
             values.pop("google_paid", None)
             values.pop("consent")
         quota.reserve(request.user)
@@ -139,7 +143,7 @@ class Messages(PrivateView):
 
 @extend_schema_view(
     get=extend_schema(responses=AnalysisSerializer(many=True), parameters=[before]),
-    post=extend_schema(request=variants("VisionInput", demo.Sample, GooglePhoto, PhotoInput), responses={201: AnalysisSerializer}),
+    post=extend_schema(request=variants("VisionInput", demo.Sample, GooglePhoto, LocalPhoto, PhotoInput), responses={201: AnalysisSerializer}),
 )
 class Vision(PrivateView):
     def get(self, request):
@@ -148,8 +152,8 @@ class Vision(PrivateView):
 
     def post(self, request):
         provider = providers.get_provider(request.user)
-        photo_input = GooglePhoto if isinstance(provider, providers.PaidGemini) else PhotoInput
-        values = self.validated(demo.Sample if provider.demo else photo_input)
+        inputs = {"ollama": LocalPhoto, "gemini_paid": GooglePhoto, "openai": PhotoInput, "gemini": demo.Sample}
+        values = self.validated(inputs[provider.mode])
         quota.reserve(request.user)
         image = demo.photo() if provider.demo else vision.sanitize_photo(values["image"])
         items = vision.detect(provider, image, values["language"])
@@ -195,7 +199,7 @@ class Programs(PrivateView):
             Message.objects.select_for_update(of=("self",)), conversation__user=request.user,
             pk=values["message"], role="assistant",
         )
-        if (message.recipient not in ("gemini_paid", "openai")
+        if (message.recipient not in ("gemini_paid", "ollama", "openai")
                 or len(message.sessions) != len(values["dates"])):
             raise ValidationError({"code": "invalid_schedule"})
         plans = Program.objects.filter(user=request.user)

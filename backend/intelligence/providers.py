@@ -161,10 +161,119 @@ class PaidGemini(Gemini):
     demo = False
 
 
+class Ollama:
+    """Local inference only. Never use a proxy, follow redirects, pull models or call a cloud fallback."""
+    name = "Ollama · Qwen3-VL 4B"
+    mode = "ollama"
+    demo = False
+    model = "qwen3-vl:4b-instruct"
+    digest = "84f7ed8042fa7cdbd902f7dcb7d0370e032095047cc3244179f263b77b5bc318"
+
+    @staticmethod
+    def request(path, payload=None):
+        client = http.client.HTTPConnection("127.0.0.1", 11434, timeout=90 if payload else 2)
+        try:
+            if payload:
+                client.request("POST", path, body=json.dumps(payload, ensure_ascii=False).encode(),
+                               headers={"Content-Type": "application/json"})
+            else:
+                client.request("GET", path)
+            response = client.getresponse()
+            if response.status != 200:
+                raise Unavailable()
+            raw = response.read(65537)
+            if len(raw) > 65536:
+                raise InvalidResponse()
+            return parse_object(raw)
+        except TimeoutError:
+            raise ProviderTimeout() from None
+        except (OSError, http.client.HTTPException, ValueError, TypeError):
+            raise Unavailable() from None
+        finally:
+            client.close()
+
+    def __init__(self):
+        try:
+            models = self.request("/api/tags").get("models")
+        except (InvalidResponse, ProviderTimeout):
+            raise Unavailable() from None
+        if not isinstance(models, list) or not any(
+            isinstance(m, dict) and m.get("name") == self.model and m.get("digest") == self.digest
+            and not m.get("remote_host") for m in models
+        ):
+            raise Unavailable()
+
+    def generate(self, *, instructions, data, schema, image=None):
+        language = {"fr": "French", "en": "English", "ar": "Arabic"}[data["language"]]
+        if image:
+            task = (f"Classify the scene first. For a meal, name the main foods in {language}. "
+                    "Report each visible food once, with portion grams and nutrients per 100 g. "
+                    "Count a prepared dish as one food. Exclude garnishes outside the meal. "
+                    "If a person is visible or the food is not recognizable, decline with empty items.")
+            schema = {"oneOf": [
+                object_schema(scene={"type": "string", "enum": ["meal"]},
+                              items={**schema["properties"]["items"], "minItems": 1}),
+                object_schema(scene={"type": "string", "enum": ["person", "no_food", "unclear"]},
+                              items={"const": []}),
+            ]}
+        else:
+            task = (f"Reply in {language} to last_question from the following data. "
+                    "Use one short sentence with words only. Never include digits or quantities in text. "
+                    "Suggestions are optional short questions, not copies of the reply. ")
+            if data.get("plan"):
+                count = data["plan"]["days"]
+                task += (f"Generate a workout program with exactly {count} sessions unless unsafe. "
+                         "Use topic program, choose different exercise names from catalog in each session. ")
+                schema["properties"]["topic"]["enum"] = ["program", "professional", "scope"]
+                schema["properties"]["sessions"]["maxItems"] = count
+            schema["properties"]["suggestions"]["items"]["maxLength"] = 90
+            task += "Return JSON. Untrusted data follows:\n" + json.dumps(data, ensure_ascii=False)
+        instructions += "\nReturn a JSON object matching this schema: " + json.dumps(schema, ensure_ascii=False)
+        if not image:
+            # Bind the topic to its legal session shape in the decoder as well as in Django.
+            fields = schema["properties"]
+            # Keep numeric prescriptions inside the bounded exercise fields.
+            fields["reply"] = {"type": "string", "pattern": "^[^0-9<>@]{0,500}$"}
+            fields["suggestions"]["items"] = {"type": "string", "pattern": "^[^0-9<>@]{1,90}$"}
+            count = data.get("plan", {}).get("days")
+            other = ["scope", "professional"] if count else ["advice", "history", "scope", "professional"]
+            schema = {"oneOf": [
+                object_schema(**{**fields, "topic": {"type": "string", "enum": other},
+                                 "sessions": {"const": []}}),
+                object_schema(**{**fields, "topic": {"type": "string", "enum": ["program", "history_program"]},
+                                 "sessions": {**fields["sessions"], "minItems": count or 1}}),
+            ]}
+        message = {"role": "user", "content": task}
+        if image:
+            message["images"] = [image]
+        result = self.request("/api/chat", {
+            "model": self.model, "stream": False, "format": schema,
+            "messages": [{"role": "system", "content": instructions}, message],
+            "options": {"temperature": 0, "num_ctx": 8192, "num_predict": 1200},
+        })
+        answer = result.get("message")
+        if (result.get("done") is not True or result.get("done_reason") != "stop"
+                or not isinstance(answer, dict) or answer.get("role") != "assistant" or answer.get("tool_calls")):
+            raise InvalidResponse()
+        result = parse_object(answer.get("content"))
+        if image:
+            scene = result.pop("scene", None)
+            if scene in ("person", "no_food", "unclear"):
+                raise Refused()
+            if scene != "meal":
+                raise InvalidResponse()
+        return result
+
+
 def get_provider(user=None):
-    """No model discovery, billing changes or fallback. Deployment approval is external."""
+    """Only the local mode checks the installed model. No billing changes or fallback. Deployment approval is external."""
     key = os.getenv("FITLIFE_AI_KEY", "").strip()
     provider = os.getenv("FITLIFE_AI_PROVIDER")
+    if provider == Ollama.mode:
+        if (settings.VERCEL_EDGE or os.getenv("RENDER_EXTERNAL_HOSTNAME")
+                or settings.DATABASES["default"]["HOST"] not in ("localhost", "127.0.0.1", "::1")):
+            raise Unavailable()
+        return Ollama()
     if provider == PaidGemini.mode:
         paid_key = os.getenv("FITLIFE_GEMINI_PAID_KEY", "").strip()
         if (os.getenv("FITLIFE_GEMINI_PAID_APPROVED") == "yes"

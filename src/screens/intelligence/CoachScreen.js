@@ -74,7 +74,16 @@ export default function CoachScreen() {
       try {
         const rows = data.demo
           ? await demoCoach(thread.id, prompt, lang, approved)
-          : await askCoach(thread.id, text.trim(), lang, share, consent, data.google_paid, preferences);
+          : await askCoach(
+              thread.id,
+              text.trim(),
+              lang,
+              share,
+              consent,
+              data.google_paid,
+              preferences,
+              data.local_inference,
+            );
         setMessages(rows);
         setMore(rows.length === 100);
         prepare(null);
@@ -150,12 +159,12 @@ export default function CoachScreen() {
                 </T>
                 <T selectable>{message.content}</T>
                 {!!message.sessions?.length &&
-                  ['openai', 'gemini_paid'].includes(message.recipient) &&
+                  ['openai', 'gemini_paid', 'ollama'].includes(message.recipient) &&
                   data && <Schedule message={message} space={space} />}
                 {message === messages.at(-1) &&
                   ready &&
-                  data?.google_paid &&
-                  message.recipient === 'gemini_paid' &&
+                  ((data?.google_paid && message.recipient === 'gemini_paid') ||
+                    (data?.local_inference && message.recipient === 'ollama')) &&
                   message.suggestions?.map((item) => (
                     <Button
                       key={item}
@@ -223,7 +232,7 @@ export default function CoachScreen() {
                 onChangeText={(value) => {
                   write(value);
                   prepare(null);
-                  if (data.google_paid) allow(false);
+                  if (data.google_paid || data.local_inference) allow(false);
                 }}
               />
               {data.configured && (
@@ -233,7 +242,7 @@ export default function CoachScreen() {
                     disabled={busy}
                     change={(value) => {
                       personalize(value);
-                      if (data.google_paid) allow(false);
+                      if (data.google_paid || data.local_inference) allow(false);
                     }}
                     label={t(
                       'Partager mon niveau, mes objectifs et mon activité sportive pour cette réponse',
@@ -244,23 +253,31 @@ export default function CoachScreen() {
                     disabled={busy}
                     change={allow}
                     label={
-                      data.google_paid
+                      data.local_inference
                         ? t(
-                            'Je suis majeur et j’autorise Google Gemini à traiter ce message et les six derniers messages autorisés.',
+                            'J’autorise Ollama sur le serveur FitLife à traiter ce message et les six derniers messages autorisés.',
                           )
-                        : t(
-                            'Autoriser OpenAI à traiter mes messages et les six derniers échanges de cette conversation',
-                          )
+                        : data.google_paid
+                          ? t(
+                              'Je suis majeur et j’autorise Google Gemini à traiter ce message et les six derniers messages autorisés.',
+                            )
+                          : t(
+                              'Autoriser OpenAI à traiter mes messages et les six derniers échanges de cette conversation',
+                            )
                     }
                   />
                   <T kind="small" color="muted">
-                    {data.google_paid
+                    {data.local_inference
                       ? t(
-                          'Historique enregistré dans FitLife. Google peut conserver les demandes pour prévenir les abus. Évite les données sensibles. Aucun avis médical.',
+                          'Calcul local sur le serveur FitLife. Historique enregistré dans FitLife. Aucun avis médical.',
                         )
-                      : t(
-                          'Historique enregistré dans FitLife. OpenAI peut conserver les données jusqu’à 30 jours, sauf exception. Évite les données sensibles. Aucun diagnostic médical.',
-                        )}
+                      : data.google_paid
+                        ? t(
+                            'Historique enregistré dans FitLife. Google peut conserver les demandes pour prévenir les abus. Évite les données sensibles. Aucun avis médical.',
+                          )
+                        : t(
+                            'Historique enregistré dans FitLife. OpenAI peut conserver les données jusqu’à 30 jours, sauf exception. Évite les données sensibles. Aucun diagnostic médical.',
+                          )}
                   </T>
                 </>
               )}

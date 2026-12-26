@@ -1,4 +1,20 @@
 export default {
+  'J’autorise Ollama sur le serveur FitLife à traiter ce message et les six derniers messages autorisés.': [
+    'I allow Ollama on the FitLife server to process this message and up to six recent approved messages.',
+    'أوافق على أن يعالج Ollama على خادم FitLife هذه الرسالة وآخر ست رسائل مسموح بها.',
+  ],
+  'Calcul local sur le serveur FitLife. Historique enregistré dans FitLife. Aucun avis médical.': [
+    'Runs locally on the FitLife server. FitLife saves your history. No medical advice.',
+    'تتم المعالجة محليًا على خادم FitLife ويُحفظ السجل في التطبيق. لا نقدم نصائح طبية.',
+  ],
+  'J’autorise Ollama sur le serveur FitLife à analyser cette photo.': [
+    'I allow Ollama on the FitLife server to analyze this photo.',
+    'أوافق على تحليل هذه الصورة بواسطة Ollama على خادم FitLife.',
+  ],
+  'La photo est traitée sur le serveur FitLife. Seul le résultat est enregistré.': [
+    'The photo is processed on the FitLife server. Only the result is saved.',
+    'تتم معالجة الصورة على خادم FitLife ولا تُحفظ إلا النتيجة.',
+  ],
   'Poids moyen': ['Average weight', 'متوسط الوزن'],
   'Je suis majeur et j’autorise Google Gemini à analyser cette photo.': [
     'I am 18 or older and allow Google Gemini to analyze this photo.',

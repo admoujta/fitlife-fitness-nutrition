@@ -73,6 +73,9 @@ reuse_django=false
 owners="$(listeners "$api_port")"
 if [[ -n "$owners" ]]; then
   if [[ "$owners" =~ ^[0-9]+$ ]] && is_fitlife_django "$owners" && health_ok; then
+    if [[ -n "${FITLIFE_AI_PROVIDER:-}" ]]; then
+      fail "Arrête le serveur Django existant pour appliquer le mode IA demandé ou choisis un autre FITLIFE_API_PORT."
+    fi
     reuse_django=true
   elif [[ -n "${FITLIFE_API_PORT:-}" ]]; then
     fail "Le port API demandé $api_port est occupé ou ne répond pas comme FitLife."
