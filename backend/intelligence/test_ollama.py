@@ -84,10 +84,17 @@ class LocalInferenceTests(APITestCase):
         self.assertEqual(data["history"], [{"role": "user", "content": "local"}])
         self.assertEqual(data["training"], {})
 
+    def meal(self, item):
+        values = {field: item[field] for field in ("calories", "protein", "carbs", "fat")}
+        return self.chat({"scene": "meal", "items": [{
+            "name": item["name"], "portion_grams": item["grams"], "per_100g": values,
+            "confidence": item["confidence"],
+        }]})
+
     def test_only_cleaned_jpeg_reaches_local_model(self):
         item = {"name": "Tomate", "grams": 90, "calories": 18, "protein": 1, "carbs": 4, "fat": 0,
                 "confidence": "low"}
-        self.responses(self.tags, self.chat({"scene": "meal", "items": [item]}))
+        self.responses(self.tags, self.meal(item))
         response = self.client.post("/api/ai/vision/", self.consent | {"image": photo()}, format="json")
         self.assertEqual(response.status_code, 201)
         data = json.loads(self.network.return_value.request.call_args.kwargs["body"])
@@ -95,6 +102,24 @@ class LocalInferenceTests(APITestCase):
         self.assertNotIn(b"private trailing data", base64.b64decode(encoded))
         self.assertEqual(response.json()["items"], [item])
         self.assertNotIn(encoded, json.dumps(response.json()))
+
+    def test_arabic_photo_names_must_use_arabic_script(self):
+        item = {"name": "Pizza", "grams": 120, "calories": 230, "protein": 10, "carbs": 25, "fat": 9,
+                "confidence": "low"}
+        for name, status in (("Pizza", 502), ("بيتزا", 201)):
+            self.responses(self.tags, self.meal(item | {"name": name}))
+            response = self.client.post("/api/ai/vision/", self.consent | {"language": "ar", "image": photo()},
+                                        format="json")
+            self.assertEqual(response.status_code, status)
+        self.assertEqual(MealAnalysis.objects.count(), 1)
+
+    def test_estimates_cannot_exceed_one_hundred_grams_of_macros(self):
+        item = {"name": "Dish", "grams": 300, "calories": 450, "protein": 25, "carbs": 70, "fat": 35,
+                "confidence": "high"}
+        self.responses(self.tags, self.meal(item))
+        response = self.client.post("/api/ai/vision/", self.consent | {"image": photo()}, format="json")
+        self.assertEqual(response.status_code, 502)
+        self.assertFalse(MealAnalysis.objects.exists())
 
     def test_local_photo_refusal_overrides_generated_foods(self):
         self.responses(self.tags, self.chat({"scene": "person", "items": [{"name": "example"}]}))

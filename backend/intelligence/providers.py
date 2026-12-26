@@ -210,9 +210,20 @@ class Ollama:
                     "Report each visible food once, with portion grams and nutrients per 100 g. "
                     "Count a prepared dish as one food. Exclude garnishes outside the meal. "
                     "If a person is visible or the food is not recognizable, decline with empty items.")
+            attributes = schema["properties"]["items"]["items"]["properties"].copy()
+            if data["language"] == "ar":
+                task += (" اكتب أسماء الأطعمة باللغة العربية فقط وبالحروف العربية."
+                         " احسب السعرات والمغذيات لكل مئة غرام فقط، وليس للوجبة بأكملها."
+                         " مجموع البروتين والكربوهيدرات والدهون لا يتجاوز مئة غرام.")
+                attributes["name"] = {"type": "string", "pattern": "^[ء-ي][ء-يً-ْ ]{0,79}$"}
+            # Separate the total portion from nutrition density in the model's wire format.
+            item = object_schema(name=attributes["name"], portion_grams=attributes["grams"],
+                                 per_100g=object_schema(**{key: attributes[key] for key in
+                                                         ("calories", "protein", "carbs", "fat")}),
+                                 confidence=attributes["confidence"])
             schema = {"oneOf": [
                 object_schema(scene={"type": "string", "enum": ["meal"]},
-                              items={**schema["properties"]["items"], "minItems": 1}),
+                              items={**schema["properties"]["items"], "items": item, "minItems": 1}),
                 object_schema(scene={"type": "string", "enum": ["person", "no_food", "unclear"]},
                               items={"const": []}),
             ]}
@@ -262,6 +273,19 @@ class Ollama:
                 raise Refused()
             if scene != "meal":
                 raise InvalidResponse()
+            items = result.get("items")
+            if not isinstance(items, list):
+                raise InvalidResponse()
+            for item in items:
+                if (not isinstance(item, dict) or item.keys() != {"name", "portion_grams", "per_100g", "confidence"}
+                        or not isinstance(item["per_100g"], dict)
+                        or item["per_100g"].keys() != {"calories", "protein", "carbs", "fat"}):
+                    raise InvalidResponse()
+                if data["language"] == "ar" and (not isinstance(item["name"], str)
+                        or not re.fullmatch(r"[ء-ي][ء-يً-ْ ]{0,79}", item["name"])):
+                    raise InvalidResponse()
+                item["grams"] = item.pop("portion_grams")
+                item.update(item.pop("per_100g"))
         return result
 
 

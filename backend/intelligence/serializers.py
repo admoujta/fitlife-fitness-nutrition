@@ -147,6 +147,11 @@ class Estimate(Portion):
     fat = amount()
     confidence = serializers.ChoiceField(choices=["low", "medium", "high"])
 
+    def validate(self, attrs):
+        if sum(attrs[key] for key in ("protein", "carbs", "fat")) > 100:
+            raise serializers.ValidationError({"code": "invalid_macros_per_100g"})
+        return attrs
+
     def validate_name(self, value):
         if any(char in value for char in "<>\r\n") or not value.isprintable():
             raise serializers.ValidationError("invalid_name")

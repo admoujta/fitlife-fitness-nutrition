@@ -43,6 +43,7 @@ export function validItem(item) {
     grams <= 5000 &&
     (Boolean(item.food) ||
       (Boolean(item.name.trim()) &&
+        Math.round(100 * (quantity(item.protein) + quantity(item.carbs) + quantity(item.fat))) <= 10000 &&
         nutrients.every((key) => quantity(item[key]) <= (key === 'calories' ? 1000 : 100))))
   );
 }

@@ -87,6 +87,7 @@ test('journal confirmation sends corrected numbers or a catalogue ID with grams'
   for (const changes of [
     { grams: '0' },
     { fat: '-4' },
+    { fat: '70.01' },
     { calories: '1500' },
     { grams: '' },
     { name: ' ' },
