@@ -139,7 +139,9 @@ export default function VisionScreen() {
       />
       {current && data?.configured && !space.loading && !space.error && (
         <T kind="small" color="muted">
-          {t('{n} demandes restantes', { n: number(data.remaining) })}
+          {t(data.remaining === 1 ? '{n} demande restante' : '{n} demandes restantes', {
+            n: number(data.remaining),
+          })}
         </T>
       )}
       {current && !!space.error && <AIStatus space={space} photos />}

@@ -216,7 +216,12 @@ export default {
   ],
   'Que contient ton assiette ?': ['What’s on your plate?', 'ماذا في طبقك؟'],
   'Quel est ton objectif ?': ['What’s your goal?', 'ما هدفك؟'],
-  '{n} demandes restantes': ['{n} requests left', 'تبقّى {n} طلبات'],
+  '{n} demande restante': ['{n} request left', 'الطلبات المتبقية · {n}'],
+  'Propose un programme d’une séance par semaine. Matériel choisi · {gear}.': [
+    'Suggest a plan with one session per week. Selected equipment · {gear}.',
+    'اقترح برنامجًا بحصة واحدة أسبوعيًا. المعدات المختارة · {gear}.',
+  ],
+  '{n} demandes restantes': ['{n} requests left', 'الطلبات المتبقية · {n}'],
   'IA indisponible pour ce compte.': [
     'AI is unavailable for this account.',
     'الذكاء الاصطناعي غير متاح لهذا الحساب.',

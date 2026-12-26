@@ -33,6 +33,7 @@ const server = spawn(
 );
 const exit = once(server, 'exit');
 let browser, context, page;
+const resumeAnswer = Promise.withResolvers();
 
 try {
   const lines = createInterface({ input: server.stdout });
@@ -81,6 +82,7 @@ try {
       if (request.method() === 'POST') {
         if (path.endsWith('/messages/')) {
           sends.push(request.postDataJSON());
+          if (personal && !local) await resumeAnswer.promise;
           if (!gemini && !personal && sends.length === 1) return await route.abort('internetdisconnected');
           if (!gemini && !personal && sends.length === 2) return await route.fulfill({ status: 429, json: {} });
         }
@@ -207,7 +209,14 @@ try {
       (response) => response.url().endsWith('/messages/') && response.request().method() === 'POST',
       { timeout: 105000 },
     );
+    const draft = await field('Message').inputValue();
     await click('Envoyer');
+    if (!local) {
+      await wait('Réponse en cours…');
+      await wait(draft);
+      assert.ok(await control('Envoyer').isDisabled());
+      resumeAnswer.resolve();
+    }
     if (local) assert.equal((await generated).status(), 201);
     await wait(local ? 'Planifier ces séances' : 'Quelle récupération ?');
     assert.equal(sends.length, 1);
@@ -454,6 +463,7 @@ try {
   if (history && page) console.error('Visible QA fixtures', await page.getByText(/^QA[0-9]+ /).allTextContents().then(rows => rows.map(row => row.split(' ')[0])));
   process.exitCode = 1;
 } finally {
+  resumeAnswer.resolve();
   await page?.unrouteAll({ behavior: 'wait' });
   await context?.close();
   await browser?.close();

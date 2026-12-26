@@ -383,7 +383,9 @@ export default function CoachScreen() {
         >
           {!!active && ready && (
             <T kind="small" color="muted">
-              {t('{n} demandes restantes', { n: number(data.remaining) })}
+              {t(data.remaining === 1 ? '{n} demande restante' : '{n} demandes restantes', {
+                n: number(data.remaining),
+              })}
             </T>
           )}
           <View style={[row, { gap: 8, alignItems: 'flex-end' }]}>
@@ -457,10 +459,15 @@ export default function CoachScreen() {
           label={t('Préparer la question')}
           onPress={() => {
             write(
-              t('Propose un programme de {n} séances par semaine. Matériel choisi · {gear}.', {
-                n: number(days),
-                gear: t(gear),
-              }),
+              t(
+                days === 1
+                  ? 'Propose un programme d’une séance par semaine. Matériel choisi · {gear}.'
+                  : 'Propose un programme de {n} séances par semaine. Matériel choisi · {gear}.',
+                {
+                  n: number(days),
+                  gear: t(gear),
+                },
+              ),
             );
             prepare({
               days,

@@ -53,7 +53,7 @@ for attempt in {1..30}; do
   kill -0 "$pid" || exit 1
   if curl --noproxy '*' -fsS --max-time 2 "${EXPO_PUBLIC_API_URL}ready/" >/dev/null 2>&1; then
     echo "FitLife Dev sur réseau privé uniquement · $EXPO_PUBLIC_API_URL"
-    npx expo start --dev-client --lan --port 8082
+    npx expo start --dev-client --scheme fitlife-dev --lan --port 8082
     exit 0
   fi
   sleep 1

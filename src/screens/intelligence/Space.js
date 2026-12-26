@@ -121,7 +121,10 @@ export function AIStatus({ space, photos = false }) {
           <T kind="section">{t(photos ? 'Que contient ton assiette ?' : 'Quel est ton objectif ?')}</T>
           {data?.configured && (
             <T kind="small" color="muted">
-              {data.provider} · {t('{n} demandes restantes', { n: number(data.remaining) })}
+              {data.provider} ·{' '}
+              {t(data.remaining === 1 ? '{n} demande restante' : '{n} demandes restantes', {
+                n: number(data.remaining),
+              })}
             </T>
           )}
         </View>
