@@ -1,6 +1,9 @@
 import React, { useState } from 'react';
 import { Image, View } from 'react-native';
-import { router } from 'expo-router';
+import { randomUUID } from 'expo-crypto';
+import { isJournalDate } from '../nutrition/nutritionValues';
+import { todayUTC } from '../../constants/format';
+import { router, useLocalSearchParams } from 'expo-router';
 import {
   Button,
   Card,
@@ -37,6 +40,8 @@ function origin(item, t) {
 
 export default function VisionScreen() {
   const { t, lang, locale, number, foodLabel } = useLocale();
+  const { date } = useLocalSearchParams();
+  const day = typeof date === 'string' && isJournalDate(date) && date <= todayUTC() ? date : todayUTC();
   const space = useSpace(true);
   const { run, busy, warn, ready, refresh, data } = space;
   const confirm = useConfirm();
@@ -72,7 +77,7 @@ export default function VisionScreen() {
         const image = await selectMeal(camera);
         if (image) {
           open(null);
-          preview(image);
+          preview({ image, id: randomUUID() });
         }
       } catch (e) {
         warn(
@@ -88,9 +93,8 @@ export default function VisionScreen() {
   function send() {
     if (!consent || !ready || !photo) return;
     run(async () => {
-      open(await analyze(photo, lang, consent, data.google_paid, data.local_inference));
-      refresh();
-    });
+      open(await analyze(photo.image, lang, consent, data.google_paid, data.local_inference, photo.id));
+    }, true);
   }
   function choose(food) {
     const updated = {
@@ -105,15 +109,20 @@ export default function VisionScreen() {
   }
   function add() {
     if (!ok || logged) return;
-    confirm(
-      t('Ajouter au journal ?'),
-      t('Les portions seront inscrites aujourd’hui en UTC.'),
-      t('Confirmer'),
-      () =>
-        run(async () => {
-          open(await logAnalysis(current.id, meal, items.map(submission)));
-          refresh();
-        }),
+    confirm(t('Ajouter au journal ?'), t('Date du repas · {date} UTC', { date: day }), t('Confirmer'), () =>
+      run(async () => {
+        try {
+          open(await logAnalysis(current.id, meal, items.map(submission), day));
+        } catch (error) {
+          // A dropped confirmation response can leave the local preview editable.
+          if (error.status !== 409 || error.data?.code !== 'already_confirmed') throw error;
+          const history = await previousAnalyses(current.id + 1);
+          const saved = history.find((entry) => entry.id === current.id);
+          if (!saved?.confirmed_at) throw error;
+          open(saved);
+        }
+        refresh();
+      }),
     );
   }
 
@@ -128,6 +137,12 @@ export default function VisionScreen() {
           show(true);
         }}
       />
+      {current && data?.configured && !space.loading && !space.error && (
+        <T kind="small" color="muted">
+          {t('{n} demandes restantes', { n: number(data.remaining) })}
+        </T>
+      )}
+      {current && !!space.error && <AIStatus space={space} photos />}
       {!current && <AIStatus space={space} photos />}
       {!current && data?.demo && <DemoPhoto key={lang} space={space} open={open} />}
       {!current && data?.configured && !data.demo && !photo && (
@@ -147,7 +162,7 @@ export default function VisionScreen() {
         <Card>
           <Image
             accessibilityLabel={t('Aperçu local')}
-            source={{ uri: 'data:image/jpeg;base64,' + photo }}
+            source={{ uri: 'data:image/jpeg;base64,' + photo.image }}
             resizeMode="contain"
             style={{ width: '100%', height: 225, borderRadius: 18 }}
           />
@@ -217,6 +232,7 @@ export default function VisionScreen() {
                 <Input
                   label={t('Aliment')}
                   value={item.name}
+                  editable={!busy}
                   maxLength={80}
                   onChangeText={(name) => change(i, { name })}
                 />

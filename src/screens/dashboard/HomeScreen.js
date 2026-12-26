@@ -47,7 +47,7 @@ const failed = (result) => result?.status === 'rejected';
 export default function HomeScreen() {
   const { t, dayLabel, durationLabel, number } = useLocale();
   const { user } = useAuth();
-  const { data, loading, error, refresh } = useDashboardLoad(loadHome);
+  const { data, loading, error, refresh } = useDashboardLoad(loadHome, { meals: true });
   const nutrition = valueOf(data?.nutrition);
   const goal = valueOf(data?.goals);
   const fitness = valueOf(data?.workouts);

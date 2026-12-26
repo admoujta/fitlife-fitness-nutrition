@@ -45,7 +45,7 @@ function AnalyticsPanel({ period }) {
     },
     [period],
   );
-  const { data, loading, error, refresh } = useDashboardLoad(load);
+  const { data, loading, error, refresh } = useDashboardLoad(load, { meals: true });
   const analytics = data?.analytics.status === 'fulfilled' ? data.analytics.value : null;
   const goal = data?.goals.status === 'fulfilled' ? data.goals.value : null;
   const weekly = data?.weekly.status === 'fulfilled' ? data.weekly.value : null;

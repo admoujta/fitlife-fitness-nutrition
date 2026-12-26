@@ -55,11 +55,11 @@ export function Consent({ value, change, label, disabled }) {
 export function useSpace(photos) {
   const { t } = useLocale();
   const load = useCallback((signal) => loadSpace(photos, signal), [photos]);
-  const { data, loading, error, refresh } = useDashboardLoad(load);
+  const { data, loading, error, refresh } = useDashboardLoad(load, { retain: true });
   const [issue, warn] = useState('');
   const [busy, wait] = useState(false);
   const lock = useRef(false);
-  async function run(operation) {
+  async function run(operation, inference = false) {
     if (lock.current) return;
     lock.current = true;
     wait(true);
@@ -77,9 +77,16 @@ export function useSpace(photos) {
         503: 'IA indisponible. Vérifie la configuration serveur.',
         504: 'Le serveur met trop de temps à répondre.',
       };
-      warn(t(labels[e.status] || uiError(e)));
-      if ([409, 429, 503].includes(e.status)) refresh();
+      warn(
+        t(
+          e.data?.code === 'request_in_progress'
+            ? 'Demande en cours. Réessaie dans un instant.'
+            : labels[e.status] || uiError(e),
+        ),
+      );
+      if (!inference && [409, 429, 503].includes(e.status)) refresh();
     } finally {
+      if (inference) refresh();
       wait(false);
       lock.current = false;
     }
@@ -93,7 +100,7 @@ export function useSpace(photos) {
     warn,
     busy,
     run,
-    ready: data?.configured && data.remaining > 0,
+    ready: !loading && !error && data?.configured && data.remaining > 0,
   };
 }
 

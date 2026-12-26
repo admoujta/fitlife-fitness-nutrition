@@ -246,7 +246,7 @@ export default function GoalsScreen() {
     }
     return { goals, nutrition, fitness, targets, analytics, measures };
   }, []);
-  const { data, loading, error: loadError, refresh } = useDashboardLoad(load);
+  const { data, loading, error: loadError, refresh } = useDashboardLoad(load, { meals: true });
 
   function save() {
     const payload = parseGoalFields(calories, workouts);

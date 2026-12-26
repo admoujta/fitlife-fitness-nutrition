@@ -104,7 +104,7 @@ export default function NutritionScreen() {
     },
     [date],
   );
-  const { data, loading: fetching, error, refresh } = useDashboardLoad(load);
+  const { data, loading: fetching, error, refresh } = useDashboardLoad(load, { meals: true });
   // The heading can change one frame before the next journal request starts.
   const loading = fetching || (data != null && data.date !== date);
   const entries = data?.entries.status === 'fulfilled' ? data.entries.value : null;
@@ -248,8 +248,7 @@ export default function NutritionScreen() {
       else await createMealEntry(payload);
       setVisible(false);
       setSuccess(editing ? 'Repas modifié.' : 'Repas enregistré.');
-      if (mealDate === date) refresh();
-      else setDate(mealDate);
+      if (mealDate !== date) setDate(mealDate);
     });
   }
 
@@ -262,7 +261,6 @@ export default function NutritionScreen() {
         action.run(async () => {
           await deleteMealEntry(entry.id);
           setSuccess('Repas supprimé.');
-          refresh();
         }),
       true,
     );
@@ -308,7 +306,7 @@ export default function NutritionScreen() {
             style={{ flex: 1.45 }}
             label={t('Analyser une photo')}
             icon="camera"
-            onPress={() => router.push('/vision')}
+            onPress={() => router.push({ pathname: '/vision', params: { date } })}
           />
         </View>
         <View>

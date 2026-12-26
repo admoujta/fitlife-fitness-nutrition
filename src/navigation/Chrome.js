@@ -2,7 +2,7 @@ import { useLocale } from '../i18n';
 import { Avatar, Brand } from '../components/account/Identity';
 import { useAuth } from '../context/AuthContext';
 import React, { useEffect, useState } from 'react';
-import { Animated, Platform, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Animated, Keyboard, Platform, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { BlurView } from 'expo-blur';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -70,6 +70,19 @@ export function CustomTabBar({ state, emitter, navigateToTab }) {
     slide.start();
     return () => slide.stop();
   }, [index, reducedMotion, state.index]);
+  const [typing, setTyping] = useState(false);
+  useEffect(() => {
+    if (Platform.OS === 'web') return;
+    const show = Keyboard.addListener(Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow', () =>
+      setTyping(true),
+    );
+    const hide = Keyboard.addListener('keyboardDidHide', () => setTyping(false));
+    return () => {
+      show.remove();
+      hide.remove();
+    };
+  }, []);
+  if (typing) return null;
   const size = barWidth / state.routes.length;
   const color = theme[tabs[state.routes[state.index].name][1]];
   return (

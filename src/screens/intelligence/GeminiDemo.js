@@ -1,3 +1,4 @@
+import { randomUUID } from 'expo-crypto';
 import React, { useState } from 'react';
 import { Image } from 'react-native';
 import { Link } from 'expo-router';
@@ -73,7 +74,8 @@ export function DemoPhoto({ space, open }) {
   const { theme } = useFitTheme();
   const [preview, setPreview] = useState(null);
   const [checked, change] = useState(false);
-  const { ready, busy, run, refresh } = space;
+  const { ready, busy, run } = space;
+  const [requestId] = useState(() => randomUUID());
   return (
     <Card>
       <T kind="section">{t('Démo gratuite · Google Gemini')}</T>
@@ -111,9 +113,8 @@ export function DemoPhoto({ space, open }) {
             onPress={() =>
               run(async () => {
                 if (!ready || !checked) return;
-                open(await demoVision(lang, checked));
-                refresh();
-              })
+                open(await demoVision(lang, checked, requestId));
+              }, true)
             }
           />
         </>

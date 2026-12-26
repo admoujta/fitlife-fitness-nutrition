@@ -1,3 +1,4 @@
+import { mealsChanged } from './mealEvents.js';
 import { api } from './api.js';
 import { ApiError } from './apiErrors.js';
 
@@ -69,18 +70,21 @@ export async function getMealEntries(date, signal) {
 /** @param {MealPayload} payload @returns {Promise<MealEntry>} */
 export async function createMealEntry(payload) {
   const { data } = await api.post('nutrition/entries/', payload);
+  mealsChanged();
   return data;
 }
 
 /** @param {NutritionId} id @param {Partial<MealPayload>} payload @returns {Promise<MealEntry>} */
 export async function updateMealEntry(id, payload) {
   const { data } = await api.patch(`nutrition/entries/${id}/`, payload);
+  mealsChanged();
   return data;
 }
 
 /** @param {NutritionId} id */
 export async function deleteMealEntry(id) {
   await api.delete(`nutrition/entries/${id}/`);
+  mealsChanged();
 }
 
 /** @param {JournalDate} [date] @param {AbortSignal} [signal] @returns {Promise<DailySummary>} */
