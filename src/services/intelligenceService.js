@@ -1,4 +1,5 @@
 import { mealsChanged } from './mealEvents.js';
+import { followJob } from './privateJob.js';
 import { api } from './api.js';
 
 /** @param {string | undefined} id */
@@ -28,7 +29,7 @@ export const forget = (id, photos) => api.delete((photos ? vision : threads) + i
 /** @param {string} title @param {string} [requestId] */
 export const newThread = async (title, requestId) =>
   (await api.post(threads, { title, ...receipt(requestId) })).data;
-/** @param {number} id @param {string} content @param {string} language @param {boolean} share_context @param {boolean} consent @param {boolean} [google] @param {object|null} [plan] @param {boolean} [local] @param {string} [requestId] */
+/** @param {number} id @param {string} content @param {string} language @param {boolean} share_context @param {boolean} consent @param {boolean} [google] @param {object|null} [plan] @param {boolean} [local] @param {string} [requestId] @param {import('./privateJob.js').Tracking} [track] */
 export const askCoach = async (
   id,
   content,
@@ -39,8 +40,9 @@ export const askCoach = async (
   plan = null,
   local = false,
   requestId,
+  track,
 ) =>
-  (
+  followJob(
     await api.post(
       threads + id + '/messages/',
       {
@@ -49,15 +51,24 @@ export const askCoach = async (
         share_context,
         consent,
         ...receipt(requestId),
-        ...(local ? { local_inference: consent } : google ? { google_paid: consent } : {}),
-        ...((local || google) && plan ? { plan } : {}),
+        ...(track
+          ? { private_mac: consent }
+          : local
+            ? { local_inference: consent }
+            : google
+              ? { google_paid: consent }
+              : {}),
+        ...((track || local || google) && plan ? { plan } : {}),
       },
-      local ? localDeadline : deadline,
-    )
-  ).data;
-/** @param {string} image @param {string} language @param {boolean} consent @param {boolean} [google] @param {boolean} [local] @param {string} [requestId] */
-export const analyze = async (image, language, consent, google = false, local = false, requestId) =>
-  (
+      track ? { ...deadline, signal: track.signal } : local ? localDeadline : deadline,
+    ),
+    requestId,
+    track,
+    (path, options) => api.get(path, options),
+  );
+/** @param {string} image @param {string} language @param {boolean} consent @param {boolean} [google] @param {boolean} [local] @param {string} [requestId] @param {import('./privateJob.js').Tracking} [track] */
+export const analyze = async (image, language, consent, google = false, local = false, requestId, track) =>
+  followJob(
     await api.post(
       vision,
       {
@@ -65,11 +76,20 @@ export const analyze = async (image, language, consent, google = false, local = 
         language,
         consent,
         ...receipt(requestId),
-        ...(local ? { local_inference: consent } : google ? { google_paid: consent } : {}),
+        ...(track
+          ? { private_mac: consent }
+          : local
+            ? { local_inference: consent }
+            : google
+              ? { google_paid: consent }
+              : {}),
       },
-      local ? localDeadline : deadline,
-    )
-  ).data;
+      track ? { ...deadline, signal: track.signal } : local ? localDeadline : deadline,
+    ),
+    requestId,
+    track,
+    (path, options) => api.get(path, options),
+  );
 /** @param {number} id @param {string} meal_type @param {Array<object>} items @param {string} [date] */
 export async function logAnalysis(id, meal_type, items, date) {
   try {

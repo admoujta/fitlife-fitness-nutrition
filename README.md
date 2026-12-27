@@ -39,7 +39,7 @@ Entraînements, nutrition et progression sur Android, iOS et Web. Chaque séance
 
 Captures Web sur données de test. Les 39 exercices disposent d’une démonstration articulée. L’application propose huit rappels locaux, trois langues dont l’arabe RTL, et les thèmes clair, sombre et automatique.
 
-La V3 reste la version publique. La [PR #44](https://github.com/admoujta/fitlife-fitness-nutrition/pull/44) a intégré la V4 à `develop`. Pour la démonstration, Django appelle Ollama sur le Mac avec Qwen3-VL. L’IA distante reste désactivée.
+La V3 reste publique. Les PR #44 et #46 ont intégré la V4 initiale à `develop`. Le [pilote privé](docs/agent-prive.md) de la [PR de release #45](https://github.com/admoujta/fitlife-fitness-nutrition/pull/45) relie désormais Expo Web, Django sur Vercel Preview, une base Neon de test et Qwen3-VL sur le Mac. L’IA reste désactivée en production.
 
 [Coach et Vision](docs/ai.md) · [Moteur 3D](docs/fitness-v4.md) · [Langues et RTL](docs/i18n.md) · [Sécurité](docs/security.md) · [API](docs/api.md)
 
@@ -197,6 +197,12 @@ flowchart LR
         Django --> DB[("PostgreSQL de test")]
         Django -->|127.0.0.1| Model["Ollama · Qwen3-VL"]
     end
+    subgraph preview["Préproduction privée"]
+        QA["Expo Web de recette"] -->|HTTPS et JWT| Relay["Django Preview"]
+        Relay --> Queue[("Neon isolé · file chiffrée")]
+        Agent["Agent privé du Mac"] -->|HTTPS sortant| Relay
+        Agent -->|127.0.0.1| Model
+    end
     CI["GitHub Actions · contrôles de PR"] -. "publication depuis main" .-> Web
 ```
 
@@ -320,10 +326,10 @@ Le [guide Vercel et Neon](docs/vercel.md) décrit le déploiement de production.
 
 | Contrôle V4 | Résultat local du 27 décembre 2026 |
 | --- | --- |
-| Django et PostgreSQL 17 | 152 tests réussis, restauration et six migrations vérifiées |
-| JavaScript | 133 tests réussis dont 55 sur le moteur anatomique |
+| Django et PostgreSQL 17 | 162 tests réussis. Six migrations sur la restauration V3 et migration de file en préproduction |
+| JavaScript | 136 tests réussis dont 55 sur le moteur anatomique |
 | Expo | TypeScript, ESLint, Doctor 20/20, exports Web, iOS et Android |
-| API | [OpenAPI 3.0.3](docs/openapi-v4.yaml) validé, 48 chemins et 78 opérations |
+| API | [OpenAPI 3.0.3](docs/openapi-v4.yaml) validé, 49 chemins et 79 opérations |
 | À valider | [Appareils physiques](docs/recette-mobile-v4.md), rotation de la clé Django, suivi Pillow et purge planifiée |
 
 Le [rapport de validation](docs/release-v4.md) distingue les essais réels, les simulations et les conditions de diffusion. [Préparation Vercel et Neon](docs/vercel.md) · [Historique](CHANGELOG.md)

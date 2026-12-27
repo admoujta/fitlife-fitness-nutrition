@@ -64,7 +64,7 @@ class ApiProtection:
             return self.get_response(request)
         limit = self.public_limits.get(path)
         event = None
-        max_size = 2100000 if path == "/api/ai/vision/" else 65536
+        max_size = {"/api/ai/vision/": 2100000, "/api/ai/agent/": 131072}.get(path, 65536)
         try:
             length = int(request.META.get("CONTENT_LENGTH") or 0)
         except ValueError:

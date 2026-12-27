@@ -146,6 +146,19 @@ class EnvironmentSettingsTests(SimpleTestCase):
             ):
                 self.load_settings(**overrides)
 
+    def test_cron_credential_is_optional_but_must_be_strong_and_independent(self):
+        self.assertEqual(self.load_settings()["CRON_SECRET"], "")
+        with self.assertRaisesRegex(ImproperlyConfigured, "CRON_SECRET"):
+            self.load_settings(CRON_SECRET="short")
+        for name in ("DJANGO_SECRET_KEY", "DJANGO_JWT_SIGNING_KEY"):
+            shared = secrets.token_urlsafe(64)
+            with self.subTest(name=name), self.assertRaisesRegex(ImproperlyConfigured, "separate cron"):
+                self.load_settings(CRON_SECRET=shared, **{name: shared})
+        independent = secrets.token_urlsafe(64)
+        config = self.load_settings(CRON_SECRET=independent)
+        self.assertEqual(config["CRON_SECRET"], independent)
+        self.assertFalse(config.get("SECRET_KEY_FALLBACKS"))
+
     def test_malformed_database_url_error_excludes_credentials(self):
         marker = "placeholder-password"
         with self.assertRaises(ImproperlyConfigured) as error:

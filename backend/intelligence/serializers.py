@@ -119,6 +119,17 @@ class GoogleMessage(MessageInput):
     plan = PlanPreferences(required=False)
 
 
+class PrivateMessage(MessageInput):
+    request_id = serializers.UUIDField()
+    private_mac = Consent()
+    plan = PlanPreferences(required=False)
+
+
+class PrivatePhoto(PhotoInput):
+    request_id = serializers.UUIDField()
+    private_mac = Consent()
+
+
 class LocalMessage(MessageInput):
     local_inference = Consent()
     plan = PlanPreferences(required=False)

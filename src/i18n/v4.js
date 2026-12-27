@@ -1,4 +1,13 @@
 export default {
+  'Envoi sécurisé…': ['Sending securely…', 'جارٍ الإرسال بأمان…'],
+  'En attente du Mac…': ['Waiting for the Mac…', 'في انتظار جهاز Mac…'],
+  'Calcul sur le Mac…': ['Processing on the Mac…', 'تجري المعالجة على جهاز Mac…'],
+  'Suivi interrompu. Réessaie pour retrouver le résultat.': ['Tracking paused. Retry to retrieve the result.', 'توقفت المتابعة. أعد المحاولة لاسترجاع النتيجة.'],
+  'Mac hors ligne. Réessaie pendant une session ouverte.': ['Mac offline. Try again during an active session.', 'جهاز Mac غير متصل. أعد المحاولة أثناء جلسة نشطة.'],
+  'J’autorise le Mac privé de FitLife à traiter ce message et jusqu’à six messages précédents autorisés.': ['I allow FitLife’s private Mac to process this message and up to six previous authorized messages.', 'أسمح لجهاز Mac الخاص بـ FitLife بمعالجة هذه الرسالة وما يصل إلى ست رسائل سابقة مسموح بها.'],
+  'FitLife et le Mac de l’opérateur traitent la demande. Historique enregistré. Aucun avis médical.': ['FitLife and the operator’s Mac process this request. History is saved. No medical advice.', 'تُعالج FitLife وجهاز Mac الخاص بالمشغّل الطلب. يُحفظ السجل. هذا ليس رأيًا طبيًا.'],
+  'J’autorise le Mac privé de FitLife à analyser cette photo.': ['I allow FitLife’s private Mac to analyze this photo.', 'أسمح لجهاز Mac الخاص بـ FitLife بتحليل هذه الصورة.'],
+  'FitLife et le Mac de l’opérateur voient la photo. Transit chiffré temporaire, résultat enregistré.': ['FitLife and the operator’s Mac see the photo. The temporary transfer is encrypted. The result is saved.', 'تطّلع FitLife وجهاز Mac الخاص بالمشغّل على الصورة. النقل مؤقت ومشفّر وتُحفظ النتيجة.'],
   'Date du repas · {date} UTC': ['Meal date · {date} UTC', 'تاريخ الوجبة · {date} UTC'],
   'Réponse en cours…': ['Generating a response…', 'جارٍ إعداد الرد…'],
   'Reconnaissance faciale': ['Face recognition', 'التعرف على الوجه'],

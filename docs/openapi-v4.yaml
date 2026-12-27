@@ -109,6 +109,69 @@ paths:
                 items:
                   $ref: '#/components/schemas/Message'
           description: ''
+        '202':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/ai/jobs/{request_id}/:
+    get:
+      operationId: ai_jobs_retrieve
+      parameters:
+      - in: path
+        name: request_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - ai
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '202':
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  state:
+                    enum:
+                    - queued
+                    - running
+                    type: string
+                  request_id:
+                    type: string
+                    format: uuid
+          description: ''
+        '200':
+          content:
+            application/json:
+              schema:
+                oneOf:
+                - type: array
+                  items:
+                    $ref: '#/components/schemas/Message'
+                - $ref: '#/components/schemas/Analysis'
+                - type: object
+                  required:
+                  - state
+                  - error
+                  - request_id
+                  properties:
+                    state:
+                      type: string
+                      enum:
+                      - failed
+                    error:
+                      type: integer
+                    request_id:
+                      type: string
+                      format: uuid
+          description: ''
   /api/ai/programs/:
     get:
       operationId: ai_programs_list
@@ -233,6 +296,8 @@ paths:
                     type: boolean
                   local_inference:
                     type: boolean
+                  private_mac:
+                    type: boolean
                   remaining:
                     type: integer
           description: ''
@@ -274,6 +339,13 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Analysis'
+          description: ''
+        '202':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
           description: ''
   /api/ai/vision/{id}/:
     delete:
@@ -1895,6 +1967,7 @@ components:
       - $ref: '#/components/schemas/QuestionRequest'
       - $ref: '#/components/schemas/GoogleMessageRequest'
       - $ref: '#/components/schemas/LocalMessageRequest'
+      - $ref: '#/components/schemas/PrivateMessageRequest'
       - $ref: '#/components/schemas/MessageInputRequest'
     ConfirmStartRequest:
       type: object
@@ -2638,6 +2711,55 @@ components:
           $ref: '#/components/schemas/LanguageEnum'
       required:
       - language
+    PrivateMessageRequest:
+      type: object
+      properties:
+        request_id:
+          type: string
+          format: uuid
+        consent:
+          type: boolean
+        language:
+          $ref: '#/components/schemas/LanguageEnum'
+        content:
+          type: string
+          minLength: 1
+          maxLength: 1000
+        share_context:
+          type: boolean
+          default: false
+        private_mac:
+          type: boolean
+        plan:
+          $ref: '#/components/schemas/PlanPreferencesRequest'
+      required:
+      - consent
+      - content
+      - language
+      - private_mac
+      - request_id
+    PrivatePhotoRequest:
+      type: object
+      properties:
+        request_id:
+          type: string
+          format: uuid
+        consent:
+          type: boolean
+        language:
+          $ref: '#/components/schemas/LanguageEnum'
+        image:
+          type: string
+          minLength: 1
+          maxLength: 2000000
+        private_mac:
+          type: boolean
+      required:
+      - consent
+      - image
+      - language
+      - private_mac
+      - request_id
     Profile:
       type: object
       properties:
@@ -2932,6 +3054,7 @@ components:
       - $ref: '#/components/schemas/SampleRequest'
       - $ref: '#/components/schemas/GooglePhotoRequest'
       - $ref: '#/components/schemas/LocalPhotoRequest'
+      - $ref: '#/components/schemas/PrivatePhotoRequest'
       - $ref: '#/components/schemas/PhotoInputRequest'
     WaterEntry:
       type: object

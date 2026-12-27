@@ -2,14 +2,16 @@
 
 ## Décision de diffusion à 0 DH
 
-**Conserver la génération désactivée sur Vercel.** Ni la V3 ni le candidat V4 ne doivent servir de passerelle vers le Mac de démonstration. Ne configurer aucune clé distante et ne publier aucun tunnel, port ou proxy d’inférence. L’API renvoie `configured=false` quand aucun fournisseur n’est disponible. Les membres peuvent continuer à saisir manuellement des repas et des séances.
+Le [pilote de préproduction](agent-prive.md) met en œuvre une file PostgreSQL chiffrée et un agent sortant. Les trois parcours ont réussi dans Expo Web avec le backend distant. L’[étude initiale](etude-ia-distante.md) conserve les observations du banc local précédent.
+
+**Conserver la génération désactivée sur la production V3 et hors pilote.** Le mode `private_mac` est réservé à un projet isolé, des secrets indépendants et des membres du groupe de recette. Aucun tunnel, port Ollama ou proxy public. Les autres membres peuvent continuer à saisir manuellement des repas et des séances.
 
 | Possibilité | Confidentialité, coût et limites | Décision |
 | --- | --- | --- |
 | Ollama et Qwen3-VL sur le Mac | Utilise du matériel et de l’électricité locaux. Modèle contrôlé par Django et accessible sur la seule boucle locale. La [FAQ Ollama](https://docs.ollama.com/faq) documente `OLLAMA_NO_CLOUD=1`. | Démonstration privée sur données de test. Aucun accès Internet entrant. |
 | API hébergée gratuite | Les [conditions Gemini](https://ai.google.dev/gemini-api/terms) excluent les données sensibles, confidentielles ou personnelles des services gratuits concernés. Un quota offert ne suffit pas à valider le traitement de photos et de profils. | Exclue pour les membres. Aucun appel Google dans cette recette. |
 | Inférence sur le téléphone | [LiteRT-LM](https://github.com/google-ai-edge/LiteRT-LM) prend en charge des entrées visuelles et plusieurs plateformes. L’exécution sur appareil éviterait un serveur d’inférence facturé et permettrait de garder le contenu sur le téléphone. Elle exige un modèle mobile compatible, des tests de licence, mémoire, autonomie, langues, intégrité des téléchargements et absence de transmission par la télémétrie. | Piste à étudier ultérieurement. Aucune intégration dans V4, aucune compatibilité présumée avec le fichier Ollama actuel. |
-| Serveur privé administré | Nécessite du calcul disponible, une exploitation sécurisée, des limites par compte, un serveur de médiation authentifié, du suivi et un budget vérifiable. | Aucune infrastructure de ce type validée à 0 DH. |
+| Agent privé sur Mac | Appels HTTPS sortants, file Neon, calcul local et disponibilité limitée aux sessions ouvertes. | [Pilote de préproduction testé](agent-prive.md). Aucun accès public ni disponibilité permanente. |
 
 La configuration de démonstration et les essais historiques d’autres fournisseurs sont documentés ci-dessous. Ils ne constituent pas une autorisation d’activation.
 

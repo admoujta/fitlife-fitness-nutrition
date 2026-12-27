@@ -86,3 +86,31 @@ class InferenceRequest(models.Model):
         constraints = [
             models.UniqueConstraint(fields=["user", "request_id"], name="one_inference_per_request"),
         ]
+
+
+class AgentState(models.Model):
+    """Singleton row serializes admission, leases and quota reservations."""
+    seen = models.DateTimeField(null=True)
+    session = models.UUIDField(null=True)
+    nonces = models.JSONField(default=dict)
+
+
+class PrivateJob(models.Model):
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    request_id = models.UUIDField()
+    thread = models.ForeignKey(Conversation, null=True, on_delete=models.CASCADE)
+    version = models.DateTimeField(null=True)
+    analysis = models.OneToOneField(MealAnalysis, null=True, on_delete=models.CASCADE)
+    fingerprint = models.CharField(max_length=64)
+    payload = models.BinaryField(default=bytes)
+    context = models.BinaryField(default=bytes)
+    created = models.DateTimeField(auto_now_add=True)
+    expires = models.DateTimeField(db_index=True)
+    lease = models.UUIDField(null=True)
+    state = models.CharField(max_length=10, default="queued", db_index=True)
+    error = models.PositiveSmallIntegerField(null=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["user", "request_id"], name="unique_private_job"),
+        ]

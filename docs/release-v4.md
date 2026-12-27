@@ -1,10 +1,16 @@
 # FitLife v4.0.0 · bilan du 27 décembre 2026
 
-**Diffusion en attente.** Le code de la [PR #44](https://github.com/admoujta/fitlife-fitness-nutrition/pull/44) a été intégré à `develop` le 27 décembre à 10 h 21 UTC, avant cette vérification. Les compléments de sécurité et de documentation sont préparés localement sur `feature/fitlife-v4`. La V3 reste publique. Aucun tag, aucune release V4 et aucune mise en production pendant cette préparation.
+**Diffusion en attente.** La [PR #45](https://github.com/admoujta/fitlife-fitness-nutrition/pull/45) reste en brouillon. La V3 reste publique. Aucune bascule de la production.
 
 [Notes de version](notes-v4.0.0.md) · [Soutenance EMSI](soutenance-emsi.md) · [Matrice mobile](recette-mobile-v4.md) · [Rapport historique du 26 décembre](validation-v4-26-decembre.md)
 
-## État des environnements
+## Complément de préproduction · agent privé
+
+Les PR #44 et #46 sont intégrées à `develop` (6382935). La PR de release #45 contient aussi l’[agent privé et sa recette](agent-prive.md). Deux parcours complets ont obtenu huit réponses réelles dans Expo Web avec Django Preview et Neon, sans copie V3. Le septième changement de schéma est `intelligence.0004_private_jobs`. Les accès de préproduction sont indépendants. La rotation de production, la configuration de purge V3, Pillow et les essais physiques restent ouverts.
+
+Résultats après intégration, 162 tests Django et 136 JavaScript réussis, TypeScript et lint réussis, Expo Doctor 20/20 et schéma validé sur 49 chemins et 79 opérations. Le bilan initial ci-dessous décrit la version antérieure au pilote.
+
+## État initial des environnements
 
 | Cible | Constat | Décision |
 | --- | --- | --- |

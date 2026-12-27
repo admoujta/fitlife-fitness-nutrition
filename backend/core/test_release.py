@@ -3,12 +3,15 @@ from datetime import timedelta
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
+from django.core import signing
 from django.db import OperationalError
 from django.test import override_settings
 from django.utils.timezone import now
 from drf_spectacular.generators import SchemaGenerator
 from drf_spectacular.validation import validate_schema
 from rest_framework.test import APITestCase
+from rest_framework_simplejwt.backends import TokenBackend
+from rest_framework_simplejwt.tokens import RefreshToken
 
 from .models import RevokedRefresh, SecurityEvent
 
@@ -55,11 +58,32 @@ class ReleaseTests(APITestCase):
         validate_schema(schema)
         paths = schema["paths"]
         self.assertNotIn("/api/internal/purge/", paths)
+        self.assertNotIn("/api/ai/agent/", paths)
+        self.assertIn("202", paths["/api/ai/jobs/{request_id}/"]["get"]["responses"])
         for path in ["ready", "auth/token", "ai/programs", "sleep", "profile/reminders",
                      "workouts/sessions", "nutrition/entries", "progress/analytics"]:
             self.assertIn(f"/api/{path}/", paths)
         self.assertIn({"jwtAuth": []}, paths["/api/ai/programs/"]["post"]["security"])
         self.assertIn("201", paths["/api/ai/programs/"]["post"]["responses"])
+
+    def test_retired_signatures_and_tokens_are_rejected(self):
+        retired_django = secrets.token_urlsafe(64)
+        retired_jwt = TokenBackend(algorithm="HS256", signing_key=secrets.token_urlsafe(64))
+        signed = signing.dumps("rotation", key=retired_django)
+        with self.assertRaises(signing.BadSignature):
+            signing.loads(signed)
+
+        # Only the signer changes. Both pairs have the same unexpired claims.
+        refresh = RefreshToken.for_user(get_user_model().objects.create_user("rotation"))
+        access = refresh.access_token
+        for signer, expected in ((retired_jwt.encode, 401), (None, 200)):
+            with self.subTest(expected=expected):
+                bearer = signer(access.payload) if signer else str(access)
+                renewal = signer(refresh.payload) if signer else str(refresh)
+                me = self.client.get("/api/auth/me/", HTTP_AUTHORIZATION="Bearer " + bearer)
+                self.assertEqual(me.status_code, expected)
+                response = self.client.post("/api/auth/token/refresh/", {"refresh": renewal}, format="json")
+                self.assertEqual(response.status_code, expected)
 
     def test_cron_secret_is_separate_and_expired_records_only(self):
         url = "/api/internal/purge/"
@@ -71,6 +95,9 @@ class ReleaseTests(APITestCase):
         with override_settings(CRON_SECRET=""):
             self.assertEqual(self.client.get(url, HTTP_AUTHORIZATION="Bearer ").status_code, 404)
         with override_settings(CRON_SECRET=secret):
+            access = RefreshToken.for_user(get_user_model().objects.create_user("member")).access_token
+            self.assertEqual(self.client.get(url).status_code, 404)
+            self.assertEqual(self.client.get(url, HTTP_AUTHORIZATION=f"Bearer {access}").status_code, 404)
             self.assertEqual(self.client.get(url, HTTP_AUTHORIZATION="Bearer unknown").status_code, 404)
             self.assertEqual(RevokedRefresh.objects.count(), 2)
             self.assertEqual(self.client.get(url, HTTP_AUTHORIZATION="Bearer " + secret).status_code, 200)

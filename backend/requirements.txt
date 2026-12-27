@@ -25,3 +25,8 @@ PyYAML==6.0.5
 referencing==0.37.0
 rpds-py==2026.12.2
 uritemplate==4.2.0
+
+# Authenticated private Mac relay
+PyNaCl==1.6.2
+cffi==2.1.1
+pycparser==3.12

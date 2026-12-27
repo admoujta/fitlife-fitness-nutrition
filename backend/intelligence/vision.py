@@ -69,6 +69,10 @@ def snapshot(item):
 def detect(provider, image, language):
     result = provider.generate(instructions=INSTRUCTIONS, data={"language": language},
                                schema=SCHEMA, image=image)
+    return validate_result(result)
+
+
+def validate_result(result):
     check = Detection(data=result)
     if not check.is_valid():
         raise InvalidResponse()
