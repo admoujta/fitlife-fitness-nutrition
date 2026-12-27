@@ -247,8 +247,21 @@ class IntelligenceTests(APITestCase):
             self.assertEqual(self.post(self.vision, self.upload).status_code, 201)
             self.assertEqual(self.client.get(self.status).json()["remaining"], 0)
 
+    def test_integer_tiff_rejected_before_pillow_or_inference(self):
+        # CVE-2026-137940 concerns ImageMath on integer images. Use an ordinary
+        # TIFF here to verify container isolation without invoking ImageMath.
+        stream = BytesIO()
+        Image.new("I", (8, 8), 1).save(stream, "TIFF")
+        encoded = base64.b64encode(stream.getvalue()).decode("ascii")
+        with patch("intelligence.vision.Image.open") as decoder:
+            response = self.post(self.vision, {**self.upload, "image": encoded})
+            self.assertEqual(response.status_code, 400)
+            decoder.assert_not_called()
+        self.connection.assert_not_called()
+        self.assertFalse(MealAnalysis.objects.exists())
+
     def test_invalid_photos_are_never_transmitted(self):
-        for image in ("not-base64", photo("PNG"), photo(size=(4097, 8)), "x" * 2_000_001):
+        for image in ("not-base64", "/9j/", photo("PNG"), photo(size=(4097, 8)), "x" * 2_000_001):
             self.assertEqual(self.post(self.vision, {**self.upload, "image": image}).status_code, 400)
         self.connection.assert_not_called()
         self.assertFalse(MealAnalysis.objects.exists())

@@ -44,7 +44,9 @@ def sanitize_photo(encoded):
     """Decode only JPEG and rebuild from pixels to strip EXIF, profiles and trailing bytes."""
     try:
         raw = base64.b64decode(encoded, validate=True)
-        if len(raw) > 1_500_000:
+        # Reject non-JPEG containers before Pillow opens a decoder. Keep the
+        # JPEG allowlist below as a second check, independent of the signature.
+        if len(raw) > 1_500_000 or not raw.startswith(b"\xff\xd8\xff"):
             raise ValueError
         with Image.open(BytesIO(raw), formats=["JPEG"]) as photo:
             if (photo.format != "JPEG" or max(photo.size) > 4096

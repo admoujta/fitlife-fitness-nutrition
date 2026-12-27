@@ -1,8 +1,14 @@
-# Préparer une préproduction V4 isolée
+# Vercel, Neon et GitHub Actions · préparation V4
+
+Le 27 décembre, l’API V3 répond en HTTPS sur le projet existant. La [PR #44](https://github.com/admoujta/fitlife-fitness-nutrition/pull/44) est déjà intégrée à `develop`. Aucune mise en service V4 autorisée. [Rapport](release-v4.md) · [Sauvegarde, migrations et reprise](reprise-postgresql.md).
+
+**Attention à Pages** — Le workflow publie depuis `main` hors PR. Une fusion dans `main` peut donc déclencher la publication. Conserver la branche en attente jusqu’à autorisation explicite de fusion **et** de diffusion. Ne pas déclencher manuellement le workflow sur `main`.
+
+## Préparer une préproduction V4 isolée
 
 La procédure de production V3 en fin de guide reste réservée à la version publiée. Conserver les variables de production, les domaines, le déploiement V3 et ses bases inchangés pendant la validation.
 
-1. Préparer une base Neon vide ou anonymisée avec son propre rôle et une sauvegarde restaurable. Charger les clés serveur de test décrites ci-dessous. Depuis un poste de confiance, utiliser une connexion **directe** TLS à la base de test, sans variable `VERCEL`, avec `DEBUG=False` et un hôte de test explicite. Contrôler la cible dans le gestionnaire de secrets avant de lancer les commandes.
+1. Pour la répétition gratuite, utiliser PostgreSQL 17 local isolé. Si une préproduction distante est ensuite autorisée et couverte par le forfait, préparer une base Neon vide ou anonymisée avec son propre rôle et une sauvegarde restaurable. Charger les clés serveur de test décrites ci-dessous. Depuis un poste de confiance, utiliser une connexion **directe** TLS à la base de test, sans variable `VERCEL`, avec `DEBUG=False` et un hôte de test explicite. Contrôler la cible dans le gestionnaire de secrets avant de lancer les commandes.
 2. Depuis la racine, dans l’environnement Python du projet, exécuter sur la base de test les commandes ci-dessous. Le peuplement est idempotent.
 
 ```bash
@@ -13,7 +19,7 @@ python backend/manage.py seed_exercises
 python backend/manage.py migrate --check
 ```
 
-3. Préparer un projet Vercel de test sur le répertoire `backend/`. Utiliser un environnement Preview et une [connexion Neon mutualisée](https://neon.com/docs/connect/connection-pooling) pour `DATABASE_URL`. Django impose TLS, désactive les curseurs serveur sur le pool et libère la connexion à la fin de la requête. Ne pas lancer les migrations au démarrage d’une fonction.
+3. Dans le projet Vercel existant, préparer après accord une Preview isolée sur le répertoire `backend/`, avec des variables de test distinctes de la production et une [connexion Neon mutualisée](https://neon.com/docs/connect/connection-pooling) pour `DATABASE_URL`. Django impose TLS, désactive les curseurs serveur sur le pool et libère la connexion à la fin de la requête. Ne pas lancer les migrations au démarrage d’une fonction.
 4. Fournir `DJANGO_SECRET_KEY` et `DJANGO_JWT_SIGNING_KEY` indépendants et spécifiques à la préproduction. Laisser `FITLIFE_AI_PROVIDER=disabled` et omettre `FITLIFE_AI_KEY`. Vérifier la taille du paquet avec Pillow, les délais et les [limites de Vercel](https://vercel.com/docs/functions/limitations). Le maximum Vision applicatif est de 2,1 Mo avec le JSON. Éviter la capture du corps et des en-têtes dans la télémétrie.
 5. Vérifier la santé, l’inscription, une nuit et un favori avec deux comptes fictifs, la révocation et l’état IA désactivé. Prévoir la [purge des événements](security.md). Pour une prévisualisation Web sur une autre origine, ajouter uniquement cette origine à la configuration CORS du backend de test. La configuration actuelle hors debug autorise l’origine Pages existante.
 6. Construire localement avec `EXPO_PUBLIC_API_URL` pointant vers l’API de test HTTPS puis `npm run build:pages`. Le workflow de PR vérifie la construction. La publication est réservée à `main` hors PR. Les clients [EAS](installation-mobile.md) doivent viser le même serveur de test. Ne remplacer la variable Pages de production qu’après validation d’une mise en service.
@@ -23,7 +29,7 @@ python backend/manage.py migrate --check
 
 1. Obtenir un accord explicite pour chaque environnement. Vérifier la [rotation des clés](secrets.md), la restauration d’une sauvegarde dans une base distincte, les comptes témoins, le nombre de lignes, la version des catalogues et les migrations attendues. Conserver les identifiants des artefacts de secours compatibles et la référence du point de restauration hors Git.
 2. Refaire les contrôles sur une préproduction isolée. Tester `/api/health/`, `/api/ready/`, le refus anonyme de Swagger, les fichiers statiques, la déconnexion et les accès croisés. Vérifier `DEBUG=False` et les limites de taille. Le mode Ollama reste réservé à un hébergement privé avec PostgreSQL local. Ne pas ouvrir de tunnel public vers le Mac. Garder l’IA désactivée sur Vercel avec le budget actuel.
-3. Préparer `CRON_SECRET` indépendant dans le coffre de la cible. Vérifier le [fonctionnement de Vercel Cron](https://vercel.com/docs/cron-jobs/manage-cron-jobs) et le forfait avant activation. Les aperçus ne prouvent pas le déclenchement automatique en production. En test, vérifier la purge uniquement sur des données jetables.
+3. Le 27 décembre, `CRON_SECRET` est absent des métadonnées de production. La tâche V4 est prévue à 03 h 15 UTC et renvoie 404 sans ce secret. Préparer après autorisation un `CRON_SECRET` indépendant dans le coffre de la cible. Vérifier le [fonctionnement de Vercel Cron](https://vercel.com/docs/cron-jobs/manage-cron-jobs) et le forfait avant activation. Les aperçus ne prouvent pas le déclenchement automatique en production. En test, vérifier la purge uniquement sur des données jetables.
 4. Après accord de mise en service, limiter les écritures, prendre une sauvegarde finale, appliquer le même plan de migration et les deux commandes de peuplement via connexion directe. Déployer le backend du commit validé avec la connexion mutualisée. Vérifier la compatibilité des clients V3 avant de publier Web et les [binaires EAS signés](installation-mobile.md). Valider les contrôles GitHub des deux jobs. Le workflow ne publie Pages que depuis `main` hors PR.
 5. Sur incident, suspendre les écritures, désactiver les appels IA et revenir aux artefacts compatibles en conservant les clés sûres. Si les données doivent être restaurées, restaurer dans une autre base, comparer et rapprocher les écritures postérieures puis obtenir l’accord de basculement. Rejouer les contrôles avant de rouvrir. Documenter la durée et les pertes éventuelles.
 

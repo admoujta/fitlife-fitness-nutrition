@@ -1,5 +1,18 @@
 # FitLife AI et Nutrition Vision
 
+## Décision de diffusion à 0 DH
+
+**Conserver la génération désactivée sur Vercel.** Ni la V3 ni le candidat V4 ne doivent servir de passerelle vers le Mac de démonstration. Ne configurer aucune clé distante et ne publier aucun tunnel, port ou proxy d’inférence. L’API renvoie `configured=false` quand aucun fournisseur n’est disponible. Les membres peuvent continuer à saisir manuellement des repas et des séances.
+
+| Possibilité | Confidentialité, coût et limites | Décision |
+| --- | --- | --- |
+| Ollama et Qwen3-VL sur le Mac | Utilise du matériel et de l’électricité locaux. Modèle contrôlé par Django et accessible sur la seule boucle locale. La [FAQ Ollama](https://docs.ollama.com/faq) documente `OLLAMA_NO_CLOUD=1`. | Démonstration privée sur données de test. Aucun accès Internet entrant. |
+| API hébergée gratuite | Les [conditions Gemini](https://ai.google.dev/gemini-api/terms) excluent les données sensibles, confidentielles ou personnelles des services gratuits concernés. Un quota offert ne suffit pas à valider le traitement de photos et de profils. | Exclue pour les membres. Aucun appel Google dans cette recette. |
+| Inférence sur le téléphone | [LiteRT-LM](https://github.com/google-ai-edge/LiteRT-LM) prend en charge des entrées visuelles et plusieurs plateformes. L’exécution sur appareil éviterait un serveur d’inférence facturé et permettrait de garder le contenu sur le téléphone. Elle exige un modèle mobile compatible, des tests de licence, mémoire, autonomie, langues, intégrité des téléchargements et absence de transmission par la télémétrie. | Piste à étudier ultérieurement. Aucune intégration dans V4, aucune compatibilité présumée avec le fichier Ollama actuel. |
+| Serveur privé administré | Nécessite du calcul disponible, une exploitation sécurisée, des limites par compte, un serveur de médiation authentifié, du suivi et un budget vérifiable. | Aucune infrastructure de ce type validée à 0 DH. |
+
+La configuration de démonstration et les essais historiques d’autres fournisseurs sont documentés ci-dessous. Ils ne constituent pas une autorisation d’activation.
+
 ## Activer le service
 
 L’IA est désactivée à l’installation. Les historiques, leur suppression et la confirmation d’une analyse existante restent disponibles quand le fournisseur est hors ligne. La validation historique du 22 décembre a utilisé trois requêtes Gemini sur un projet Free Tier confirmé sans facturation liée. Aucun achat, abonnement ou appel OpenAI réel.

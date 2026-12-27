@@ -2,6 +2,8 @@
 
 ## Préparer les essais V4
 
+La V3 reste installable avec les liens historiques. Pour V4, privilégier la [compilation locale et la matrice de recette](recette-mobile-v4.md) sur compte fictif. Le fichier APK de développement ARM64 et le binaire de simulateur iOS préparés localement ne sont pas des releases signées de distribution. Ne pas installer le binaire de simulateur sur un iPhone. Le circuit EAS ci-dessous reste soumis à autorisation et à vérification du quota.
+
 Pour le client avec Face ID, utiliser le [guide FitLife Dev](recette-mobile-v4.md). La variante de développement possède un identifiant indépendant. Les commandes ci-dessous décrivent le circuit de prévisualisation historique, distinct du client de développement.
 
 ### Prévisualisation interne
