@@ -1,3 +1,4 @@
+import { useLocale } from '../../i18n';
 import React, { useState } from 'react';
 import { View } from 'react-native';
 import { router } from 'expo-router';
@@ -12,6 +13,7 @@ import { authErrorMessage } from './authMessages';
 const blank = { username: '', email: '', first_name: '', last_name: '', password: '', password_confirm: '' };
 
 export default function RegisterScreen() {
+  const { t } = useLocale();
   const [form, setForm] = useState(blank);
   const [touched, setTouched] = useState({});
   const [issues, setIssues] = useState({});
@@ -41,7 +43,7 @@ export default function RegisterScreen() {
         setForm(blank);
         setSuccess(true);
       } catch (e) {
-        const fields = accountErrors(e);
+        const fields = accountErrors(e, t);
         setIssues(fields);
         setError(Object.keys(fields).length ? 'Vérifie les champs indiqués.' : authErrorMessage(e));
       }
@@ -50,20 +52,25 @@ export default function RegisterScreen() {
   if (success)
     return (
       <AccountPage>
-        <Celebration title="Compte créé !" />
+        <Celebration title={t('Compte créé !')} />
         <T color="muted" style={{ textAlign: 'center' }}>
-          Connecte-toi pour démarrer ton suivi.
+          {t('Connecte-toi pour démarrer ton suivi.')}
         </T>
-        <Button label="Se connecter" icon="arrow-forward" onPress={() => router.replace('/connexion')} />
+        <Button label={t('Se connecter')} icon="arrow-forward" onPress={() => router.replace('/connexion')} />
       </AccountPage>
     );
   return (
     <AccountPage back>
-      <PageIntro title="Créer mon compte" subtitle="Le prénom et le nom sont facultatifs." />
+      <PageIntro
+        icon="person-add"
+        accent="fitness"
+        title={t('Créer mon compte')}
+        subtitle={t('Le prénom et le nom sont facultatifs.')}
+      />
       <NameFields field={field} />
       <Field
         {...field('username')}
-        label="Nom d’utilisateur"
+        label={t('Nom d’utilisateur')}
         icon="at"
         autoComplete="username"
         maxLength={150}
@@ -72,19 +79,19 @@ export default function RegisterScreen() {
       <View style={{ gap: 7 }}>
         <Field
           {...field('password')}
-          label="Mot de passe"
+          label={t('Mot de passe')}
           secret
           autoComplete="new-password"
           icon="lock-closed-outline"
         />
         <ProgressBar value={meter / 4} color={['primary', 'error', 'energy', 'water', 'fitness'][meter]} />
         <T kind="small" color="muted">
-          {['8 caractères minimum', 'Très faible', 'Faible', 'Moyen', 'Fort'][meter]}
+          {[t('8 caractères minimum'), t('Très faible'), t('Faible'), t('Moyen'), t('Fort')][meter]}
         </T>
       </View>
       <Field
         {...field('password_confirm')}
-        label="Confirmer le mot de passe"
+        label={t('Confirmer le mot de passe')}
         secret
         autoComplete="new-password"
         icon="shield-checkmark-outline"
@@ -92,14 +99,19 @@ export default function RegisterScreen() {
       />
       <Feedback message={error} error />
       <Button
-        label="Créer mon compte"
+        label={t('Créer mon compte')}
         accent="fitness"
         icon="arrow-forward"
         busy={busy}
         disabled={webPreview}
         onPress={submit}
       />
-      <Button label="Se connecter" secondary disabled={busy} onPress={() => router.replace('/connexion')} />
+      <Button
+        label={t('Se connecter')}
+        secondary
+        disabled={busy}
+        onPress={() => router.replace('/connexion')}
+      />
     </AccountPage>
   );
 }

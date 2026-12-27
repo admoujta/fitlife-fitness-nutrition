@@ -5,6 +5,7 @@ export function uiError(error, fallback = 'Impossible de terminer cette opérati
     return 'Ta session a expiré. Reconnecte-toi.';
   if (error?.code === 'network_error') return 'Connexion indisponible. Vérifie le réseau puis réessaie.';
   if (error?.code === 'timeout') return 'Le serveur met trop de temps à répondre.';
+  if (error?.status === 429) return 'Trop de tentatives. Réessaie plus tard.';
   if (error?.status === 400) return 'Vérifie les valeurs saisies.';
   return fallback;
 }

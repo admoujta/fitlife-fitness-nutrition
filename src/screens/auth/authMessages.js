@@ -7,6 +7,7 @@ export function authErrorMessage(error, signingIn = false) {
   if (error?.code === 'server_error') return 'Le serveur FitLife rencontre une erreur. Réessaie.';
   if (error?.status === 400) return 'La demande de connexion a été refusée. Vérifie les informations saisies.';
   if (error?.status === 401 && signingIn) return 'Identifiant ou mot de passe incorrect.';
+  if (error?.status === 429) return 'Trop de tentatives. Réessaie plus tard.';
   if (error?.status === 403) return 'Accès refusé.';
   if (error?.status === 404) return 'Le service de connexion est introuvable. Vérifie l’adresse de l’API.';
   return 'Impossible de vérifier ta session. Réessaie.';

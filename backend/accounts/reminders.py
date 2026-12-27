@@ -1,3 +1,4 @@
+from drf_spectacular.utils import extend_schema
 from rest_framework import serializers
 from rest_framework.decorators import api_view, authentication_classes, permission_classes
 from rest_framework.permissions import IsAuthenticated
@@ -31,6 +32,7 @@ class ReminderSerializer(serializers.ModelSerializer):
         return result
 
 
+@extend_schema(request=ReminderSerializer, responses=ReminderSerializer(many=True))
 @api_view(["GET", "PUT"])
 @authentication_classes([JWTAuthentication])
 @permission_classes([IsAuthenticated])

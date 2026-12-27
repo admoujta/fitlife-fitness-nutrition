@@ -1,3 +1,4 @@
+import { useLocale } from '../../i18n';
 import React, { useEffect, useRef, useState } from 'react';
 import { Image, Linking, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -18,7 +19,7 @@ import {
 } from '../../components/ui';
 import { Touch, haptic } from '../../components/ui/motion';
 import FeaturePage from '../../components/ui/FeaturePage';
-import { number, todayUTC } from '../../constants/format';
+import { todayUTC } from '../../constants/format';
 import { useMutation, uiError } from '../../hooks/useMutation';
 import { getScans, scanProduct } from '../../services/scanService';
 import { createMealEntry, setFoodFavorite } from '../../services/nutritionService';
@@ -29,6 +30,7 @@ import { validBarcode, labelValues, nutrients, portionAmount } from './productVa
 import { MEALS } from './meals';
 
 function LabelEditor({ initial, onSubmit, cancel, busy, error }) {
+  const { t } = useLocale();
   const [fields, setFields] = useState(initial);
   function field(key) {
     return {
@@ -40,16 +42,24 @@ function LabelEditor({ initial, onSubmit, cancel, busy, error }) {
   const values = labelValues(fields);
   return (
     <Card>
-      <T kind="section">Recopier l’étiquette</T>
-      <T color="muted">Valeurs pour 100 g. Indique un zéro uniquement s’il est inscrit sur le produit.</T>
-      <Input label="Nom du produit" {...field('name')} maxLength={120} />
-      <Input label="Marque (facultatif)" {...field('brand')} maxLength={120} />
+      <T kind="section">{t('Recopier l’étiquette')}</T>
+      <T color="muted">
+        {t('Valeurs pour 100 g. Indique un zéro uniquement s’il est inscrit sur le produit.')}
+      </T>
+      <Input label={t('Nom du produit')} {...field('name')} maxLength={120} />
+      <Input label={t('Marque (facultatif)')} {...field('brand')} maxLength={120} />
       <View style={[row, { flexWrap: 'wrap', alignItems: 'flex-end' }]}>
         {Object.entries(nutrients).map(([key, label], index) => (
           <Input
             key={key}
             style={{ width: '47%', flexGrow: 1 }}
-            label={label + (key === 'calories' ? ' (kcal)' : ' (g)') + (index > 3 ? ' · facultatif' : '')}
+            label={
+              t(label) +
+              ' (' +
+              t(key === 'calories' ? 'kcal' : 'g') +
+              ')' +
+              (index > 3 ? t(' · facultatif') : '')
+            }
             keyboardType="decimal-pad"
             {...field(key)}
           />
@@ -57,17 +67,18 @@ function LabelEditor({ initial, onSubmit, cancel, busy, error }) {
       </View>
       {!values && (
         <T kind="small" color="muted">
-          Nom, calories, protéines, glucides et lipides requis. Deux décimales maximum.
+          {t('Nom, calories, protéines, glucides et lipides requis. Deux décimales maximum.')}
         </T>
       )}
       <Feedback error message={error} />
-      <Button label="Valider la fiche" busy={busy} disabled={!values} onPress={() => onSubmit(values)} />
-      <Button secondary label="Annuler" disabled={busy} onPress={cancel} />
+      <Button label={t('Valider la fiche')} busy={busy} disabled={!values} onPress={() => onSubmit(values)} />
+      <Button secondary label={t('Annuler')} disabled={busy} onPress={cancel} />
     </Card>
   );
 }
 
 function Product({ product, change, edit, reset, day }) {
+  const { t, number, dayLabel, rtl } = useLocale();
   const { theme, reducedMotion } = useFitTheme();
   const [quantity, setQuantity] = useState('100');
   const [meal, setMeal] = useState('lunch');
@@ -109,7 +120,7 @@ function Product({ product, change, edit, reset, day }) {
             <Icon name="nutrition" color="energy" size={36} />
           )}
           <View style={{ flex: 1, gap: 4 }}>
-            <T kind="section">{product.name || 'Produit sans nom'}</T>
+            <T kind="section">{product.name || t('Produit sans nom')}</T>
             {!!product.brand && (
               <T kind="small" color="muted">
                 {product.brand}
@@ -121,7 +132,7 @@ function Product({ product, change, edit, reset, day }) {
           </View>
           {!!product.food && (
             <IconButton
-              label={product.favorite ? 'Retirer des favoris' : 'Ajouter aux favoris'}
+              label={product.favorite ? t('Retirer des favoris') : t('Ajouter aux favoris')}
               icon={product.favorite ? 'heart' : 'heart-outline'}
               color="goals"
               disabled={busy}
@@ -130,10 +141,10 @@ function Product({ product, change, edit, reset, day }) {
           )}
         </View>
         <View style={[row, { justifyContent: 'space-between', flexWrap: 'wrap' }]}>
-          <T kind="label">Nutri-Score · {product.nutriscore ?? 'Inconnu'}</T>
+          <T kind="label">Nutri-Score · {product.nutriscore ?? t('Inconnu')}</T>
           {product.source !== 'manual' ? (
             <Touch
-              accessibilityLabel="Voir sur Open Food Facts"
+              accessibilityLabel={t('Voir sur Open Food Facts')}
               onPress={() =>
                 run(() => Linking.openURL('https://world.openfoodfacts.org/product/' + product.barcode))
               }
@@ -144,66 +155,71 @@ function Product({ product, change, edit, reset, day }) {
             </Touch>
           ) : (
             <T kind="small" color="muted">
-              Saisie personnelle
+              {t('Saisie personnelle')}
             </T>
           )}
         </View>
         {product.source !== 'manual' && (
           <T kind="small" color="muted">
-            © Contributeurs Open Food Facts · ODbL · Images CC BY-SA
-            {product.source === 'off+manual' ? ' · Fiche complétée manuellement' : ''}
+            {t('© Contributeurs Open Food Facts · ODbL · Images CC BY-SA')}
+            {product.source === 'off+manual' ? t(' · Fiche complétée manuellement') : ''}
           </T>
         )}
       </Card>
       <Card>
         <Input
-          label="Quantité (g)"
+          label={t('Quantité (g)')}
           value={quantity}
           onChangeText={setQuantity}
           keyboardType="decimal-pad"
           editable={!busy}
         />
         <Chips
-          values={[50, 100, 150, 200].map((g) => ({ value: String(g), label: g + ' g' }))}
+          values={[50, 100, 150, 200].map((g) => ({ value: String(g), label: number(g) + ' ' + t('g') }))}
           value={quantity}
           onChange={setQuantity}
         />
-        {!portion && <Feedback error message="Entre 0,01 et 100 000 g, avec deux décimales maximum." />}
+        {!portion && <Feedback error message={t('Entre 0,01 et 100 000 g, avec deux décimales maximum.')} />}
         <View style={row}>
           <T style={{ flex: 1 }} kind="label" color="muted">
-            Nutriments
+            {t('Nutriments')}
           </T>
           <T kind="label" color="muted">
-            100 g
+            {t('100 g')}
           </T>
-          <T kind="label" color="primary" style={{ width: 82, textAlign: 'right' }}>
-            Portion
+          <T kind="label" color="primary" style={{ width: 82, textAlign: rtl ? 'left' : 'right' }}>
+            {t('Portion')}
           </T>
         </View>
         {Object.entries(nutrients).map(([key, label]) => (
           <View key={key} style={row}>
             <T kind="label" style={{ flex: 1 }}>
-              {label} {key === 'calories' ? '(kcal)' : '(g)'}
+              {t(label)} ({t(key === 'calories' ? 'kcal' : 'g')})
             </T>
             <T kind="label" color="muted">
               {number(product[key], 2)}
             </T>
-            <T kind="label" color="primary" style={{ width: 82, textAlign: 'right' }}>
+            <T kind="label" color="primary" style={{ width: 82, textAlign: rtl ? 'left' : 'right' }}>
               {number(portionAmount(product[key], portion), 2)}
             </T>
           </View>
         ))}
         <T kind="small" color="muted">
-          Le tiret indique une valeur inconnue. Vérifie les données sur l’emballage.
+          {t('Le tiret indique une valeur inconnue. Vérifie les données sur l’emballage.')}
         </T>
       </Card>
       <Feedback message={error} error />
       {product.food ? (
         <Card>
-          <SectionHeader title="Repas" detail={day} />
-          <Chips values={MEALS} value={meal} onChange={setMeal} accent="energy" />
+          <SectionHeader title={t('Repas')} detail={dayLabel(day)} />
+          <Chips
+            values={MEALS.map((item) => ({ ...item, label: t(item.label) }))}
+            value={meal}
+            onChange={setMeal}
+            accent="energy"
+          />
           <Button
-            label="Ajouter au journal"
+            label={t('Ajouter au journal')}
             icon="add"
             accent="fitness"
             disabled={!portion}
@@ -214,17 +230,18 @@ function Product({ product, change, edit, reset, day }) {
       ) : (
         <Card>
           <T color="muted">
-            Complète les valeurs manquantes pour pouvoir ajouter ce produit au journal et aux favoris.
+            {t('Complète les valeurs manquantes pour pouvoir ajouter ce produit au journal et aux favoris.')}
           </T>
-          <Button label="Compléter la fiche" onPress={edit} />
+          <Button label={t('Compléter la fiche')} onPress={edit} />
         </Card>
       )}
-      <Button label="Scanner un autre produit" icon="scan" secondary disabled={busy} onPress={reset} />
+      <Button label={t('Scanner un autre produit')} icon="scan" secondary disabled={busy} onPress={reset} />
     </>
   );
 }
 
 export default function ScannerScreen() {
+  const { t } = useLocale();
   const { day: requested } = useLocalSearchParams();
   const day =
     typeof requested === 'string' && isJournalDate(requested) && requested <= todayUTC()
@@ -292,7 +309,7 @@ export default function ScannerScreen() {
   }
   return (
     <FeaturePage
-      title={manual ? 'Étiquette' : selected ? 'Mon produit' : 'Scanner'}
+      title={manual ? t('Étiquette') : selected ? t('Mon produit') : t('Scanner')}
       back="/nutrition"
       scrollRef={scroll}
     >
@@ -324,16 +341,16 @@ export default function ScannerScreen() {
           {busy ? (
             <>
               <Skeleton height={246} />
-              <T accessibilityLiveRegion="polite">Recherche du produit…</T>
+              <T accessibilityLiveRegion="polite">{t('Recherche du produit…')}</T>
             </>
           ) : (
             <CameraPanel onScan={lookup} />
           )}
           <Card>
             <Input
-              label="Code-barres"
+              label={t('Code-barres')}
               keyboardType="number-pad"
-              placeholder="8, 12, 13 ou 14 chiffres"
+              placeholder={t('8, 12, 13 ou 14 chiffres')}
               value={code}
               onChangeText={(value) => {
                 setCode(value.replace(/\s/g, ''));
@@ -344,7 +361,7 @@ export default function ScannerScreen() {
             />
             <Feedback error message={error} />
             <Button
-              label="Rechercher le produit"
+              label={t('Rechercher le produit')}
               icon="search"
               secondary
               busy={busy}
@@ -352,7 +369,7 @@ export default function ScannerScreen() {
             />
             {validBarcode(code) && (
               <Button
-                label="Saisir l’étiquette"
+                label={t('Saisir l’étiquette')}
                 icon="pencil-outline"
                 secondary
                 disabled={busy}
@@ -364,16 +381,16 @@ export default function ScannerScreen() {
               />
             )}
             <T kind="small" color="muted">
-              Recherche via Open Food Facts. Seul le code est envoyé, aucune photo.
+              {t('Recherche via Open Food Facts. Seul le code est envoyé, aucune photo.')}
             </T>
           </Card>
-          <SectionHeader title="Derniers scans" />
+          <SectionHeader title={t('Derniers scans')} />
           {history.loading ? (
             <Skeleton />
           ) : history.error ? (
-            <ErrorState message="Historique indisponible." retry={history.refresh} />
+            <ErrorState message={t('Historique indisponible.')} retry={history.refresh} />
           ) : !history.data.length ? (
-            <T color="muted">Tes produits scannés apparaîtront ici.</T>
+            <T color="muted">{t('Tes produits scannés apparaîtront ici.')}</T>
           ) : (
             <Card>
               {history.data.slice(0, limit).map((item) => (
@@ -382,14 +399,14 @@ export default function ScannerScreen() {
                   key={item.barcode}
                   onPress={() => display(item)}
                   disabled={busy}
-                  accessibilityLabel={'Ouvrir ' + (item.name || item.barcode)}
+                  accessibilityLabel={t('Ouvrir ') + (item.name || item.barcode)}
                 >
                   <Icon
                     name={item.favorite ? 'heart' : 'barcode-outline'}
                     color={item.favorite ? 'goals' : 'primary'}
                   />
                   <View style={{ flex: 1 }}>
-                    <T kind="label">{item.name || 'Produit sans nom'}</T>
+                    <T kind="label">{item.name || t('Produit sans nom')}</T>
                     <T kind="small" color="muted">
                       {item.barcode}
                     </T>
@@ -398,7 +415,7 @@ export default function ScannerScreen() {
                 </Touch>
               ))}
               {limit < history.data.length && (
-                <Button secondary label="Voir plus" onPress={() => expand(limit + 10)} />
+                <Button secondary label={t('Voir plus')} onPress={() => expand(limit + 10)} />
               )}
             </Card>
           )}
