@@ -1,29 +1,39 @@
 import React from 'react';
 import { View } from 'react-native';
 import { T, IconButton, row } from '../ui';
-import { number } from '../../constants/format';
+import { useLocale } from '../../i18n';
 
 export default function MealEntryCard({ entry, onEdit, onDelete, disabled }) {
+  const { t, number, foodLabel } = useLocale();
   return (
     <View style={{ ...row, paddingVertical: 6 }}>
       <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
-        <T kind="label">{entry.food_name_fr || entry.food_name}</T>
+        <T kind="label">{foodLabel(entry)}</T>
+        {entry.source_reference?.startsWith('ai:') && (
+          <T kind="small" color="energy">
+            {t('Estimation IA')}
+          </T>
+        )}
         <T kind="small" color="muted">
-          {number(entry.quantity_grams, 2)} g · {number(entry.calories, 1)} kcal
+          {number(entry.quantity_grams, 2)} {t('g')} · {number(entry.calories, 1)} {t('kcal')}
         </T>
         <T kind="small" color="muted">
-          P {number(entry.protein)} · G {number(entry.carbs)} · L {number(entry.fat)} g
+          {t('P {p} · G {c} · L {f} g', {
+            p: number(entry.protein),
+            c: number(entry.carbs),
+            f: number(entry.fat),
+          })}
         </T>
       </View>
       <IconButton
         icon="pencil-outline"
-        label={`Modifier ${entry.food_name_fr || entry.food_name}`}
+        label={t('Modifier {food}', { food: foodLabel(entry) })}
         onPress={() => onEdit(entry)}
         disabled={disabled}
       />
       <IconButton
         icon="trash-outline"
-        label={`Supprimer ${entry.food_name_fr || entry.food_name}`}
+        label={t('Supprimer {food}', { food: foodLabel(entry) })}
         onPress={() => onDelete(entry)}
         disabled={disabled}
         color="error"

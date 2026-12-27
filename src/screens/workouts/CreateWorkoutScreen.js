@@ -30,11 +30,12 @@ import {
   row,
 } from '../../components/ui';
 import { useConfirm } from '../../components/ui/Confirm';
-import { number } from '../../constants/format';
+import { useLocale } from '../../i18n';
 import { useMutation, uiError } from '../../hooks/useMutation';
 import { clockLabel, elapsedSeconds, exerciseName, setName, workoutMetrics } from './workoutValues';
 
 export default function CreateWorkoutScreen() {
+  const { t, number } = useLocale();
   const navigation = useNavigation();
   const params = useLocalSearchParams();
   const confirmAction = useConfirm();
@@ -164,9 +165,9 @@ export default function CreateWorkoutScreen() {
 
   function remove(set) {
     confirmAction(
-      'Supprimer la série ?',
-      'La série sera retirée de la séance.',
-      'Supprimer',
+      t('Supprimer la série ?'),
+      t('La série sera retirée de la séance.'),
+      t('Supprimer'),
       () =>
         run(async () => {
           await deleteWorkoutSet(set.id);
@@ -179,9 +180,9 @@ export default function CreateWorkoutScreen() {
 
   function finish() {
     confirmAction(
-      'Terminer la séance ?',
-      'Tu pourras consulter le résumé de tes exercices.',
-      'Terminer',
+      t('Terminer la séance ?'),
+      t('Tu pourras consulter le résumé de tes exercices.'),
+      t('Terminer'),
       () =>
         run(async () => {
           await finishWorkoutSession(session.id);
@@ -210,9 +211,9 @@ export default function CreateWorkoutScreen() {
     return (
       <Screen compact>
         <Card>
-          <T kind="title">Séance terminée</T>
+          <T kind="title">{t('Séance terminée')}</T>
           <Button
-            label="Voir le résumé"
+            label={t('Voir le résumé')}
             onPress={() => navigation.replace('detail', { sessionId: session.id })}
           />
         </Card>
@@ -221,27 +222,27 @@ export default function CreateWorkoutScreen() {
   if (!session)
     return (
       <Screen compact>
-        <PageIntro title="Nouvelle séance" subtitle="Prépare ton entraînement." />
+        <PageIntro title={t('Nouvelle séance')} subtitle={t('Prépare ton entraînement.')} />
         <Card>
           <Input
-            label="Titre de la séance"
+            label={t('Titre de la séance')}
             value={title}
             onChangeText={setTitle}
-            placeholder="Ex. Haut du corps"
+            placeholder={t('Ex. Haut du corps')}
             editable={!busy}
           />
           <Input
-            label="Notes (facultatives)"
+            label={t('Notes (facultatives)')}
             value={notes}
             onChangeText={setNotes}
             multiline
             editable={!busy}
           />
           <Feedback message={error} error />
-          {exercise && <T color="fitness">{exerciseName(exercise)}</T>}
+          {exercise && <T color="fitness">{t(exerciseName(exercise))}</T>}
           <Button
             accent="fitness"
-            label="Démarrer la séance"
+            label={t('Démarrer la séance')}
             icon="play-outline"
             busy={busy}
             onPress={start}
@@ -259,23 +260,22 @@ export default function CreateWorkoutScreen() {
   }
   return (
     <Screen compact>
-      <PageIntro title={session.title} subtitle="Séance en cours" />
+      <PageIntro title={session.title} subtitle={t('Séance en cours')} />
+      {!!session.notes && <Card><T selectable>{session.notes}</T></Card>}
       <Card>
         <View style={{ alignItems: 'center' }}>
-          <T kind="eyebrow" color="fitness">
-            Temps de séance
-          </T>
+          <T kind="eyebrow" color="fitness">{t('Temps de séance')}</T>
           <T kind="display" style={{ fontVariant: ['tabular-nums'] }}>
             {clockLabel(elapsedSeconds(session.started_at, now))}
           </T>
         </View>
         <View style={row}>
-          <Metric label="Séries" value={metrics.setCount} />
-          <Metric label="Exercices" value={metrics.exerciseCount} />
+          <Metric label={t('Séries')} value={metrics.setCount} />
+          <Metric label={t('Exercices')} value={metrics.exerciseCount} />
         </View>
       </Card>
       <Card>
-        <SectionHeader title="Récupération" detail="Minuteur entre les séries" />
+        <SectionHeader title={t('Récupération')} detail={t('Minuteur entre les séries')} />
         <View style={row}>
           <CircularProgress
             key={recoveryUntil}
@@ -288,13 +288,11 @@ export default function CreateWorkoutScreen() {
           </CircularProgress>
           <View style={{ flex: 1, gap: 5 }}>
             {recovery === 0 && (
-              <T color="success" kind="label">
-                Prêt pour la prochaine série
-              </T>
+              <T color="success" kind="label">{t('Prêt pour la prochaine série')}</T>
             )}
             <Chips
               accent="fitness"
-              values={[30, 60, 90, 120].map((value) => ({ value, label: `${value} s` }))}
+              values={[30, 60, 90, 120].map((value) => ({ value, label: number(value) + ' ' + t('s') }))}
               value={recoveryLength}
               onChange={(value) => {
                 setRecoveryLength(value);
@@ -305,7 +303,7 @@ export default function CreateWorkoutScreen() {
         </View>
         <View style={row}>
           <Button
-            label="Démarrer"
+            label={t('Démarrer')}
             accent="fitness"
             secondary
             onPress={() => {
@@ -315,7 +313,7 @@ export default function CreateWorkoutScreen() {
             style={{ flex: 1 }}
           />
           <Button
-            label="Arrêter"
+            label={t('Arrêter')}
             secondary
             disabled={recoveryUntil == null}
             onPress={() => setRecoveryUntil(null)}
@@ -324,9 +322,9 @@ export default function CreateWorkoutScreen() {
         </View>
       </Card>
       <Card>
-        <SectionHeader title={editing ? 'Modifier une série' : 'Nouvelle série'} />
+        <SectionHeader title={t(editing ? 'Modifier une série' : 'Nouvelle série')} />
         <Button
-          label={exercise ? exerciseName(exercise) : 'Choisir un exercice'}
+          label={exercise ? t(exerciseName(exercise)) : t('Choisir un exercice')}
           secondary
           icon="add-outline"
           disabled={busy}
@@ -336,14 +334,14 @@ export default function CreateWorkoutScreen() {
           <>
             <Columns>
               <Input
-                label="Répétitions"
+                label={t('Répétitions')}
                 value={reps}
                 onChangeText={setReps}
                 keyboardType="number-pad"
                 editable={!busy}
               />
               <Input
-                label="Poids (kg)"
+                label={t('Poids (kg)')}
                 value={weight}
                 onChangeText={setWeight}
                 keyboardType="decimal-pad"
@@ -351,63 +349,63 @@ export default function CreateWorkoutScreen() {
               />
             </Columns>
             <Input
-              label="Durée (secondes)"
+              label={t('Durée (secondes)')}
               value={duration}
               onChangeText={setDuration}
               keyboardType="number-pad"
               editable={!busy}
-              placeholder="Facultative si répétitions"
+              placeholder={t('Facultative si répétitions')}
             />
             <Button
               accent="fitness"
-              label={editing ? 'Enregistrer la série' : 'Ajouter la série'}
+              label={t(editing ? 'Enregistrer la série' : 'Ajouter la série')}
               icon="checkmark-outline"
               onPress={saveSet}
               busy={busy}
             />
             {editing && (
-              <Button label="Annuler la modification" secondary onPress={clearFields} disabled={busy} />
+              <Button label={t('Annuler la modification')} secondary onPress={clearFields} disabled={busy} />
             )}
           </>
         )}
         <Feedback message={error} error />
       </Card>
-      <SectionHeader title="Exercices enregistrés" />
+      <SectionHeader title={t('Exercices enregistrés')} />
       {grouped.size === 0 && (
         <Card>
           <EmptyState
             icon="barbell-outline"
-            title="Aucune série"
-            message="Choisis un exercice pour commencer."
+            title={t('Aucune série')}
+            message={t('Choisis un exercice pour commencer.')}
           />
         </Card>
       )}
       {[...grouped.entries()].map(([id, sets]) => (
         <Card key={id}>
           <SectionHeader
-            title={setName(sets[0])}
-            detail={`${sets.length} série${sets.length > 1 ? 's' : ''}`}
+            title={t(setName(sets[0]))}
+            detail={t('Séries') + ' · ' + number(sets.length)}
           />
           {sets.map((set) => (
             <View key={set.id} style={row}>
               <View style={{ flex: 1, gap: 4 }}>
                 <T kind="label" color="success">
-                  ✓ Série {set.set_number}
+                  ✓ {t('Série')} {number(set.set_number)}
                 </T>
                 <T color="muted" kind="small">
-                  {set.reps != null ? `${set.reps} répétitions` : `${set.duration_seconds} s`}
-                  {set.weight_kg != null ? ` · ${number(set.weight_kg, 2)} kg` : ''}
+                  {set.reps != null ? number(set.reps) + ' ' + t('répétitions') : number(set.duration_seconds) + ' ' + t('s')}
+                  {set.weight_kg != null ? ` · ${number(set.weight_kg, 2)} ${t('kg')}` : ''}
                 </T>
               </View>
               <IconButton
                 icon="pencil-outline"
-                label={`Modifier la série ${set.set_number}`}
+                label={t('Modifier la série') + ' ' + number(set.set_number)}
                 onPress={() => edit(set)}
                 disabled={busy}
               />
               <IconButton
                 icon="trash-outline"
-                label={`Supprimer la série ${set.set_number}`}
+                label={t('Supprimer la série') + ' ' + number(set.set_number)}
                 color="error"
                 onPress={() => remove(set)}
                 disabled={busy}
@@ -418,7 +416,7 @@ export default function CreateWorkoutScreen() {
       ))}
       <Button
         accent="fitness"
-        label="Terminer la séance"
+        label={t('Terminer la séance')}
         icon="checkmark-circle-outline"
         onPress={finish}
         busy={busy}

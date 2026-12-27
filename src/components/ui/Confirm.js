@@ -1,8 +1,10 @@
+import { useLocale } from '../../i18n';
 import React, { createContext, useContext, useState } from 'react';
 import { Button, Sheet, T } from './index';
 
 const ConfirmContext = createContext(null);
 export function ConfirmProvider({ children }) {
+  const { t } = useLocale();
   const [prompt, ask] = useState(null);
   const close = () => ask(null);
   return (
@@ -24,7 +26,7 @@ export function ConfirmProvider({ children }) {
                 prompt.action();
               }}
             />
-            <Button label="Annuler" secondary onPress={close} />
+            <Button label={t('Annuler')} secondary onPress={close} />
           </>
         )}
       </Sheet>

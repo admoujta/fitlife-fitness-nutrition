@@ -1,7 +1,9 @@
+from drf_spectacular.utils import extend_schema_view, extend_schema
+from core.schema import record, OpenApiParameter
 from datetime import datetime, time, timedelta, timezone as datetime_timezone
 
 from django.db import transaction
-from django.db.models import Count, DurationField, ExpressionWrapper, F, Max, Sum
+from django.db.models import Count, DurationField, Exists, ExpressionWrapper, F, Max, OuterRef, Sum
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework import filters, generics, permissions, status
@@ -11,7 +13,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework_simplejwt.authentication import JWTAuthentication
 
-from .models import Exercise, WorkoutSession, WorkoutSet
+from .models import Exercise, ExerciseFavorite, ExerciseGuide, WorkoutSession, WorkoutSet
 from .serializers import ExerciseSerializer, WorkoutSessionSerializer, WorkoutSetSerializer
 
 
@@ -24,9 +26,18 @@ class WorkoutAPIViewMixin:
     permission_classes = [permissions.IsAuthenticated]
 
 
-class ExerciseListView(WorkoutAPIViewMixin, generics.ListAPIView):
+class ExerciseMixin(WorkoutAPIViewMixin):
     serializer_class = ExerciseSerializer
-    queryset = Exercise.objects.all()
+
+    def get_queryset(self):
+        favorites = ExerciseFavorite.objects.filter(user=self.request.user, exercise_id=OuterRef("pk"))
+        return Exercise.objects.select_related("guide").annotate(is_favorite=Exists(favorites))
+
+
+@extend_schema_view(
+    get=extend_schema(parameters=[OpenApiParameter(k) for k in ("muscle_group", "equipment", "difficulty")]),
+)
+class ExerciseListView(ExerciseMixin, generics.ListAPIView):
     filter_backends = [filters.SearchFilter]
     search_fields = ["name", "display_name_fr"]
 
@@ -34,6 +45,11 @@ class ExerciseListView(WorkoutAPIViewMixin, generics.ListAPIView):
         queryset = super().get_queryset()
         muscle_group = self.request.query_params.get("muscle_group", "").strip()
         equipment = self.request.query_params.get("equipment", "").strip()
+        difficulty = self.request.query_params.get("difficulty", "").strip()
+        if difficulty:
+            if difficulty not in ExerciseGuide.Level.values:
+                raise ValidationError({"difficulty": "Use beginner, intermediate or advanced."})
+            queryset = queryset.filter(guide__difficulty=difficulty)
         if muscle_group == "Arms":
             queryset = queryset.filter(muscle_group__in=["Biceps", "Triceps", "Arms"])
         elif muscle_group:
@@ -43,11 +59,31 @@ class ExerciseListView(WorkoutAPIViewMixin, generics.ListAPIView):
         return queryset
 
 
-class ExerciseDetailView(WorkoutAPIViewMixin, generics.RetrieveAPIView):
-    queryset = Exercise.objects.all()
-    serializer_class = ExerciseSerializer
+class ExerciseDetailView(ExerciseMixin, generics.RetrieveAPIView):
+    pass
 
 
+@extend_schema_view(
+    put=extend_schema(request={"application/json": record()}, responses={200: record(is_favorite="boolean")}),
+    delete=extend_schema(responses={204: None}),
+)
+class ExerciseFavoriteView(WorkoutAPIViewMixin, APIView):
+    def put(self, request, pk):
+        if request.data != {}:
+            raise ValidationError("No fields expected.")
+        exercise = get_object_or_404(Exercise, pk=pk)
+        ExerciseFavorite.objects.get_or_create(user=request.user, exercise=exercise)
+        return Response({"is_favorite": True})
+
+    def delete(self, request, pk):
+        exercise = get_object_or_404(Exercise, pk=pk)
+        ExerciseFavorite.objects.filter(user=request.user, exercise=exercise).delete()
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+@extend_schema_view(
+    get=extend_schema(responses={200: {"type": "array", "items": {"type": "object"}}}),
+)
 class ExerciseHistoryView(WorkoutAPIViewMixin, APIView):
     def get(self, request, pk):
         get_object_or_404(Exercise, pk=pk)
@@ -57,12 +93,16 @@ class ExerciseHistoryView(WorkoutAPIViewMixin, APIView):
         ).order_by().values(
             "workout_session_id", "workout_session__title", "workout_session__ended_at",
         ).annotate(
-            sets=Count("id"), total_reps=Sum("reps"), max_weight_kg=Max("weight_kg"),
+            sets=Count("id"), total_reps=Sum("reps"), total_duration_seconds=Sum("duration_seconds"),
+            max_weight_kg=Max("weight_kg"),
             volume_kg=Sum(F("weight_kg") * F("reps")),
         ).order_by("-workout_session__ended_at", "-workout_session_id")[:30]
         return Response(list(rows))
 
 
+@extend_schema_view(
+    get=extend_schema(parameters=[OpenApiParameter("status", enum=WorkoutSession.Status.values)]),
+)
 class SessionListCreateView(WorkoutAPIViewMixin, generics.ListCreateAPIView):
     serializer_class = WorkoutSessionSerializer
     pagination_class = WorkoutPagination
@@ -155,6 +195,9 @@ class WorkoutSetDetailView(WorkoutAPIViewMixin, generics.RetrieveUpdateDestroyAP
         super().perform_destroy(instance)
 
 
+@extend_schema_view(
+    get=extend_schema(parameters=[OpenApiParameter("period", enum=["week"])], responses={200: record(period="string", completed_sessions="integer", total_duration_minutes="integer", last_session="object")}),
+)
 class WorkoutSummaryView(WorkoutAPIViewMixin, APIView):
     def get(self, request):
         period = request.query_params.get("period", "week")

@@ -1,0 +1,3271 @@
+openapi: 3.0.3
+info:
+  title: FitLife API
+  version: 4.0.0
+  description: JWT Bearer. 400 validation, 401 session, 404 ressource inaccessible,
+    429 limite. Les opérations d’écriture modifient la base active. Utiliser un compte
+    de test.
+paths:
+  /api/ai/conversations/:
+    get:
+      operationId: ai_conversations_list
+      tags:
+      - ai
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Conversation'
+          description: ''
+    post:
+      operationId: ai_conversations_create
+      tags:
+      - ai
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConversationInputRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Conversation'
+          description: ''
+  /api/ai/conversations/{id}/:
+    delete:
+      operationId: ai_conversations_destroy
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - ai
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/ai/conversations/{id}/messages/:
+    get:
+      operationId: ai_conversations_messages_list
+      parameters:
+      - in: query
+        name: before
+        schema:
+          type: integer
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - ai
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Message'
+          description: ''
+    post:
+      operationId: ai_conversations_messages_create
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - ai
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CoachInputRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Message'
+          description: ''
+        '202':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/ai/jobs/{request_id}/:
+    get:
+      operationId: ai_jobs_retrieve
+      parameters:
+      - in: path
+        name: request_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - ai
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '202':
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  state:
+                    enum:
+                    - queued
+                    - running
+                    type: string
+                  request_id:
+                    type: string
+                    format: uuid
+          description: ''
+        '200':
+          content:
+            application/json:
+              schema:
+                oneOf:
+                - type: array
+                  items:
+                    $ref: '#/components/schemas/Message'
+                - $ref: '#/components/schemas/Analysis'
+                - type: object
+                  required:
+                  - state
+                  - error
+                  - request_id
+                  properties:
+                    state:
+                      type: string
+                      enum:
+                      - failed
+                    error:
+                      type: integer
+                    request_id:
+                      type: string
+                      format: uuid
+          description: ''
+  /api/ai/programs/:
+    get:
+      operationId: ai_programs_list
+      tags:
+      - ai
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Program'
+          description: ''
+    post:
+      operationId: ai_programs_create
+      tags:
+      - ai
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ScheduleInputRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Program'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/ai/programs/{id}/:
+    delete:
+      operationId: ai_programs_destroy
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - ai
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/ai/sessions/{id}/start/:
+    post:
+      operationId: ai_sessions_start_create
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - ai
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConfirmStartRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: integer
+                  status:
+                    type: string
+          description: ''
+        '201':
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: integer
+                  status:
+                    type: string
+          description: ''
+  /api/ai/status/:
+    get:
+      operationId: ai_status_retrieve
+      tags:
+      - ai
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  configured:
+                    type: boolean
+                  provider:
+                    type: string
+                  demo:
+                    type: boolean
+                  google_paid:
+                    type: boolean
+                  local_inference:
+                    type: boolean
+                  private_mac:
+                    type: boolean
+                  remaining:
+                    type: integer
+          description: ''
+  /api/ai/vision/:
+    get:
+      operationId: ai_vision_list
+      parameters:
+      - in: query
+        name: before
+        schema:
+          type: integer
+      tags:
+      - ai
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Analysis'
+          description: ''
+    post:
+      operationId: ai_vision_create
+      tags:
+      - ai
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VisionInputRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Analysis'
+          description: ''
+        '202':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/ai/vision/{id}/:
+    delete:
+      operationId: ai_vision_destroy
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - ai
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/ai/vision/{id}/confirm/:
+    post:
+      operationId: ai_vision_confirm_create
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - ai
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConfirmationRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Analysis'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/ai/vision/sample/:
+    get:
+      operationId: ai_vision_sample_retrieve
+      tags:
+      - ai
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  image:
+                    type: string
+          description: ''
+  /api/auth/logout/:
+    post:
+      operationId: auth_logout_create
+      tags:
+      - auth
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                refresh:
+                  type: string
+      security:
+      - {}
+      responses:
+        '204':
+          description: No response body
+  /api/auth/me/:
+    get:
+      operationId: auth_me_retrieve
+      tags:
+      - auth
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: integer
+                  username:
+                    type: string
+                  email:
+                    type: string
+          description: ''
+  /api/auth/register/:
+    post:
+      operationId: auth_register_create
+      tags:
+      - auth
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/RegisterRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/RegisterRequest'
+        required: true
+      security:
+      - {}
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: integer
+                  username:
+                    type: string
+                  email:
+                    type: string
+                  first_name:
+                    type: string
+                  last_name:
+                    type: string
+          description: ''
+  /api/auth/token/:
+    post:
+      operationId: auth_token_create
+      description: |-
+        Takes a set of user credentials and returns an access and refresh JSON web
+        token pair to prove the authentication of those credentials.
+      tags:
+      - auth
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CredentialsRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/CredentialsRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/CredentialsRequest'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  access:
+                    type: string
+                  refresh:
+                    type: string
+          description: ''
+  /api/auth/token/refresh/:
+    post:
+      operationId: auth_token_refresh_create
+      description: |-
+        Takes a refresh type JSON web token and returns an access type JSON web
+        token if the refresh token is valid.
+      tags:
+      - auth
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                refresh:
+                  type: string
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  access:
+                    type: string
+          description: ''
+  /api/health/:
+    get:
+      operationId: health_retrieve
+      tags:
+      - health
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                  application:
+                    type: string
+                  service:
+                    type: string
+                  message:
+                    type: string
+          description: ''
+  /api/nutrition/entries/:
+    get:
+      operationId: nutrition_entries_list
+      parameters:
+      - in: query
+        name: date
+        schema:
+          type: string
+          format: date
+      tags:
+      - nutrition
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/MealEntry'
+          description: ''
+    post:
+      operationId: nutrition_entries_create
+      tags:
+      - nutrition
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MealEntryRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/MealEntryRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/MealEntryRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MealEntry'
+          description: ''
+  /api/nutrition/entries/{id}/:
+    get:
+      operationId: nutrition_entries_retrieve
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - nutrition
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MealEntry'
+          description: ''
+    put:
+      operationId: nutrition_entries_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - nutrition
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MealEntryRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/MealEntryRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/MealEntryRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MealEntry'
+          description: ''
+    patch:
+      operationId: nutrition_entries_partial_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - nutrition
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedMealEntryRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedMealEntryRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedMealEntryRequest'
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MealEntry'
+          description: ''
+    delete:
+      operationId: nutrition_entries_destroy
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - nutrition
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/nutrition/foods/:
+    get:
+      operationId: nutrition_foods_list
+      parameters:
+      - in: query
+        name: search
+        schema:
+          type: string
+      tags:
+      - nutrition
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Food'
+          description: ''
+  /api/nutrition/foods/{id}/:
+    get:
+      operationId: nutrition_foods_retrieve
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - nutrition
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Food'
+          description: ''
+  /api/nutrition/foods/{id}/favorite/:
+    put:
+      operationId: nutrition_foods_favorite_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - nutrition
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties: {}
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  favorite:
+                    type: boolean
+          description: ''
+    delete:
+      operationId: nutrition_foods_favorite_destroy
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - nutrition
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/nutrition/foods/favorites/:
+    get:
+      operationId: nutrition_foods_favorites_list
+      tags:
+      - nutrition
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Food'
+          description: ''
+  /api/nutrition/foods/recent/:
+    get:
+      operationId: nutrition_foods_recent_list
+      tags:
+      - nutrition
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Food'
+          description: ''
+  /api/nutrition/scans/:
+    get:
+      operationId: nutrition_scans_retrieve
+      tags:
+      - nutrition
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+          description: ''
+    post:
+      operationId: nutrition_scans_create
+      tags:
+      - nutrition
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ScanRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ScanRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ScanRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/nutrition/summary/:
+    get:
+      operationId: nutrition_summary_retrieve
+      parameters:
+      - in: query
+        name: date
+        schema:
+          type: string
+          format: date
+      tags:
+      - nutrition
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  date:
+                    type: string
+                  entries_count:
+                    type: integer
+                  totals:
+                    type: object
+          description: ''
+  /api/preferences/:
+    get:
+      operationId: preferences_retrieve
+      tags:
+      - preferences
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Preference'
+          description: ''
+    patch:
+      operationId: preferences_partial_update
+      tags:
+      - preferences
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedPreferenceRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedPreferenceRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedPreferenceRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Preference'
+          description: ''
+  /api/profile/:
+    get:
+      operationId: profile_retrieve
+      tags:
+      - profile
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Profile'
+          description: ''
+    patch:
+      operationId: profile_partial_update
+      tags:
+      - profile
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedProfileRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedProfileRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedProfileRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Profile'
+          description: ''
+  /api/profile/reminders/:
+    get:
+      operationId: profile_reminders_list
+      tags:
+      - profile
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Reminder'
+          description: ''
+    put:
+      operationId: profile_reminders_update
+      tags:
+      - profile
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReminderRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ReminderRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ReminderRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Reminder'
+          description: ''
+  /api/progress/analytics/:
+    get:
+      operationId: progress_analytics_retrieve
+      parameters:
+      - in: query
+        name: days
+        schema:
+          type: integer
+          enum:
+          - 30
+          - 7
+          - 90
+      - in: query
+        name: end
+        schema:
+          type: string
+          format: date
+      tags:
+      - progress
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  period:
+                    type: integer
+                  daily:
+                    type: array
+                    items: {}
+                  previous:
+                    type: object
+                  totals:
+                    type: object
+                  milestones:
+                    type: object
+          description: ''
+  /api/progress/goals/:
+    get:
+      operationId: progress_goals_retrieve
+      tags:
+      - progress
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  goal:
+                    type: object
+          description: ''
+    put:
+      operationId: progress_goals_update
+      tags:
+      - progress
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GoalRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  goal:
+                    type: object
+          description: ''
+        '201':
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  goal:
+                    type: object
+          description: ''
+    patch:
+      operationId: progress_goals_partial_update
+      tags:
+      - progress
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedGoalRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  goal:
+                    type: object
+          description: ''
+  /api/progress/targets/:
+    get:
+      operationId: progress_targets_retrieve
+      tags:
+      - progress
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TrackingTargets'
+          description: ''
+    patch:
+      operationId: progress_targets_partial_update
+      tags:
+      - progress
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedTrackingTargetsRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedTrackingTargetsRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedTrackingTargetsRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TrackingTargets'
+          description: ''
+  /api/progress/water/:
+    get:
+      operationId: progress_water_list
+      parameters:
+      - in: query
+        name: date
+        schema:
+          type: string
+          format: date
+      tags:
+      - progress
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/WaterEntry'
+          description: ''
+    post:
+      operationId: progress_water_create
+      tags:
+      - progress
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WaterEntryRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/WaterEntryRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/WaterEntryRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WaterEntry'
+          description: ''
+  /api/progress/water/{id}/:
+    get:
+      operationId: progress_water_retrieve
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - progress
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WaterEntry'
+          description: ''
+    put:
+      operationId: progress_water_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - progress
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WaterEntryRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/WaterEntryRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/WaterEntryRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WaterEntry'
+          description: ''
+    patch:
+      operationId: progress_water_partial_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - progress
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedWaterEntryRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedWaterEntryRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedWaterEntryRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WaterEntry'
+          description: ''
+    delete:
+      operationId: progress_water_destroy
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - progress
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/progress/weight/:
+    get:
+      operationId: progress_weight_list
+      parameters:
+      - in: query
+        name: days
+        schema:
+          type: integer
+          enum:
+          - 30
+          - 7
+          - 90
+      tags:
+      - progress
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/WeightEntry'
+          description: ''
+    post:
+      operationId: progress_weight_create
+      tags:
+      - progress
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WeightEntryRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/WeightEntryRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/WeightEntryRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WeightEntry'
+          description: ''
+  /api/progress/weight/{id}/:
+    get:
+      operationId: progress_weight_retrieve
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - progress
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WeightEntry'
+          description: ''
+    put:
+      operationId: progress_weight_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - progress
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WeightEntryRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/WeightEntryRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/WeightEntryRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WeightEntry'
+          description: ''
+    patch:
+      operationId: progress_weight_partial_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - progress
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedWeightEntryRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedWeightEntryRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedWeightEntryRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WeightEntry'
+          description: ''
+    delete:
+      operationId: progress_weight_destroy
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - progress
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/ready/:
+    get:
+      operationId: ready_retrieve
+      tags:
+      - ready
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+          description: ''
+        '503':
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code:
+                    type: string
+          description: ''
+  /api/sleep/:
+    get:
+      operationId: sleep_retrieve
+      parameters:
+      - in: query
+        name: days
+        schema:
+          type: integer
+          enum:
+          - 30
+          - 7
+          - 90
+      - in: query
+        name: end
+        schema:
+          type: string
+          format: date
+      tags:
+      - sleep
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  entries:
+                    type: array
+                    items: {}
+                  nights:
+                    type: integer
+                  average_minutes:
+                    type: number
+                  average_quality:
+                    type: number
+                  awakenings:
+                    type: integer
+          description: ''
+  /api/sleep/{day}/:
+    put:
+      operationId: sleep_update
+      parameters:
+      - in: path
+        name: day
+        schema:
+          type: string
+        required: true
+      tags:
+      - sleep
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SleepRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/SleepRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/SleepRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Sleep'
+          description: ''
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Sleep'
+          description: ''
+        '412':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+    delete:
+      operationId: sleep_destroy
+      parameters:
+      - in: path
+        name: day
+        schema:
+          type: string
+        required: true
+      tags:
+      - sleep
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/workouts/exercises/:
+    get:
+      operationId: workouts_exercises_list
+      parameters:
+      - in: query
+        name: difficulty
+        schema:
+          type: string
+      - in: query
+        name: equipment
+        schema:
+          type: string
+      - in: query
+        name: muscle_group
+        schema:
+          type: string
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      tags:
+      - workouts
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Exercise'
+          description: ''
+  /api/workouts/exercises/{id}/:
+    get:
+      operationId: workouts_exercises_retrieve
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - workouts
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Exercise'
+          description: ''
+  /api/workouts/exercises/{id}/favorite/:
+    put:
+      operationId: workouts_exercises_favorite_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - workouts
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties: {}
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  is_favorite:
+                    type: boolean
+          description: ''
+    delete:
+      operationId: workouts_exercises_favorite_destroy
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - workouts
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/workouts/exercises/{id}/history/:
+    get:
+      operationId: workouts_exercises_history_retrieve
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - workouts
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+          description: ''
+  /api/workouts/sessions/:
+    get:
+      operationId: workouts_sessions_list
+      parameters:
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - in: query
+        name: status
+        schema:
+          type: string
+          enum:
+          - completed
+          - in_progress
+      tags:
+      - workouts
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedWorkoutSessionList'
+          description: ''
+    post:
+      operationId: workouts_sessions_create
+      tags:
+      - workouts
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WorkoutSessionRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/WorkoutSessionRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/WorkoutSessionRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkoutSession'
+          description: ''
+  /api/workouts/sessions/{id}/:
+    get:
+      operationId: workouts_sessions_retrieve
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - workouts
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkoutSession'
+          description: ''
+    patch:
+      operationId: workouts_sessions_partial_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - workouts
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedWorkoutSessionRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedWorkoutSessionRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedWorkoutSessionRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkoutSession'
+          description: ''
+    delete:
+      operationId: workouts_sessions_destroy
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - workouts
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/workouts/sessions/{session_id}/sets/:
+    post:
+      operationId: workouts_sessions_sets_create
+      parameters:
+      - in: path
+        name: session_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - workouts
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WorkoutSetRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/WorkoutSetRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/WorkoutSetRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkoutSet'
+          description: ''
+  /api/workouts/sets/{id}/:
+    patch:
+      operationId: workouts_sets_partial_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - workouts
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedWorkoutSetRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedWorkoutSetRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedWorkoutSetRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkoutSet'
+          description: ''
+    delete:
+      operationId: workouts_sets_destroy
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - workouts
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/workouts/summary/:
+    get:
+      operationId: workouts_summary_retrieve
+      parameters:
+      - in: query
+        name: period
+        schema:
+          type: string
+          enum:
+          - week
+      tags:
+      - workouts
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  period:
+                    type: string
+                  completed_sessions:
+                    type: integer
+                  total_duration_minutes:
+                    type: integer
+                  last_session:
+                    type: object
+          description: ''
+components:
+  schemas:
+    Analysis:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        items: {}
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        confirmed_at:
+          type: string
+          format: date-time
+          nullable: true
+      required:
+      - created_at
+      - id
+      - items
+    CoachInputRequest:
+      oneOf:
+      - $ref: '#/components/schemas/QuestionRequest'
+      - $ref: '#/components/schemas/GoogleMessageRequest'
+      - $ref: '#/components/schemas/LocalMessageRequest'
+      - $ref: '#/components/schemas/PrivateMessageRequest'
+      - $ref: '#/components/schemas/MessageInputRequest'
+    ConfirmStartRequest:
+      type: object
+      properties:
+        confirm:
+          type: boolean
+      required:
+      - confirm
+    ConfirmationRequest:
+      type: object
+      properties:
+        date:
+          type: string
+          format: date
+        confirm:
+          type: boolean
+        meal_type:
+          $ref: '#/components/schemas/MealTypeEnum'
+        items:
+          type: array
+          items:
+            type: object
+            additionalProperties: {}
+          maxItems: 8
+          minItems: 1
+      required:
+      - confirm
+      - items
+      - meal_type
+    Conversation:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        title:
+          type: string
+          maxLength: 80
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - id
+      - title
+      - updated_at
+    ConversationInputRequest:
+      type: object
+      properties:
+        request_id:
+          type: string
+          format: uuid
+        title:
+          type: string
+          minLength: 1
+          maxLength: 80
+      required:
+      - title
+    CredentialsRequest:
+      type: object
+      properties:
+        username:
+          type: string
+          writeOnly: true
+          minLength: 1
+          maxLength: 150
+        password:
+          type: string
+          writeOnly: true
+          minLength: 1
+          maxLength: 4096
+      required:
+      - password
+      - username
+    EquipmentEnum:
+      enum:
+      - bodyweight
+      - dumbbells
+      - gym
+      type: string
+      description: |-
+        * `bodyweight` - bodyweight
+        * `dumbbells` - dumbbells
+        * `gym` - gym
+    Exercise:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        name:
+          type: string
+          readOnly: true
+        display_name_fr:
+          type: string
+          readOnly: true
+        description:
+          type: string
+          readOnly: true
+        description_fr:
+          type: string
+          readOnly: true
+        muscle_group:
+          type: string
+          readOnly: true
+        equipment:
+          type: string
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        guide:
+          allOf:
+          - $ref: '#/components/schemas/ExerciseGuide'
+          readOnly: true
+          nullable: true
+        is_favorite:
+          type: boolean
+          readOnly: true
+      required:
+      - created_at
+      - description
+      - description_fr
+      - display_name_fr
+      - equipment
+      - guide
+      - id
+      - is_favorite
+      - muscle_group
+      - name
+    ExerciseGuide:
+      type: object
+      properties:
+        difficulty:
+          allOf:
+          - $ref: '#/components/schemas/LevelEnum'
+          readOnly: true
+        mistake_fr:
+          type: string
+          readOnly: true
+        secondary_groups:
+          readOnly: true
+        motion:
+          allOf:
+          - $ref: '#/components/schemas/MotionEnum'
+          readOnly: true
+      required:
+      - difficulty
+      - mistake_fr
+      - motion
+      - secondary_groups
+    FitnessGoalEnum:
+      enum:
+      - weight_loss
+      - muscle_gain
+      - maintenance
+      - general_fitness
+      type: string
+      description: |-
+        * `weight_loss` - Weight Loss
+        * `muscle_gain` - Muscle Gain
+        * `maintenance` - Maintenance
+        * `general_fitness` - General Fitness
+    Food:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        name:
+          type: string
+          readOnly: true
+        display_name_fr:
+          type: string
+          readOnly: true
+        source_reference:
+          type: string
+          readOnly: true
+        calories_per_100g:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,6}(?:\.\d{0,2})?$
+          readOnly: true
+        protein_per_100g:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,6}(?:\.\d{0,2})?$
+          readOnly: true
+        carbs_per_100g:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,6}(?:\.\d{0,2})?$
+          readOnly: true
+        fat_per_100g:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,6}(?:\.\d{0,2})?$
+          readOnly: true
+      required:
+      - calories_per_100g
+      - carbs_per_100g
+      - display_name_fr
+      - fat_per_100g
+      - id
+      - name
+      - protein_per_100g
+      - source_reference
+    GoalRequest:
+      type: object
+      properties:
+        daily_calorie_target:
+          type: integer
+          maximum: 10000
+          minimum: 500
+        weekly_workout_target:
+          type: integer
+          maximum: 21
+          minimum: 0
+      required:
+      - daily_calorie_target
+      - weekly_workout_target
+    GoogleMessageRequest:
+      type: object
+      properties:
+        request_id:
+          type: string
+          format: uuid
+        consent:
+          type: boolean
+        language:
+          $ref: '#/components/schemas/LanguageEnum'
+        content:
+          type: string
+          minLength: 1
+          maxLength: 1000
+        share_context:
+          type: boolean
+          default: false
+        google_paid:
+          type: boolean
+        plan:
+          $ref: '#/components/schemas/PlanPreferencesRequest'
+      required:
+      - consent
+      - content
+      - google_paid
+      - language
+    GooglePhotoRequest:
+      type: object
+      properties:
+        request_id:
+          type: string
+          format: uuid
+        consent:
+          type: boolean
+        language:
+          $ref: '#/components/schemas/LanguageEnum'
+        image:
+          type: string
+          minLength: 1
+          maxLength: 2000000
+        google_paid:
+          type: boolean
+      required:
+      - consent
+      - google_paid
+      - image
+      - language
+    KindEnum:
+      enum:
+      - water
+      - workout
+      - breakfast
+      - lunch
+      - dinner
+      - weight
+      - goals
+      - bedtime
+      type: string
+      description: |-
+        * `water` - water
+        * `workout` - workout
+        * `breakfast` - breakfast
+        * `lunch` - lunch
+        * `dinner` - dinner
+        * `weight` - weight
+        * `goals` - goals
+        * `bedtime` - bedtime
+    LabelRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 120
+        brand:
+          type: string
+          default: ''
+          maxLength: 120
+        calories:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,4}(?:\.\d{0,2})?$
+        protein:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,4}(?:\.\d{0,2})?$
+        carbs:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,4}(?:\.\d{0,2})?$
+        fat:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,4}(?:\.\d{0,2})?$
+        sugars:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,4}(?:\.\d{0,2})?$
+        fiber:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,4}(?:\.\d{0,2})?$
+        salt:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,4}(?:\.\d{0,2})?$
+      required:
+      - calories
+      - carbs
+      - fat
+      - name
+      - protein
+    LanguageEnum:
+      enum:
+      - fr
+      - en
+      - ar
+      type: string
+      description: |-
+        * `fr` - fr
+        * `en` - en
+        * `ar` - ar
+    LevelEnum:
+      enum:
+      - beginner
+      - intermediate
+      - advanced
+      type: string
+      description: |-
+        * `beginner` - Beginner
+        * `intermediate` - Intermediate
+        * `advanced` - Advanced
+    LocalMessageRequest:
+      type: object
+      properties:
+        request_id:
+          type: string
+          format: uuid
+        consent:
+          type: boolean
+        language:
+          $ref: '#/components/schemas/LanguageEnum'
+        content:
+          type: string
+          minLength: 1
+          maxLength: 1000
+        share_context:
+          type: boolean
+          default: false
+        local_inference:
+          type: boolean
+        plan:
+          $ref: '#/components/schemas/PlanPreferencesRequest'
+      required:
+      - consent
+      - content
+      - language
+      - local_inference
+    LocalPhotoRequest:
+      type: object
+      properties:
+        request_id:
+          type: string
+          format: uuid
+        consent:
+          type: boolean
+        language:
+          $ref: '#/components/schemas/LanguageEnum'
+        image:
+          type: string
+          minLength: 1
+          maxLength: 2000000
+        local_inference:
+          type: boolean
+      required:
+      - consent
+      - image
+      - language
+      - local_inference
+    MealEntry:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        food:
+          type: integer
+        food_name:
+          type: string
+          readOnly: true
+        food_name_fr:
+          type: string
+          readOnly: true
+        source_reference:
+          type: string
+          readOnly: true
+        meal_type:
+          $ref: '#/components/schemas/MealTypeEnum'
+        quantity_grams:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,6}(?:\.\d{0,2})?$
+        consumed_at:
+          type: string
+          format: date-time
+        calories:
+          type: number
+          format: double
+          readOnly: true
+        protein:
+          type: number
+          format: double
+          readOnly: true
+        carbs:
+          type: number
+          format: double
+          readOnly: true
+        fat:
+          type: number
+          format: double
+          readOnly: true
+      required:
+      - calories
+      - carbs
+      - fat
+      - food
+      - food_name
+      - food_name_fr
+      - id
+      - meal_type
+      - protein
+      - quantity_grams
+      - source_reference
+    MealEntryRequest:
+      type: object
+      properties:
+        food:
+          type: integer
+        meal_type:
+          $ref: '#/components/schemas/MealTypeEnum'
+        quantity_grams:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,6}(?:\.\d{0,2})?$
+        consumed_at:
+          type: string
+          format: date-time
+      required:
+      - food
+      - meal_type
+      - quantity_grams
+    MealTypeEnum:
+      enum:
+      - breakfast
+      - lunch
+      - dinner
+      - snack
+      type: string
+      description: |-
+        * `breakfast` - Breakfast
+        * `lunch` - Lunch
+        * `dinner` - Dinner
+        * `snack` - Snack
+    Message:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        role:
+          $ref: '#/components/schemas/RoleEnum'
+        content:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        recipient:
+          type: string
+          maxLength: 16
+        sessions: {}
+        suggestions: {}
+        program_id:
+          type: integer
+          readOnly: true
+      required:
+      - content
+      - created_at
+      - id
+      - program_id
+      - role
+    MessageInputRequest:
+      type: object
+      properties:
+        request_id:
+          type: string
+          format: uuid
+        consent:
+          type: boolean
+        language:
+          $ref: '#/components/schemas/LanguageEnum'
+        content:
+          type: string
+          minLength: 1
+          maxLength: 1000
+        share_context:
+          type: boolean
+          default: false
+      required:
+      - consent
+      - content
+      - language
+    MotionEnum:
+      enum:
+      - curl
+      - lateral_raise
+      - front_raise
+      type: string
+      description: |-
+        * `curl` - Curl
+        * `lateral_raise` - Lateral raise
+        * `front_raise` - Front raise
+    PaginatedWorkoutSessionList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/WorkoutSession'
+    PatchedGoalRequest:
+      type: object
+      properties:
+        daily_calorie_target:
+          type: integer
+          maximum: 10000
+          minimum: 500
+        weekly_workout_target:
+          type: integer
+          maximum: 21
+          minimum: 0
+    PatchedMealEntryRequest:
+      type: object
+      properties:
+        food:
+          type: integer
+        meal_type:
+          $ref: '#/components/schemas/MealTypeEnum'
+        quantity_grams:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,6}(?:\.\d{0,2})?$
+        consumed_at:
+          type: string
+          format: date-time
+    PatchedPreferenceRequest:
+      type: object
+      properties:
+        language:
+          $ref: '#/components/schemas/LanguageEnum'
+    PatchedProfileRequest:
+      type: object
+      properties:
+        first_name:
+          type: string
+          maxLength: 150
+        last_name:
+          type: string
+          maxLength: 150
+        email:
+          type: string
+          format: email
+          minLength: 1
+          maxLength: 254
+        fitness_goal:
+          $ref: '#/components/schemas/FitnessGoalEnum'
+        activity_level:
+          $ref: '#/components/schemas/LevelEnum'
+    PatchedTrackingTargetsRequest:
+      type: object
+      properties:
+        daily_water_target_ml:
+          type: integer
+          maximum: 10000
+          minimum: 150
+          nullable: true
+        target_weight_kg:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,2})?$
+          nullable: true
+    PatchedWaterEntryRequest:
+      type: object
+      properties:
+        date:
+          type: string
+          format: date
+        amount_ml:
+          type: integer
+          maximum: 5000
+          minimum: 1
+    PatchedWeightEntryRequest:
+      type: object
+      properties:
+        date:
+          type: string
+          format: date
+        weight_kg:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,2})?$
+    PatchedWorkoutSessionRequest:
+      type: object
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 150
+        status:
+          $ref: '#/components/schemas/StatusEnum'
+        notes:
+          type: string
+          maxLength: 8000
+    PatchedWorkoutSetRequest:
+      type: object
+      properties:
+        exercise:
+          type: integer
+        set_number:
+          type: integer
+          maximum: 2147483647
+          minimum: 1
+        reps:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+          nullable: true
+        weight_kg:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,5}(?:\.\d{0,2})?$
+          nullable: true
+        duration_seconds:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+          nullable: true
+    PhotoInputRequest:
+      type: object
+      properties:
+        request_id:
+          type: string
+          format: uuid
+        consent:
+          type: boolean
+        language:
+          $ref: '#/components/schemas/LanguageEnum'
+        image:
+          type: string
+          minLength: 1
+          maxLength: 2000000
+      required:
+      - consent
+      - image
+      - language
+    PlanPreferencesRequest:
+      type: object
+      properties:
+        days:
+          type: integer
+          maximum: 4
+          minimum: 1
+        equipment:
+          $ref: '#/components/schemas/EquipmentEnum'
+      required:
+      - days
+      - equipment
+    PlannedSession:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        date:
+          type: string
+          format: date
+        instructions:
+          type: string
+        workout:
+          type: integer
+          nullable: true
+        status:
+          type: string
+          readOnly: true
+      required:
+      - date
+      - id
+      - instructions
+      - status
+    Preference:
+      type: object
+      properties:
+        language:
+          $ref: '#/components/schemas/LanguageEnum'
+      required:
+      - language
+    PrivateMessageRequest:
+      type: object
+      properties:
+        request_id:
+          type: string
+          format: uuid
+        consent:
+          type: boolean
+        language:
+          $ref: '#/components/schemas/LanguageEnum'
+        content:
+          type: string
+          minLength: 1
+          maxLength: 1000
+        share_context:
+          type: boolean
+          default: false
+        private_mac:
+          type: boolean
+        plan:
+          $ref: '#/components/schemas/PlanPreferencesRequest'
+      required:
+      - consent
+      - content
+      - language
+      - private_mac
+      - request_id
+    PrivatePhotoRequest:
+      type: object
+      properties:
+        request_id:
+          type: string
+          format: uuid
+        consent:
+          type: boolean
+        language:
+          $ref: '#/components/schemas/LanguageEnum'
+        image:
+          type: string
+          minLength: 1
+          maxLength: 2000000
+        private_mac:
+          type: boolean
+      required:
+      - consent
+      - image
+      - language
+      - private_mac
+      - request_id
+    Profile:
+      type: object
+      properties:
+        first_name:
+          type: string
+          maxLength: 150
+        last_name:
+          type: string
+          maxLength: 150
+        email:
+          type: string
+          format: email
+          maxLength: 254
+        fitness_goal:
+          $ref: '#/components/schemas/FitnessGoalEnum'
+        activity_level:
+          $ref: '#/components/schemas/LevelEnum'
+    Program:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        message:
+          type: integer
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        sessions:
+          type: array
+          items:
+            $ref: '#/components/schemas/PlannedSession'
+          readOnly: true
+      required:
+      - created_at
+      - id
+      - sessions
+    PromptEnum:
+      enum:
+      - plan
+      - short
+      - weights
+      - recovery
+      - habits
+      type: string
+      description: |-
+        * `plan` - plan
+        * `short` - short
+        * `weights` - weights
+        * `recovery` - recovery
+        * `habits` - habits
+    QuestionRequest:
+      type: object
+      properties:
+        request_id:
+          type: string
+          format: uuid
+        consent:
+          type: boolean
+        language:
+          $ref: '#/components/schemas/LanguageEnum'
+        google_demo:
+          type: boolean
+        prompt:
+          $ref: '#/components/schemas/PromptEnum'
+      required:
+      - consent
+      - google_demo
+      - language
+      - prompt
+    RegisterRequest:
+      type: object
+      properties:
+        username:
+          type: string
+          minLength: 1
+          maxLength: 150
+        email:
+          type: string
+          format: email
+          minLength: 1
+          maxLength: 254
+        first_name:
+          type: string
+          maxLength: 150
+        last_name:
+          type: string
+          maxLength: 150
+        password:
+          type: string
+          writeOnly: true
+          minLength: 1
+          maxLength: 4096
+        password_confirm:
+          type: string
+          writeOnly: true
+          minLength: 1
+          maxLength: 4096
+      required:
+      - email
+      - password
+      - password_confirm
+      - username
+    Reminder:
+      type: object
+      properties:
+        kind:
+          $ref: '#/components/schemas/KindEnum'
+        enabled:
+          type: boolean
+        local_time:
+          type: string
+          format: time
+        weekdays:
+          type: array
+          items:
+            type: integer
+            maximum: 7
+            minimum: 1
+          maxItems: 7
+          minItems: 1
+      required:
+      - enabled
+      - kind
+      - local_time
+      - weekdays
+    ReminderRequest:
+      type: object
+      properties:
+        kind:
+          $ref: '#/components/schemas/KindEnum'
+        enabled:
+          type: boolean
+        local_time:
+          type: string
+          format: time
+        weekdays:
+          type: array
+          items:
+            type: integer
+            maximum: 7
+            minimum: 1
+          maxItems: 7
+          minItems: 1
+      required:
+      - enabled
+      - kind
+      - local_time
+      - weekdays
+    RoleEnum:
+      enum:
+      - user
+      - assistant
+      type: string
+      description: |-
+        * `user` - user
+        * `assistant` - assistant
+    SampleEnum:
+      enum:
+      - apple
+      type: string
+      description: '* `apple` - apple'
+    SampleRequest:
+      type: object
+      properties:
+        request_id:
+          type: string
+          format: uuid
+        consent:
+          type: boolean
+        language:
+          $ref: '#/components/schemas/LanguageEnum'
+        google_demo:
+          type: boolean
+        sample:
+          $ref: '#/components/schemas/SampleEnum'
+      required:
+      - consent
+      - google_demo
+      - language
+      - sample
+    ScanRequest:
+      type: object
+      properties:
+        barcode:
+          type: string
+          minLength: 1
+          maxLength: 14
+          pattern: ^(?:[0-9]{8}|[0-9]{12,14})$
+        manual:
+          $ref: '#/components/schemas/LabelRequest'
+      required:
+      - barcode
+    ScheduleInputRequest:
+      type: object
+      properties:
+        confirm:
+          type: boolean
+        message:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 1
+          format: int64
+        dates:
+          type: array
+          items:
+            type: string
+            format: date
+          maxItems: 4
+          minItems: 1
+      required:
+      - confirm
+      - dates
+      - message
+    Sleep:
+      type: object
+      properties:
+        bedtime:
+          type: string
+          format: time
+        wake_time:
+          type: string
+          format: time
+        quality:
+          type: integer
+          maximum: 5
+          minimum: 1
+        awakenings:
+          type: integer
+          maximum: 100
+          minimum: 0
+        notes:
+          type: string
+          default: ''
+          maxLength: 1000
+      required:
+      - awakenings
+      - bedtime
+      - quality
+      - wake_time
+    SleepRequest:
+      type: object
+      properties:
+        bedtime:
+          type: string
+          format: time
+        wake_time:
+          type: string
+          format: time
+        quality:
+          type: integer
+          maximum: 5
+          minimum: 1
+        awakenings:
+          type: integer
+          maximum: 100
+          minimum: 0
+        notes:
+          type: string
+          default: ''
+          maxLength: 1000
+      required:
+      - awakenings
+      - bedtime
+      - quality
+      - wake_time
+    StatusEnum:
+      enum:
+      - in_progress
+      - completed
+      type: string
+      description: |-
+        * `in_progress` - In progress
+        * `completed` - Completed
+    TrackingTargets:
+      type: object
+      properties:
+        daily_water_target_ml:
+          type: integer
+          maximum: 10000
+          minimum: 150
+          nullable: true
+        target_weight_kg:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,2})?$
+          nullable: true
+    VisionInputRequest:
+      oneOf:
+      - $ref: '#/components/schemas/SampleRequest'
+      - $ref: '#/components/schemas/GooglePhotoRequest'
+      - $ref: '#/components/schemas/LocalPhotoRequest'
+      - $ref: '#/components/schemas/PrivatePhotoRequest'
+      - $ref: '#/components/schemas/PhotoInputRequest'
+    WaterEntry:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        date:
+          type: string
+          format: date
+        amount_ml:
+          type: integer
+          maximum: 5000
+          minimum: 1
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - amount_ml
+      - created_at
+      - date
+      - id
+    WaterEntryRequest:
+      type: object
+      properties:
+        date:
+          type: string
+          format: date
+        amount_ml:
+          type: integer
+          maximum: 5000
+          minimum: 1
+      required:
+      - amount_ml
+      - date
+    WeightEntry:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        date:
+          type: string
+          format: date
+        weight_kg:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,2})?$
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - created_at
+      - date
+      - id
+      - weight_kg
+    WeightEntryRequest:
+      type: object
+      properties:
+        date:
+          type: string
+          format: date
+        weight_kg:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,2})?$
+      required:
+      - date
+      - weight_kg
+    WorkoutSession:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        title:
+          type: string
+          maxLength: 150
+        started_at:
+          type: string
+          format: date-time
+          readOnly: true
+        ended_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        status:
+          $ref: '#/components/schemas/StatusEnum'
+        notes:
+          type: string
+          maxLength: 8000
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+        duration_minutes:
+          type: integer
+          nullable: true
+          readOnly: true
+        sets:
+          type: array
+          items:
+            $ref: '#/components/schemas/WorkoutSet'
+          readOnly: true
+      required:
+      - created_at
+      - duration_minutes
+      - ended_at
+      - id
+      - sets
+      - started_at
+      - title
+      - updated_at
+    WorkoutSessionRequest:
+      type: object
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 150
+        status:
+          $ref: '#/components/schemas/StatusEnum'
+        notes:
+          type: string
+          maxLength: 8000
+      required:
+      - title
+    WorkoutSet:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        exercise:
+          type: integer
+        exercise_name:
+          type: string
+          readOnly: true
+        exercise_name_fr:
+          type: string
+          readOnly: true
+        set_number:
+          type: integer
+          maximum: 2147483647
+          minimum: 1
+        reps:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+          nullable: true
+        weight_kg:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,5}(?:\.\d{0,2})?$
+          nullable: true
+        duration_seconds:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - created_at
+      - exercise
+      - exercise_name
+      - exercise_name_fr
+      - id
+      - set_number
+    WorkoutSetRequest:
+      type: object
+      properties:
+        exercise:
+          type: integer
+        set_number:
+          type: integer
+          maximum: 2147483647
+          minimum: 1
+        reps:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+          nullable: true
+        weight_kg:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,5}(?:\.\d{0,2})?$
+          nullable: true
+        duration_seconds:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+          nullable: true
+      required:
+      - exercise
+      - set_number
+  securitySchemes:
+    cookieAuth:
+      type: apiKey
+      in: cookie
+      name: sessionid
+    jwtAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT

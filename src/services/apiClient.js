@@ -4,12 +4,22 @@ import { ApiError, normalizeApiError } from './apiErrors.js';
 
 /**
  * @typedef {{ read: () => Promise<string | null>, write: (token: string) => Promise<void>,
- *   clear: () => Promise<void> }} TokenStore
+ *   protect?: (token: string, enabled: boolean) => Promise<void>, clear: () => Promise<void> }} TokenStore
  * @typedef {{ access: string | null, refresh: string }} Session
  * @typedef {import('axios').InternalAxiosRequestConfig & {
  *   sessionVersion?: number, retried?: boolean
  * }} SessionRequest
  */
+
+/** @param {string} url */
+function localHTTP(url) {
+  const host = /^http:\/\/(\[::1\]|localhost|[\d.]+)(?=[:/])/.exec(url)?.[1];
+  if (host === 'localhost' || host === '[::1]') return true;
+  const parts = host?.split('.');
+  if (!parts || parts.length !== 4 || parts.some(x => !/^(0|[1-9]\d{0,2})$/.test(x) || +x > 255)) return false;
+  const [a, b] = parts.map(Number);
+  return a === 10 || a === 127 || (a === 192 && b === 168) || (a === 172 && b >= 16 && b <= 31);
+}
 
 /** @param {unknown} token */
 function validToken(token) {
@@ -54,7 +64,7 @@ export function createApiClient({ baseURL, allowHttp = false, tokenStore, adapte
 
   /** @param {SessionRequest} request */
   function validateRequest(request) {
-    if (!validURL.test(url) || (!allowHttp && !url.startsWith('https://'))) {
+    if (!validURL.test(url) || (!url.startsWith('https://') && !(allowHttp && localHTTP(url)))) {
       throw new ApiError('configuration_error', 'Configure EXPO_PUBLIC_API_URL with a valid API URL.');
     }
     const path = request.url ?? '';
@@ -98,9 +108,13 @@ export function createApiClient({ baseURL, allowHttp = false, tokenStore, adapte
     return withStorage(() => tokenStore.clear());
   }
 
-  async function clearSession() {
+  async function clearSession({ revoke = false } = {}) {
+    const refresh = session?.refresh;
     loginAttempt += 1;
-    await invalidateSession();
+    const cleared = invalidateSession();
+    // Local logout must also work offline, and never wait on Vercel.
+    if (revoke && refresh) publicApi.post('auth/logout/', { refresh }, { timeout: 5000 }).catch(() => {});
+    await cleared;
   }
 
   /** @param {{ username: string, password: string }} credentials */
@@ -202,6 +216,15 @@ export function createApiClient({ baseURL, allowHttp = false, tokenStore, adapte
     publicApi,
     login,
     clearSession,
+    /** @param {boolean} enabled */
+    async setProtection(enabled) {
+      const previousVersion = version;
+      await withStorage(async () => {
+        if (version !== previousVersion || !session || !tokenStore.protect) throw sessionChanged();
+        await tokenStore.protect(session.refresh, enabled);
+        if (version !== previousVersion) throw sessionChanged();
+      });
+    },
     async hasSession() {
       await restoreSession();
       return session !== null && session !== undefined;

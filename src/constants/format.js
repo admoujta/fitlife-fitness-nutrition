@@ -6,8 +6,8 @@ export function shiftDay(day, days) {
   return date.toISOString().slice(0, 10);
 }
 
-export function dayLabel(day) {
-  return new Intl.DateTimeFormat('fr-FR', {
+export function dayLabel(day, locale = 'fr-FR') {
+  return new Intl.DateTimeFormat(locale, {
     weekday: 'long',
     day: 'numeric',
     month: 'long',
@@ -15,12 +15,14 @@ export function dayLabel(day) {
   }).format(new Date(day + 'T00:00:00Z'));
 }
 
-export function number(value, digits = 1) {
-  return value == null ? '—' : Number(value).toLocaleString('fr-FR', { maximumFractionDigits: digits });
+export function number(value, digits = 1, locale = 'fr-FR') {
+  return value == null ? '—' : Number(value).toLocaleString(locale, { maximumFractionDigits: digits });
 }
 
-export function durationLabel(minutes) {
+export function durationLabel(minutes, locale = 'fr-FR') {
   if (minutes == null) return '—';
   const rounded = Math.round(minutes);
-  return rounded >= 60 ? `${Math.floor(rounded / 60)} h ${rounded % 60} min` : `${rounded} min`;
+  const [h, m] = locale.startsWith('ar') ? ['س', 'د'] : ['h', 'min'];
+  const hours = rounded >= 60 ? number(Math.floor(rounded / 60), 0, locale) + ' ' + h + ' ' : '';
+  return hours + number(rounded % 60, 0, locale) + ' ' + m;
 }

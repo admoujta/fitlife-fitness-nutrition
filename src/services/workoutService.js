@@ -76,3 +76,10 @@ export async function getExercise(id, signal) {
   const { data } = await api.get(`workouts/exercises/${id}/`, { signal });
   return data;
 }
+
+/** @param {number} id @param {boolean} favorite */
+export async function setExerciseFavorite(id, favorite) {
+  const endpoint = `workouts/exercises/${id}/favorite/`;
+  if (favorite) await api.put(endpoint, {});
+  else await api.delete(endpoint);
+}

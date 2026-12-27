@@ -1,3 +1,4 @@
+import { mealsChanged } from './mealEvents.js';
 import { api } from './api.js';
 import { ApiError } from './apiErrors.js';
 
@@ -11,7 +12,7 @@ import { ApiError } from './apiErrors.js';
  * @typedef {{ food: NutritionId, meal_type: MealType, quantity_grams: DecimalText | number,
  *   consumed_at?: string }} MealPayload
  * @typedef {{ calories: number, protein: number, carbs: number, fat: number }} Macros
- * @typedef {Macros & { id: NutritionId, food: NutritionId, food_name: string, food_name_fr?: string,
+ * @typedef {Macros & { id: NutritionId, food: NutritionId, food_name: string, food_name_fr?: string, source_reference?: string,
  *   meal_type: MealType, quantity_grams: DecimalText, consumed_at: string }} MealEntry
  * @typedef {{ date: JournalDate, entries_count: number, totals: Macros }} DailySummary
  */
@@ -69,18 +70,21 @@ export async function getMealEntries(date, signal) {
 /** @param {MealPayload} payload @returns {Promise<MealEntry>} */
 export async function createMealEntry(payload) {
   const { data } = await api.post('nutrition/entries/', payload);
+  mealsChanged();
   return data;
 }
 
 /** @param {NutritionId} id @param {Partial<MealPayload>} payload @returns {Promise<MealEntry>} */
 export async function updateMealEntry(id, payload) {
   const { data } = await api.patch(`nutrition/entries/${id}/`, payload);
+  mealsChanged();
   return data;
 }
 
 /** @param {NutritionId} id */
 export async function deleteMealEntry(id) {
   await api.delete(`nutrition/entries/${id}/`);
+  mealsChanged();
 }
 
 /** @param {JournalDate} [date] @param {AbortSignal} [signal] @returns {Promise<DailySummary>} */

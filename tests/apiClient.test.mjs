@@ -280,3 +280,35 @@ test('a failed session restore can be retried without logging out', async () => 
   available = true;
   assert.equal(await client.hasSession(), true);
 });
+
+test('logout queued during secure storage migration cannot resurrect the previous session', async () => {
+  const started = Promise.withResolvers();
+  const finish = Promise.withResolvers();
+  let persisted;
+  const client = buildClient(() => ({data: tokens}), {tokenStore: {
+    async write(token) { persisted = token; },
+    async clear() { persisted = null; },
+    async protect(token) { started.resolve(); await finish.promise; persisted = token; },
+  }});
+  await client.login(credentials);
+  const protection = client.setProtection(true);
+  await started.promise;
+  const logout = client.clearSession();
+  finish.resolve();
+  await assert.rejects(protection, {code: 'session_changed'});
+  await logout;
+  assert.equal(persisted, null);
+  assert.equal(await client.hasSession(), false);
+});
+
+test('development HTTP is limited to local addresses, release always requires HTTPS', async () => {
+  for (const host of ['localhost', '127.0.0.1', '[::1]', '10.0.2.2', '192.168.0.10', '172.31.1.1']) {
+    const baseURL = 'http://' + host + ':8001/api/';
+    await buildClient(() => ({ data: tokens }), { baseURL, allowHttp: true }).login(credentials);
+    await assert.rejects(buildClient(() => assert.fail(), { baseURL }).login(credentials), { code: 'configuration_error' });
+  }
+  for (const host of ['192.168.1.4.example.org', 'localhost.example.com', '192.168.1.999', '172.32.0.1', '010.0.1.1', 'example.com']) {
+    const client = buildClient(() => assert.fail(), { baseURL: 'http://' + host, allowHttp: true });
+    await assert.rejects(client.login(credentials), { code: 'configuration_error' });
+  }
+});

@@ -1,4 +1,8 @@
-# Contrat API commun FitLife
+# API FitLife · 4.0.0
+
+[Schéma OpenAPI 3.0.3 validé](openapi-v4.yaml) · 49 chemins et 79 opérations. Le document décrit le candidat V4. La production publique sert toujours V3. Pour reproduire le schéma sur une base de test configurée, exécuter depuis la racine `backend/.venv/bin/python backend/manage.py spectacular --validate --fail-on-warn --file /tmp/fitlife-openapi.yaml`.
+
+La déconnexion révoque le jeton de renouvellement fourni. Un jeton d’accès déjà émis conserve sa durée de validité. Les données biométriques restent sur l’appareil. La tâche planifiée et les vues de documentation ne font pas partie des 78 opérations métier.
 
 Utilisez `Accept: application/json` et envoyez les corps de requête avec `Content-Type: application/json`. Les chemins ci-dessous incluent leur barre oblique finale.
 
@@ -9,7 +13,59 @@ Utilisez `Accept: application/json` et envoyez les corps de requête avec `Conte
 | `POST /api/auth/token/refresh/` | `{"refresh":"…"}` | `{"access":"…"}` |
 | `GET /api/auth/me/` | `Authorization: Bearer <access>` | `{"id":1,"username":"…","email":"…"}` |
 
-Health vérifie que le processus Django sert l’API. L’état de PostgreSQL est indiqué par le healthcheck Compose. Les jetons d’accès durent 15 minutes. Les jetons de renouvellement durent 24 heures, et le renouvellement conserve le jeton d’origine et son échéance. `/api/auth/me/` permet d’identifier le compte connecté.
+Health vérifie que le processus Django sert l’API. La sonde publique `GET /api/ready/` effectue `SELECT 1` et renvoie `{"status":"ready"}` ou 503 avec `{"code":"database_unavailable"}` et `Retry-After: 10`. Elle ne contrôle ni les migrations ni le fournisseur IA. Les jetons d’accès durent 15 minutes. Les jetons de renouvellement durent 24 heures, et le renouvellement conserve le jeton d’origine et son échéance. `/api/auth/me/` permet d’identifier le compte connecté.
+
+## Exploration et exploitation
+
+Ouvrir [Swagger en local](http://127.0.0.1:8001/api/docs/) ou télécharger [OpenAPI JSON](http://127.0.0.1:8001/api/schema/). Hors debug, se connecter via une session administrateur. Les ressources Swagger sont servies localement. Les actions dans Swagger utilisent la base courante. Ne saisir qu’un jeton de test. Les erreurs de validation conservent les noms des champs. Les erreurs de routage et de serveur sous `/api/` ont un corps JSON sans trace interne.
+
+La tâche interne `GET /api/internal/purge/` est réservée au planificateur avec son propre Bearer. Elle renvoie 404 si le secret est absent ou incorrect et 200 après nettoyage. Elle est exclue du schéma interactif. Voir la [politique de conservation](security.md).
+
+## Extensions V4
+
+Ces routes sont disponibles après migration du backend V4. Le JWT d’accès est obligatoire sauf pour la révocation qui exige le jeton à invalider. Les ressources privées sont filtrées par propriétaire. Le serveur refuse tout identifiant de propriétaire dans la saisie du sommeil.
+
+| Méthode et chemin | Données et réponse |
+| --- | --- |
+| `POST /api/auth/logout/` | Corps avec le seul champ `refresh`. Révocation idempotente du jeton valide, 204. |
+| `GET /api/preferences/` | Renvoie la langue du compte, français par défaut. |
+| `PATCH /api/preferences/` | `{"language":"ar"}` avec `fr`, `en` ou `ar`. Renvoie le choix enregistré. |
+| `GET /api/sleep/?days=7&end=2026-12-22` | Période de 7, 30 ou 90 jours, fin incluse. Par défaut 7 jours jusqu’au jour UTC courant. |
+| `PUT /api/sleep/{day}/` | Crée une nuit (201) ou remplace celle du compte (200). Pour une création seule, utiliser `If-None-Match: *`. Le statut 412 indique que la nuit existe déjà. |
+| `DELETE /api/sleep/{day}/` | 204 ou 404 si absente pour ce compte. |
+| `PUT /api/workouts/exercises/{id}/favorite/` | Corps vide JSON. Le serveur renvoie `{"is_favorite":true}`. |
+| `DELETE /api/workouts/exercises/{id}/favorite/` | Retire le favori du compte, 204. |
+| `GET /api/ai/status/` | Fournisseur et quota. Désactivé, le serveur renvoie `{"configured":false,"provider":null,"remaining":0}`. |
+| `GET, POST /api/ai/conversations/` | Liste ou création d’un fil. |
+| `DELETE /api/ai/conversations/{id}/` | Suppression du fil et de ses messages. |
+| `GET, POST /api/ai/conversations/{id}/messages/` | Lecture ou envoi avec consentement et contexte sportif optionnel. |
+| `GET /api/ai/jobs/{request_id}/` | JWT du propriétaire. 202 en attente ou en calcul, 200 lorsque le traitement est terminé. Accès étranger 404. |
+| `GET /api/ai/vision/sample/` | JPEG public de démonstration pour Gemini local uniquement. |
+| `GET, POST /api/ai/vision/` | Historique ou analyse d’un JPEG après consentement. |
+| `DELETE /api/ai/vision/{id}/` | Suppression de l’analyse. |
+| `POST /api/ai/vision/{id}/confirm/` | Confirmation atomique des lignes corrigées, 201. Une seconde confirmation renvoie 409. |
+| `GET /api/ai/programs/` | Liste personnelle des programmes et de leurs séances datées, avec état de la séance réelle si elle existe. |
+| `POST /api/ai/programs/` | `{"confirm":true,"message":42,"dates":["2027-01-15"]}` pour une proposition d’une séance. Création 201, doublon ou plafond de 100 plans 409. |
+| `DELETE /api/ai/programs/{id}/` | 204. Les séances réellement ouvertes sont conservées. |
+| `POST /api/ai/sessions/{id}/start/` | `{"confirm":true}` avec l’identifiant planifié. Retourne `id` et `status` de l’entraînement créé (201) ou déjà associé (200). |
+
+Chaque date correspond à une séance de la réponse validée, dans l’ordre strict, entre aujourd’hui UTC et J+365 inclus. La création verrouille le message et le compte. La suppression du fil détache le programme enregistré. Le démarrage ne valide aucune série. Les identifiants privés étrangers renvoient 404.
+
+Le [mode privé du Mac](agent-prive.md) exige `request_id` au format UUID, `consent: true` et `private_mac: true` pour les messages et les photos. Le statut du compte pilote contient `private_mac: true`, `configured` et le solde réel. En cas de 202, consulter uniquement la tâche indiquée, avec le même JWT. Les états intermédiaires sont `queued` et `running`. Au terme du traitement, le corps contient les messages, une analyse ou `{"state":"failed","error":504,"request_id":"…"}`. Un nouvel envoi strictement identique pendant la conservation du reçu retrouve la même tâche ou renvoie directement le résultat en 201. Changer la demande sous le même UUID provoque un conflit. Une panne réseau conserve l’identifiant. Une nouvelle tentative après échec terminal reçoit un nouvel identifiant. L’application ne conserve aucune clé machine.
+
+Les opérations IA de création acceptent un `request_id` UUID pour une nouvelle tentative. La confirmation Vision accepte une `date` de journal UTC. Voir le [contrat et le comportement en cas de coupure](ai.md#contrat-http).
+
+Le mode local `gemini` accepte uniquement les [questions et photo de démonstration avec consentement Google](ai.md#contrat-de-démonstration). Pour Ollama, ajouter le consentement `local_inference: true` au [contrat local](ai.md#ollama-local). Pour `gemini_paid`, voir le [contrat personnel](ai.md#gemini-personnel). Voir les [schémas, limites, pagination et erreurs IA](ai.md#contrat-http) et les [champs des guides sportifs](fitness-v4.md#api-et-migration). Le journal expose en lecture seule la provenance `source_reference` des aliments. Le préfixe `ai:` désigne une estimation.
+
+### Exemple de nuit déclarée
+
+Pour la date locale de réveil au format `YYYY-MM-DD`, envoyer les heures locales sur 24 h, la qualité de 1 à 5, le nombre de réveils de 0 à 100 et éventuellement une note de 1 000 caractères maximum.
+
+```json
+{"bedtime":"23:15","wake_time":"07:00","quality":4,"awakenings":1,"notes":"Lecture avant le coucher"}
+```
+
+La réponse ajoute `date` et `duration_minutes` (465 ici). Les heures identiques sont refusées. La durée est l’intervalle sur l’horloge, avec passage éventuel de minuit. Elle ignore la durée des réveils et les changements d’heure. La liste fournit `entries`, `nights`, `average_minutes`, `average_quality` et le total `awakenings`. Les deux moyennes et le total valent `null` si aucune nuit n’a été saisie. Les jours absents sont exclus du calcul.
 
 ### Inscription et profil personnel
 
@@ -86,9 +142,9 @@ Importez depuis `src/services/api.js`.
 - `await clearSession()` efface la session locale. Cette opération laisse les jetons déjà délivrés expirer côté serveur.
 - `const unsubscribe = onSessionExpired(handler)` permet de revenir à l'écran de connexion quand le serveur refuse le jeton de renouvellement. Appelez `unsubscribe()` au démontage de l’abonnement.
 
-Au démarrage, `AuthContext` attend `hasSession()`. Si une session est présente, il charge `auth/me/` puis `profile/` avant de monter les cinq onglets protégés. Le formulaire de connexion utilise `login` avec un compte Django existant. Le bouton Déconnexion appelle `clearSession`. Une session web vit en mémoire, donc un rechargement complet demande une nouvelle connexion. Sur Android et iOS, le refresh token est restauré depuis SecureStore.
+Au démarrage, `AuthContext` attend `hasSession()`. Si une session est présente, il charge `auth/me/` puis `profile/` avant de monter les six onglets protégés. Le formulaire de connexion utilise `login` avec un compte Django existant. Le bouton Déconnexion appelle `clearSession({ revoke: true })` pour demander aussi la révocation au serveur. Hors ligne, le jeton distant peut rester valide jusqu’à son expiration. Une session web vit en mémoire, donc un rechargement complet demande une nouvelle connexion. Sur Android et iOS, le refresh token est restauré depuis SecureStore.
 
-Les requêtes expirent après 10 secondes. Le client partage un seul renouvellement entre les requêtes concurrentes et rejoue chaque requête au plus une fois après un `401`. Une erreur réseau lors du renouvellement conserve la session pour un prochain essai. Les erreurs du client exposent `code`, `status`, `message` et `data`. Utilisez `session_expired` pour demander une reconnexion, `storage_error` pour signaler un échec de SecureStore, `network_error` ou `timeout` pour permettre une nouvelle tentative, et `http_error` pour traiter les réponses de validation ou de permission. Évitez de consigner les identifiants et les en-têtes d’authentification.
+Le délai par défaut est de 10 secondes. Le délai client de génération est de 100 secondes pour Ollama et de 35 secondes pour les autres fournisseurs. Les appels distants sont désactivés pour la diffusion prévue. Le client partage un seul renouvellement entre les requêtes concurrentes et rejoue chaque requête au plus une fois après un `401`. Une erreur réseau lors du renouvellement conserve la session pour un prochain essai. Les erreurs du client exposent `code`, `status`, `message` et `data`. Utilisez `session_expired` pour demander une reconnexion, `storage_error` pour signaler un échec de SecureStore, `network_error` ou `timeout` pour permettre une nouvelle tentative, et `http_error` pour traiter les réponses de validation ou de permission. Évitez de consigner les identifiants et les en-têtes d’authentification.
 
 Vérifications depuis la racine.
 
@@ -188,7 +244,8 @@ Le client envoie le JWT dans `Authorization: Bearer <access>`. Les nouvelles rou
 
 | Méthode et chemin sous `/api/` | Comportement |
 | --- | --- |
-| `GET progress/analytics/?days=7` | Accepte 7, 30 ou 90 jours, jour courant inclus. Renvoie `daily`, `totals`, `previous`, `milestones`, `period` et le prénom du compte si renseigné. |
+| `GET progress/analytics/?days=7` | Accepte 7, 30 ou 90 jours et une fin `end=YYYY-MM-DD` incluse, au plus tard aujourd’hui UTC. Renvoie `daily`, `totals`, `previous`, `milestones`, `period` et le prénom du compte si renseigné. |
+| `daily`, `totals`, `previous` | Séries, répétitions, durée des séries en secondes, volume en kg (charge × répétitions), eau, sommeil et poids. Les moyennes portent sur les jours renseignés. Les mesures absentes restent nulles. Les badges sont évalués à la date courante. |
 | `GET`, `PATCH progress/targets/` | Champs facultatifs `daily_water_target_ml` (150 à 10 000) et `target_weight_kg` (1 à 500, deux décimales). La valeur JSON `null` retire une cible. |
 | `GET progress/water/?date=AAAA-MM-JJ` | Liste des prises du jour demandé, aujourd’hui par défaut. |
 | `POST progress/water/` | Enregistre `date` et `amount_ml` (1 à 5 000). |
@@ -210,7 +267,7 @@ Les quatre opérations exigent `Authorization: Bearer <access>`. Django détermi
 
 ### Rappels
 
-`GET /api/profile/reminders/` renvoie les préférences enregistrées du compte, triées par type. Une liste vide signifie que le client doit présenter ses sept rappels désactivés.
+`GET /api/profile/reminders/` renvoie les préférences enregistrées du compte, triées par type. Une liste vide signifie que le client doit présenter ses huit rappels désactivés.
 
 `PUT /api/profile/reminders/` remplace un seul rappel, le crée au besoin et renvoie la liste actualisée avec le statut `200`.
 
@@ -218,7 +275,7 @@ Les quatre opérations exigent `Authorization: Bearer <access>`. Django détermi
 {"kind":"water","enabled":true,"local_time":"09:15","weekdays":[1,3,7]}
 ```
 
-- `kind` accepte `water`, `workout`, `breakfast`, `lunch`, `dinner`, `weight` ou `goals`.
+- `kind` accepte `water`, `workout`, `breakfast`, `lunch`, `dinner`, `weight`, `goals` ou `bedtime`.
 - `enabled` est un booléen. Pour désactiver un rappel, envoyer les quatre champs avec `enabled` à `false`.
 - `local_time` indique l’heure locale au format 24 h `HH:mm`. `weekdays` contient de un à sept entiers distincts, du lundi (1) au dimanche (7).
 - Le téléphone applique son fuseau horaire. Les permissions et les identifiants des notifications restent locaux.

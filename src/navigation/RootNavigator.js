@@ -1,15 +1,30 @@
+import { useBiometrics } from '../context/useBiometrics';
 import React from 'react';
 import { ActivityIndicator, View, Image } from 'react-native';
+import { useLocale } from '../i18n';
 import { Stack, ThemeProvider, DarkTheme, DefaultTheme } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useAuth } from '../context/AuthContext';
 import { useFitTheme } from '../context/ThemeContext';
 import { Reveal } from '../components/ui/motion';
-import { Button, ErrorState } from '../components/ui';
+import { Button, ErrorState, T } from '../components/ui';
 import { AppearanceFade } from './Chrome';
 
+function LockedSession({ message, unlock }) {
+  const { t } = useLocale();
+  const { method, icon, issue } = useBiometrics();
+  return (
+    <>
+      <T kind="section">{t('Session verrouillée')}</T>
+      {!!(issue || message) && <T color="muted">{t(issue || message)}</T>}
+      <Button label={t('Déverrouiller avec {method}', { method })} icon={icon} onPress={unlock} />
+    </>
+  );
+}
+
 export default function RootNavigator() {
-  const { status, message, checkSession, signOut } = useAuth();
+  const { t } = useLocale();
+  const { status, message, checkSession, signOut, unlock } = useAuth();
   const { theme, reducedMotion } = useFitTheme();
   const base = theme.dark ? DarkTheme : DefaultTheme;
   const navigationTheme = {
@@ -26,7 +41,7 @@ export default function RootNavigator() {
   return (
     <ThemeProvider value={navigationTheme}>
       <StatusBar style={theme.dark ? 'light' : 'dark'} />
-      {status === 'loading' || status === 'error' ? (
+      {status === 'loading' || status === 'error' || status === 'locked' ? (
         <View
           style={{
             flex: 1,
@@ -44,11 +59,15 @@ export default function RootNavigator() {
             />
           </Reveal>
           {status === 'loading' ? (
-            <ActivityIndicator accessibilityLabel="Vérification de la session" color={theme.primary} />
+            <ActivityIndicator accessibilityLabel={t('Vérification de la session')} color={theme.primary} />
           ) : (
             <>
-              <ErrorState message={message} retry={checkSession} />
-              <Button secondary label="Changer de compte" onPress={signOut} />
+              {status === 'locked' ? (
+                <LockedSession message={message} unlock={unlock} />
+              ) : (
+                <ErrorState message={t(message)} retry={checkSession} />
+              )}
+              <Button secondary label={t('Changer de compte')} onPress={signOut} />
             </>
           )}
         </View>

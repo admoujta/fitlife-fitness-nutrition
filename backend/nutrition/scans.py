@@ -1,3 +1,4 @@
+from drf_spectacular.utils import extend_schema_view, extend_schema
 from uuid import uuid4
 
 from django.db import transaction
@@ -60,6 +61,10 @@ def present(scan, favorites):
             "favorite": scan.food_id in favorites, "scanned_at": scan.scanned_at}
 
 
+@extend_schema_view(
+    post=extend_schema(request=ScanSerializer, responses={200: dict}),
+    get=extend_schema(responses={200: {"type": "array", "items": {"type": "object"}}}),
+)
 class ScansView(APIView):
     authentication_classes = [JWTAuthentication]
     permission_classes = [IsAuthenticated]

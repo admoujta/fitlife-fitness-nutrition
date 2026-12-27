@@ -1,3 +1,5 @@
+from drf_spectacular.utils import extend_schema_view, extend_schema
+from core.schema import record, day, OpenApiParameter
 from datetime import date, datetime, time, timedelta
 from decimal import Decimal
 from django.db.models import Max, Q
@@ -31,6 +33,9 @@ def entries_for_day(entries, day):
     return entries.filter(consumed_at__gte=start, consumed_at__lt=start + timedelta(days=1))
 
 
+@extend_schema_view(
+    get=extend_schema(parameters=[OpenApiParameter("search")]),
+)
 class FoodListView(generics.ListAPIView):
     permission_classes = [permissions.IsAuthenticated]
     serializer_class = FoodSerializer
@@ -46,7 +51,7 @@ class RecentFoodView(generics.ListAPIView):
     serializer_class = FoodSerializer
 
     def get_queryset(self):
-        return Food.objects.filter(meal_entries__user=self.request.user).annotate(
+        return Food.visible_to(self.request.user).filter(meal_entries__user=self.request.user).annotate(
             last_used=Max("meal_entries__consumed_at", filter=Q(meal_entries__user=self.request.user))
         ).order_by("-last_used", "id")[:8]
 
@@ -59,12 +64,15 @@ class FoodDetailView(generics.RetrieveAPIView):
     serializer_class = FoodSerializer
 
 
+@extend_schema_view(
+    get=extend_schema(parameters=[day]),
+)
 class MealEntryListCreateView(generics.ListCreateAPIView):
     permission_classes = [permissions.IsAuthenticated]
     serializer_class = MealEntrySerializer
 
     def get_queryset(self):
-        entries = MealEntry.objects.filter(user=self.request.user).select_related("food")
+        entries = MealEntry.objects.filter(user=self.request.user, food__in=Food.visible_to(self.request.user)).select_related("food")
         date_text = self.request.query_params.get("date")
         if date_text:
             entries = entries_for_day(entries, requested_day(date_text))
@@ -82,9 +90,12 @@ class MealEntryDetailView(generics.RetrieveUpdateDestroyAPIView):
     serializer_class = MealEntrySerializer
 
     def get_queryset(self):
-        return MealEntry.objects.filter(user=self.request.user).select_related("food")
+        return MealEntry.objects.filter(user=self.request.user, food__in=Food.visible_to(self.request.user)).select_related("food")
 
 
+@extend_schema_view(
+    get=extend_schema(parameters=[day], responses={200: record(date="string", entries_count="integer", totals="object")}),
+)
 class DailyNutritionSummaryView(APIView):
     permission_classes = [permissions.IsAuthenticated]
 
@@ -96,14 +107,16 @@ class DailyNutritionSummaryView(APIView):
             date_value,
         )
         totals = {key: Decimal("0.00") for key in ("calories", "protein", "carbs", "fat")}
-        for entry in entries:
+        count = 0
+        for entry in entries.iterator():
+            count += 1
             for key in totals:
                 totals[key] += nutrition_for_quantity(
                     getattr(entry.food, key + "_per_100g"), entry.quantity_grams
                 )
         return Response({
             "date": date_value.isoformat(),
-            "entries_count": entries.count(),
+            "entries_count": count,
             "totals": {key: value.quantize(Decimal("0.01")) for key, value in totals.items()},
         })
 
@@ -113,9 +126,13 @@ class FavoriteFoodListView(generics.ListAPIView):
     serializer_class = FoodSerializer
 
     def get_queryset(self):
-        return Food.objects.filter(favorited_by__user=self.request.user).order_by("display_name_fr", "name", "id")
+        return Food.visible_to(self.request.user).filter(favorited_by__user=self.request.user).order_by("display_name_fr", "name", "id")
 
 
+@extend_schema_view(
+    put=extend_schema(request={"application/json": record()}, responses={200: record(favorite="boolean")}),
+    delete=extend_schema(responses={204: None}),
+)
 class FavoriteFoodView(APIView):
     permission_classes = [permissions.IsAuthenticated]
 
