@@ -1,11 +1,10 @@
 import base64
-from io import BytesIO
 from uuid import uuid4
 
 from django.db import transaction
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
-from PIL import Image
+import simplejpeg
 from rest_framework.exceptions import APIException, ValidationError
 
 from nutrition.models import Food, MealEntry
@@ -44,21 +43,25 @@ def sanitize_photo(encoded):
     """Decode only JPEG and rebuild from pixels to strip EXIF, profiles and trailing bytes."""
     try:
         raw = base64.b64decode(encoded, validate=True)
-        # Reject non-JPEG containers before Pillow opens a decoder. Keep the
-        # JPEG allowlist below as a second check, independent of the signature.
         if len(raw) > 1_500_000 or not raw.startswith(b"\xff\xd8\xff"):
             raise ValueError
-        with Image.open(BytesIO(raw), formats=["JPEG"]) as photo:
-            if (photo.format != "JPEG" or max(photo.size) > 4096
-                    or photo.width * photo.height > 6_000_000):
-                raise ValueError
-            photo.thumbnail((1024, 1024))
-            output = BytesIO()
-            clean = photo.convert("RGB")
-            clean.info.clear()
-            clean.save(output, "JPEG", quality=82)
-            return base64.b64encode(output.getvalue()).decode("ascii")
-    except (OSError, ValueError, SyntaxError, Image.DecompressionBombError):
+        height, width, _, _ = simplejpeg.decode_jpeg_header(raw, strict=True)
+        side = max(height, width)
+        if min(height, width) < 1 or side > 4096 or height * width > 6_000_000:
+            raise ValueError
+        # libjpeg-turbo scales the DCT in eighths. Pick the largest scale
+        # within 1024 px before decoding, without copying APP/EXIF segments.
+        target = (side * min(8, 8192 // side) + 7) // 8
+        pixels = simplejpeg.decode_jpeg(
+            raw, colorspace="RGB", strict=True,
+            min_width=target if width >= height else 0,
+            min_height=target if height > width else 0,
+        )
+        if max(pixels.shape[:2]) > 1024:
+            raise ValueError
+        jpeg = simplejpeg.encode_jpeg(pixels, colorspace="RGB", colorsubsampling="420", quality=82)
+        return base64.b64encode(jpeg).decode("ascii")
+    except (OSError, ValueError, OverflowError, RuntimeError):
         raise ValidationError({"code": "invalid_image"}) from None
 
 

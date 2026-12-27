@@ -4,6 +4,14 @@
 
 [Notes de version](notes-v4.0.0.md) · [Soutenance EMSI](soutenance-emsi.md) · [Matrice mobile](recette-mobile-v4.md) · [Rapport historique du 26 décembre](validation-v4-26-decembre.md)
 
+## Candidat sans Pillow · 27 décembre, 20 h 16 UTC
+
+Le backend et ses tests utilisent simplejpeg 1.10.1 et NumPy 2.5.5. Le [contrôle de sécurité](security.md#dépendances) a vérifié le retrait de Pillow sans exclusion de l’avis. Les 164 tests Django et les 136 tests JavaScript passent. Lint, TypeScript, Expo Doctor 20/20, schéma OpenAPI et audits des dépendances épinglées ont réussi. HSTS reste actif sans préchargement. Les résultats historiques sur Pillow ci-dessous précèdent son remplacement.
+
+Sur la nouvelle Preview protégée, avec `cloud.disabled=true` vérifié sur le Mac, Expo Web a obtenu quatre réponses réelles. Coach en 13,42 s, suivi en 13,07 s, programme de deux séances en 13,25 s et analyse de la salade publique en 31,81 s. La correction à 123 g et la confirmation ont abouti. Ces mesures concernent une exécution ponctuelle, avant publication.
+
+Une nouvelle sauvegarde chiffrée à 20 h 16 UTC a servi à répéter les sept migrations avec le nouvel environnement. Les 25 tables initiales ont conservé toutes leurs lignes. Le peuplement répété, la seconde restauration et la compatibilité V3 sur données synthétiques ont réussi. Le contrôle de bascule après gel des écritures reste distinct de cette répétition.
+
 ## Contrôle de bascule du 27 décembre à 20 h 05 UTC
 
 - Sauvegarde V3 fraîche par connexion Neon directe en lecture seule. Déchiffrement et restauration isolée vérifiés. Les 25 tables V3 ont conservé toutes leurs lignes après les sept migrations et deux passages du peuplement. Une seconde restauration a retrouvé l’instantané de référence.
@@ -68,7 +76,7 @@ Les trois photos publiques sont référencées dans le [rapport initial](validat
 ## Conditions avant diffusion
 
 1. **Clés et purge.** Obtenir une preuve privée de rotation ou une autorisation de remplacement. Conserver des clés JWT et Django distinctes. `CRON_SECRET` est absent des métadonnées observées. La route planifiée refuse alors l’appel. Prévoir un secret indépendant après accord et vérifier la purge sur données fictives. [Procédure](secrets.md).
-2. **Pillow et HTTPS.** Le correctif local refuse les signatures non JPEG avant décodage. L’avis CVE-2026-137940 reste ouvert sur 13.0.0. Vérifier la publication du correctif, réépingler, réauditer et tester avant diffusion. Documenter la décision sur le préchargement HSTS après revue des domaines. [Revue de sécurité](security.md).
+2. **JPEG et HTTPS.** Pillow a été retiré. Vérifier après bascule le traitement réel de la photo publique, le comportement HTTPS et le domaine avant toute décision de préchargement HSTS.
 3. **Appareils.** iPhone 14 hors ligne et aucun Android connecté. Rejouer [toute la recette](recette-mobile-v4.md#recette-physique-à-compléter), notamment les 39 mouvements, les gestes de bord, la mémoire et la cadence, Face ID, Touch ID ou biométrie Android, les rappels application fermée, les claviers et la caméra. Vérifier les signatures des builds candidats.
 4. **Intégration.** Après accord, soumettre les compléments à `develop` par une nouvelle PR. Contrôler la compatibilité V3 en préproduction isolée et attendre les résultats CI du commit retenu. Conserver le backend V3 de secours et la base intacte. Refaire une sauvegarde au moment de la bascule, vérifier le plan puis suivre le [guide d’exploitation](vercel.md#mise-en-service-v4-après-validation).
 5. **Publication.** Autorisations explicites requises pour les modifications distantes, la fusion, le déploiement, les signatures et la publication des artefacts. Ne pas publier les binaires de développement ni l’archive PostgreSQL.

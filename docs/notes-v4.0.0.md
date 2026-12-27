@@ -15,11 +15,13 @@ Cette version relie la préparation d’une séance, son exécution et le suivi 
 
 Les fichiers publiés et les QR existants concernent la V3. Aucun binaire de distribution V4 n’accompagne ce brouillon. FitLife Dev dispose d’un identifiant indépendant. Une connexion initiale est nécessaire. Une future rotation de signature peut également imposer une reconnexion.
 
+Nutrition Vision utilise un décodeur JPEG dédié sans Pillow. L’agent exige la confirmation du mode local exclusif d’Ollama avant de prendre une tâche et avant de transmettre son contenu au modèle.
+
 Le backend utilise [sept migrations et deux commandes de peuplement](reprise-postgresql.md). Sur une copie restaurée de la V3, les sept migrations ont conservé les lignes d’origine. Le double peuplement et une seconde restauration indépendante ont été vérifiés. Refaire un export après suspension des écritures avant la bascule.
 
 ## Avant diffusion
 
-Consulter le [bilan de validation](release-v4.md) pour le suivi Pillow, la rotation, la purge et les contrôles sur appareils. La disponibilité des rappels dépend du système. Les illustrations et les estimations nutritionnelles demandent une vérification humaine.
+Consulter le [bilan de validation](release-v4.md) pour la sécurité du décodeur JPEG, la rotation, la purge et les contrôles sur appareils. La disponibilité des rappels dépend du système. Les illustrations et les estimations nutritionnelles demandent une vérification humaine.
 
 ## Équipe
 

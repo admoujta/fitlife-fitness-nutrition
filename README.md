@@ -326,11 +326,11 @@ Le [guide Vercel et Neon](docs/vercel.md) décrit le déploiement de production.
 
 | Contrôle V4 | Résultat local du 27 décembre 2026 |
 | --- | --- |
-| Django et PostgreSQL 17 | 162 tests réussis. Sept migrations et seconde restauration vérifiées sur une copie V3 |
+| Django et PostgreSQL 17 | 164 tests réussis. Sept migrations et seconde restauration vérifiées sur une copie V3 |
 | JavaScript | 136 tests réussis dont 55 sur le moteur anatomique |
 | Expo | TypeScript, ESLint, Doctor 20/20, exports Web, iOS et Android |
 | API | [OpenAPI 3.0.3](docs/openapi-v4.yaml) validé, 49 chemins et 79 opérations |
-| À valider | [Appareils physiques](docs/recette-mobile-v4.md), rotation de la clé Django, suivi Pillow et purge planifiée |
+| À valider | [Appareils physiques](docs/recette-mobile-v4.md), rotation des clés et purge planifiée |
 
 Le [rapport de validation](docs/release-v4.md) distingue les essais réels, les simulations et les conditions de diffusion. [Préparation Vercel et Neon](docs/vercel.md) · [Historique](CHANGELOG.md)
 
