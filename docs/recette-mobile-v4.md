@@ -1,6 +1,6 @@
 # FitLife Dev · validation mobile V4
 
-Branche `feature/fitlife-v4` · [PR #44 vers develop](https://github.com/admoujta/fitlife-fitness-nutrition/pull/44). La V3 publiée garde son identifiant. Le profil de développement installe **FitLife Dev**, identifiant `com.admoujta.fitlife.dev`, schéma `fitlife-dev`. Il faut se connecter une première fois dans cette application distincte. Conserver les binaires et identifiants de production actuels.
+[PR #44](https://github.com/admoujta/fitlife-fitness-nutrition/pull/44) intégrée à `develop`. Les compléments de préparation restent locaux sur `feature/fitlife-v4`. [Rapport à jour](release-v4.md). La V3 publiée garde son identifiant. Le profil de développement installe **FitLife Dev**, identifiant `com.admoujta.fitlife.dev`, schéma `fitlife-dev`. Il faut se connecter une première fois dans cette application distincte. Conserver les binaires et identifiants de production actuels.
 
 ## Démarrage du Mac et du téléphone
 
@@ -73,6 +73,18 @@ npx eas-cli@latest build --platform android --profile development
 ```
 
 ## Recette physique à compléter
+
+**Non exécutée sur les deux plateformes.** Utiliser deux comptes fictifs et noter pour chaque appareil le modèle, le système, le commit, le thème, la langue, le résultat observé et une preuve sans données privées. Distinguer le refus de permission, l’application fermée normalement et l’arrêt forcé.
+
+| Essai | iPhone | Android |
+| --- | --- | --- |
+| Verrou, annulation et retour après cinq minutes | À faire | À faire |
+| Huit rappels, routage et changement de compte | À faire | À faire |
+| Clavier, brouillon et réponse longue | À faire | À faire |
+| Caméra, galerie et confirmation unique | À faire | À faire |
+| 39 mouvements, gestes système et cadence | À faire | À faire |
+
+
 
 | Parcours | Vérifications sur appareil |
 | --- | --- |

@@ -1,4 +1,8 @@
-# Contrat API commun FitLife
+# API FitLife · 4.0.0
+
+[Schéma OpenAPI 3.0.3 validé](openapi-v4.yaml) · 48 chemins et 78 opérations. Le document décrit le candidat V4. La production publique sert toujours V3. Pour reproduire le schéma sur une base de test configurée, exécuter depuis la racine `backend/.venv/bin/python backend/manage.py spectacular --validate --fail-on-warn --file /tmp/fitlife-openapi.yaml`.
+
+La déconnexion révoque le jeton de renouvellement fourni. Un jeton d’accès déjà émis conserve sa durée de validité. Les données biométriques restent sur l’appareil. La tâche planifiée et les vues de documentation ne font pas partie des 78 opérations métier.
 
 Utilisez `Accept: application/json` et envoyez les corps de requête avec `Content-Type: application/json`. Les chemins ci-dessous incluent leur barre oblique finale.
 
@@ -27,11 +31,11 @@ Ces routes sont disponibles après migration du backend V4. Le JWT d’accès es
 | `GET /api/preferences/` | Renvoie la langue du compte, français par défaut. |
 | `PATCH /api/preferences/` | `{"language":"ar"}` avec `fr`, `en` ou `ar`. Renvoie le choix enregistré. |
 | `GET /api/sleep/?days=7&end=2026-12-22` | Période de 7, 30 ou 90 jours, fin incluse. Par défaut 7 jours jusqu’au jour UTC courant. |
-| `PUT /api/sleep/{date}/` | Crée une nuit (201) ou remplace celle du compte (200). Pour une création seule, utiliser `If-None-Match: *`. Le statut 412 indique que la nuit existe déjà. |
-| `DELETE /api/sleep/{date}/` | 204 ou 404 si absente pour ce compte. |
+| `PUT /api/sleep/{day}/` | Crée une nuit (201) ou remplace celle du compte (200). Pour une création seule, utiliser `If-None-Match: *`. Le statut 412 indique que la nuit existe déjà. |
+| `DELETE /api/sleep/{day}/` | 204 ou 404 si absente pour ce compte. |
 | `PUT /api/workouts/exercises/{id}/favorite/` | Corps vide JSON. Le serveur renvoie `{"is_favorite":true}`. |
 | `DELETE /api/workouts/exercises/{id}/favorite/` | Retire le favori du compte, 204. |
-| `GET /api/ai/status/` | Configuration du fournisseur et quota disponible. |
+| `GET /api/ai/status/` | Fournisseur et quota. Désactivé, le serveur renvoie `{"configured":false,"provider":null,"remaining":0}`. |
 | `GET, POST /api/ai/conversations/` | Liste ou création d’un fil. |
 | `DELETE /api/ai/conversations/{id}/` | Suppression du fil et de ses messages. |
 | `GET, POST /api/ai/conversations/{id}/messages/` | Lecture ou envoi avec consentement et contexte sportif optionnel. |
@@ -137,7 +141,7 @@ Importez depuis `src/services/api.js`.
 
 Au démarrage, `AuthContext` attend `hasSession()`. Si une session est présente, il charge `auth/me/` puis `profile/` avant de monter les six onglets protégés. Le formulaire de connexion utilise `login` avec un compte Django existant. Le bouton Déconnexion appelle `clearSession({ revoke: true })` pour demander aussi la révocation au serveur. Hors ligne, le jeton distant peut rester valide jusqu’à son expiration. Une session web vit en mémoire, donc un rechargement complet demande une nouvelle connexion. Sur Android et iOS, le refresh token est restauré depuis SecureStore.
 
-Le délai par défaut est de 10 secondes. Les demandes de génération IA disposent de 35 secondes. Le client partage un seul renouvellement entre les requêtes concurrentes et rejoue chaque requête au plus une fois après un `401`. Une erreur réseau lors du renouvellement conserve la session pour un prochain essai. Les erreurs du client exposent `code`, `status`, `message` et `data`. Utilisez `session_expired` pour demander une reconnexion, `storage_error` pour signaler un échec de SecureStore, `network_error` ou `timeout` pour permettre une nouvelle tentative, et `http_error` pour traiter les réponses de validation ou de permission. Évitez de consigner les identifiants et les en-têtes d’authentification.
+Le délai par défaut est de 10 secondes. Le délai client de génération est de 100 secondes pour Ollama et de 35 secondes pour les autres fournisseurs. Les appels distants sont désactivés pour la diffusion prévue. Le client partage un seul renouvellement entre les requêtes concurrentes et rejoue chaque requête au plus une fois après un `401`. Une erreur réseau lors du renouvellement conserve la session pour un prochain essai. Les erreurs du client exposent `code`, `status`, `message` et `data`. Utilisez `session_expired` pour demander une reconnexion, `storage_error` pour signaler un échec de SecureStore, `network_error` ou `timeout` pour permettre une nouvelle tentative, et `http_error` pour traiter les réponses de validation ou de permission. Évitez de consigner les identifiants et les en-têtes d’authentification.
 
 Vérifications depuis la racine.
 

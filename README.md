@@ -4,11 +4,9 @@
 
 <img src="assets/brand/logo.png" width="128" alt="Logo FitLife" />
 
-# FitLife • V4 en validation
+# FitLife · Fitness & Nutrition
 
-**Ton activité. Ton alimentation. Ta progression.**
-
-Application multiplateforme de suivi sportif et nutritionnel
+Entraînements, nutrition et progression sur Android, iOS et Web. Chaque séance terminée et chaque repas confirmé alimentent le bilan du membre.
 
 **EMSI Casablanca · Projet de développement mobile · 2026–2027**
 
@@ -19,7 +17,7 @@ Application multiplateforme de suivi sportif et nutritionnel
 [![Validation V4](https://img.shields.io/badge/V4-Rapport%20de%20tests-16A34A?style=flat-square)](docs/release-v4.md)
 [![API](https://img.shields.io/badge/API-Health%20check-090B14?style=flat-square&logo=vercel)](https://fitlife-v3-api.vercel.app/api/health/)
 
-**V4** · [Client de développement iPhone et Android](docs/recette-mobile-v4.md) · [Rapport de validation](docs/release-v4.md) · [Bilan et galerie avant/après](docs/fitlife-v4.md) · [Installation locale](#installation) · [Changements](CHANGELOG.md)
+**v4.0.0 en validation** · [Bilan et décision](docs/release-v4.md) · [Notes de version](docs/notes-v4.0.0.md) · [Démo EMSI](docs/soutenance-emsi.md) · [Tester sur téléphone](docs/recette-mobile-v4.md)
 
 **Téléchargements de la version publiée V3**
 
@@ -35,17 +33,23 @@ Application multiplateforme de suivi sportif et nutritionnel
 
 ## Découvrir la V4
 
-| Tableau de bord | Sommeil | Bibliothèque interactive | Arabe |
+| Tableau de bord | Sommeil | Squat en 3D | Arabe |
 | :---: | :---: | :---: | :---: |
-| <img src="docs/screenshots/v4/accueil-v4.png" alt="Accueil V4" width="200"> | <img src="docs/screenshots/v4/sommeil-v4.png" alt="Journal de sommeil" width="200"> | <img src="docs/screenshots/v4/fitness-3d.png" alt="Sélection d’un muscle" width="200"> | <img src="docs/screenshots/v4/arabe-v4.png" alt="Lecture de droite à gauche" width="200"> |
+| <img src="docs/screenshots/v4/accueil-v4.png" alt="Accueil V4" width="200"> | <img src="docs/screenshots/v4/sommeil-v4.png" alt="Journal de sommeil" width="200"> | <img src="docs/screenshots/v4/mouvement-squat.png" alt="Squat au point bas" width="200"> | <img src="docs/screenshots/v4/arabe-v4.png" alt="Lecture de droite à gauche" width="200"> |
 
-Captures Chrome avec données de test. La capture 3D utilise une API simulée et précède l’ouverture optionnelle du modèle. La V4 propose six onglets, huit rappels, trois langues et les thèmes clair, sombre ou automatique. Le Coach et Vision sont désactivés par défaut. La [démo locale Gemini](docs/ai.md#google-gemini-en-démonstration-locale) utilise cinq questions fictives et une photo publique. Pour le chat libre et les photos, la [configuration locale Ollama](docs/ai.md#ollama-local) utilise le Mac qui héberge Django et PostgreSQL. Le projet Google gratuit reste réservé aux entrées de démonstration.
+Captures Web sur données de test. Les 39 exercices disposent d’une démonstration articulée. L’application propose huit rappels locaux, trois langues dont l’arabe RTL, et les thèmes clair, sombre et automatique.
+
+La V3 reste la version publique. La [PR #44](https://github.com/admoujta/fitlife-fitness-nutrition/pull/44) a intégré la V4 à `develop`. Pour la démonstration, Django appelle Ollama sur le Mac avec Qwen3-VL. L’IA distante reste désactivée.
 
 [Coach et Vision](docs/ai.md) · [Moteur 3D](docs/fitness-v4.md) · [Langues et RTL](docs/i18n.md) · [Sécurité](docs/security.md) · [API](docs/api.md)
 
 <a id="android"></a>
 
 ## Télécharger la V3
+
+<details>
+<summary>Installation, QR codes et intégrité des fichiers V3</summary>
+
 
 **Une seule application, trois plateformes, un compte partagé.** Les fichiers de la version 3.0.0 sont publiés dans [GitHub Releases](https://github.com/admoujta/fitlife-fitness-nutrition/releases/tag/v3.0.0).
 
@@ -106,6 +110,8 @@ shasum -a 256 -c SHA256SUMS.txt
 ```
 
 La signature personnelle de l’IPA modifie ensuite son empreinte.
+
+</details>
 
 </details>
 
@@ -177,21 +183,21 @@ Avec une API disponible et un compte de test, suis ce parcours pour vérifier qu
 ## Architecture
 
 ```mermaid
-flowchart TD
-    W["Web · GitHub Pages"] --> C["Client Axios · HTTPS / JWT"]
-    R["Android · APK signé"] --> M["Mobile · React Native / Expo"]
-    I["iOS · signature EAS prévue"] --> M
-    M --> C
-    C --> A["Django REST · Vercel"]
-    A -->|TLS| D[("PostgreSQL · Neon")]
-    A -->|Recherche code-barres| O["Open Food Facts"]
-    A --> P["Comptes · Sommeil · Sécurité"]
-    A --> Q["Intelligence · Consentement et quotas"]
-    Q -. activation serveur .-> F["Ollama local ou fournisseur autorisé"]
-    M --> B["Projection 3D locale et schéma 2D"]
-    M --> N["Notifications locales"]
-    M --> S["SecureStore et biométrie facultative"]
-    A --> G["Progression · Programmes · Journal"]
+flowchart LR
+    subgraph hosted["Cible V4 après autorisation"]
+        Web["GitHub Pages"] -->|HTTPS + JWT| API["Django REST · Vercel"]
+        App["Expo · Android et iOS"] -->|HTTPS + JWT| API
+        API -->|Pool TLS| PG[("PostgreSQL 17 · Neon")]
+        API -->|Code-barres| OFF["Open Food Facts"]
+        API --- IA["IA désactivée"]
+        App --- OS["Biométrie, SecureStore, rappels"]
+    end
+    subgraph local["Démonstration EMSI isolée"]
+        Dev["FitLife Dev ou Web local"] --> Django["Django de test"]
+        Django --> DB[("PostgreSQL de test")]
+        Django -->|127.0.0.1| Model["Ollama · Qwen3-VL"]
+    end
+    CI["GitHub Actions · contrôles de PR"] -. "publication depuis main" .-> Web
 ```
 
 | Couche | Technologies / hébergement | Responsabilité |
@@ -200,7 +206,7 @@ flowchart TD
 | Backend | Python 3.13, Django 5.2, Django REST Framework | Validation et logique métier |
 | Authentification | Simple JWT, SecureStore, LocalAuthentication | Session et contrôle des accès |
 | Base de données | PostgreSQL 17, Neon | Persistance relationnelle et isolation des comptes |
-| Infrastructure | Vercel Hobby, GitHub Pages, EAS Build | API HTTPS, publication Web et distribution des artefacts via GitHub Releases |
+| Infrastructure | Vercel Hobby, Neon Free, GitHub Pages | API HTTPS, stockage et client Web. Les builds de développement sont locaux. |
 | Développement | Docker Compose, GitHub Actions | Environnements reproductibles et contrôles automatisés |
 
 Les écrans utilisent un client HTTP partagé. Django limite l’accès aux données au compte authentifié. Les préférences de rappel sont synchronisées avec le serveur. Sur mobile, la planification des rappels est confiée au système selon les autorisations accordées.
@@ -236,6 +242,8 @@ Pour la V4, utiliser une API de développement isolée. L’URL de base de la V3
 | POST | `/api/auth/logout/` | Révocation du jeton de renouvellement |
 | GET / PATCH | `/api/preferences/` | Langue |
 | GET | `/api/sleep/` | Journal et statistiques |
+| POST | `/api/ai/conversations/{id}/messages/` | Question du Coach avec consentement |
+| POST | `/api/ai/vision/` puis `/api/ai/vision/{id}/confirm/` | Estimation, puis repas confirmé |
 | GET | `/api/ai/status/` | État du fournisseur et quota |
 | GET / PUT | `/api/profile/reminders/` | Préférences de rappel |
 
@@ -273,7 +281,7 @@ cp -n .env.example .env.local
 | `backend/.env` | Génère une clé `DJANGO_SECRET_KEY` et un mot de passe `POSTGRES_PASSWORD` distincts. Reprends ce mot de passe dans `DATABASE_URL` en respectant l’encodage des URL. |
 | `.env.local` | Pour Expo Web sur le même ordinateur, utilise `EXPO_PUBLIC_API_URL=http://127.0.0.1:8001/api/`. |
 
-Génère deux secrets indépendants de 64 octets avec ton gestionnaire de secrets. Conserve ces valeurs dans le fichier local du serveur. Les variables `EXPO_PUBLIC_*` sont lisibles dans l’application. Consulte le [guide PostgreSQL](backend/README.md) si un volume existe déjà.
+Génère des secrets indépendants avec ton gestionnaire de secrets. Hors debug, renseigne également `DJANGO_JWT_SIGNING_KEY`, distincte de `DJANGO_SECRET_KEY`. Conserve ces valeurs dans le fichier local du serveur. Les variables `EXPO_PUBLIC_*` sont lisibles dans l’application. Consulte le [guide PostgreSQL](backend/README.md) si un volume existe déjà.
 
 #### 3. Initialiser les données et lancer le Web
 
@@ -310,7 +318,15 @@ Le [guide Vercel et Neon](docs/vercel.md) décrit le déploiement de production.
 
 ## Vérifications
 
-**V4 en local** · 151 tests Django et 85 tests JavaScript réussis. [Résultats actualisés et tests physiques à effectuer](docs/recette-mobile-v4.md). TypeScript sur les services, ESLint, Expo Doctor et les exports Web, Android et iOS ont réussi. [Le rapport de validation](docs/release-v4.md) distingue les essais PostgreSQL, les simulations de fournisseurs et les tests natifs encore nécessaires.
+| Contrôle V4 | Résultat local du 27 décembre 2026 |
+| --- | --- |
+| Django et PostgreSQL 17 | 152 tests réussis, restauration et six migrations vérifiées |
+| JavaScript | 133 tests réussis dont 55 sur le moteur anatomique |
+| Expo | TypeScript, ESLint, Doctor 20/20, exports Web, iOS et Android |
+| API | [OpenAPI 3.0.3](docs/openapi-v4.yaml) validé, 48 chemins et 78 opérations |
+| À valider | [Appareils physiques](docs/recette-mobile-v4.md), rotation de la clé Django, suivi Pillow et purge planifiée |
+
+Le [rapport de validation](docs/release-v4.md) distingue les essais réels, les simulations et les conditions de diffusion. [Préparation Vercel et Neon](docs/vercel.md) · [Historique](CHANGELOG.md)
 
 <details>
 <summary>Historique des validations V3</summary>
@@ -343,12 +359,13 @@ python backend/manage.py check
 python backend/manage.py makemigrations --check --dry-run
 python backend/manage.py migrate --check
 python backend/manage.py spectacular --validate --fail-on-warn --file /tmp/fitlife-openapi.yml
-(cd backend && python manage.py test)
+(cd backend && DEBUG=True python manage.py test --noinput)
 node --experimental-test-module-mocks --test tests/*.test.mjs
 npx tsc --noEmit
-npm run lint
-npx expo-doctor
+npx expo lint --no-cache
+npx --yes expo-doctor@1.21.9
 npm audit
+python -m pip check
 ```
 
 Vérification locale du serveur de développement.
@@ -376,7 +393,7 @@ La sonde health confirme que Django répond et ready vérifie la connexion Postg
 
 ## Équipe et contributions
 
-Projet académique en développement mobile, réalisé par cinq membres à l’EMSI Casablanca. Le tableau reprend les responsabilités historiques. Les travaux transversaux de la PR #44 sont détaillés dans le [rapport V4](docs/release-v4.md).
+Projet académique en développement mobile, réalisé par cinq membres à l’EMSI Casablanca. Le tableau reprend les responsabilités historiques. Les travaux transversaux sont détaillés dans le [rapport initial](docs/validation-v4-26-decembre.md) et le [bilan V4](docs/release-v4.md).
 
 | Membre | Contribution principale |
 | --- | --- |
