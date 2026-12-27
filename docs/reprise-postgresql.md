@@ -5,7 +5,7 @@
 Une connexion directe à Neon PostgreSQL 17 a servi uniquement à la lecture. L’export au format personnalisé et le contrôle des données ont partagé le même instantané en isolation `REPEATABLE READ`, avec `pg_export_snapshot()` et `pg_dump --snapshot`. L’archive a été chiffrée en CMS avec AES-256-GCM. La clé de récupération et la copie chiffrée sont hors dépôt, dans deux répertoires privés du même Mac. Il reste à mettre la clé en coffre et une copie chiffrée sur un support distinct sous le contrôle du responsable. Ne joindre ni l’archive ni la clé à une PR.
 
 1. Le déchiffrement a restitué le flux initial à l’identique. La restauration a ciblé une nouvelle base PostgreSQL 17 locale sur stockage temporaire. Les 25 tables publiques V3 correspondaient à l’instantané, utilisateurs compris. Comparaison en mémoire des empreintes des lignes JSONB avec leurs multiplicités et le même fuseau UTC. Aucune ligne nominative dans le rapport.
-2. Les six premières migrations ci-dessous ont été appliquées sur cette copie. Les lignes précédentes sont toutes restées présentes. La comparaison permet des lignes supplémentaires, notamment les autorisations Django.
+2. La nouvelle répétition du 27 décembre à 20 h 05 UTC a appliqué les sept migrations sur une copie fraîche. Les 25 tables V3 correspondent à l’instantané. Les 40 tables obtenues après migration contiennent toutes les lignes d’origine, avec leurs multiplicités. Les relations et séquences ont été contrôlées. Le compteur de recherches utilise explicitement la clé primaire 1, avec une séquence inchangée par rapport à la source.
 3. Les deux commandes de peuplement ont été relancées. Aucune ligne V3 modifiée, aucune différence entre le premier et le second passage. Les fiches du catalogue existaient déjà.
 4. Une deuxième restauration indépendante du même export a retrouvé l’état initial. La répétition ne valide ni le routage après basculement ni les modifications postérieures à l’instantané. Aucun client de démonstration ou service d’IA n’a été branché sur ces copies.
 
@@ -49,7 +49,7 @@ Références PostgreSQL pour [l’export](https://www.postgresql.org/docs/17/app
 
 ## Migrations sur la copie isolée
 
-Charger les variables éphémères de test depuis le coffre, dont une `DATABASE_URL` visant la même base neuve, et les deux clés Django et JWT distinctes. Ne jamais charger une URL de production dans ce terminal. Depuis la racine du dépôt, activer le venv et vérifier que le plan contient exactement les six migrations attendues pour cette V3.
+Charger les variables éphémères de test depuis le coffre, dont une `DATABASE_URL` visant la même base neuve, et les deux clés Django et JWT distinctes. Ne jamais charger une URL de production dans ce terminal. Depuis la racine du dépôt, activer le venv et vérifier que le plan contient exactement les sept migrations attendues pour cette V3.
 
 ```bash
 set -euo pipefail
@@ -71,7 +71,7 @@ python backend/manage.py migrate --plan
 | `intelligence.0003_mobile_retries` | Reprise des demandes mobiles |
 | `intelligence.0004_private_jobs` | Présence du Mac, file et reçus du pilote. Deux nouvelles tables sans transformation des lignes existantes. |
 
-La septième migration a été appliquée sur PostgreSQL local et sur le projet Neon de recette vide. Rejouer les sept ensemble sur une restauration fraîche avant la bascule autorisée. Pour désactiver le pilote, arrêter les admissions et l’agent et conserver les tables. Revenir à 0003 détruirait les tâches et reçus du pilote.
+La septième migration a été validée sur la restauration V3 et sur le projet Neon de recette. Dans une autre base synthétique au schéma V4, le code V3 de `5045855` a réussi les contrôles de santé, de connexion, de profil, de journal et de séances. Pour désactiver le pilote, arrêter les admissions et l’agent et conserver les tables. Revenir à 0003 détruirait les tâches et reçus du pilote.
 
 ```bash
 python backend/manage.py migrate --noinput

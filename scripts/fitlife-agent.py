@@ -24,6 +24,10 @@ from intelligence.providers import Ollama  # noqa: E402
 from rest_framework.exceptions import APIException  # noqa: E402
 
 
+class CloudNotDisabled(Exception):
+    """Never accept private tasks when Ollama cannot confirm local-only mode."""
+
+
 class Agent:
     def __init__(self, config):
         url = urlsplit(config["origin"])
@@ -64,6 +68,8 @@ class Agent:
         result = {}
         def generate():
             try:
+                # The local server may have restarted since the last poll.
+                ensure_local()
                 result["result"] = Ollama().generate(**job["task"])
             except APIException as exc:
                 result["error"] = exc.status_code
@@ -137,6 +143,9 @@ def ensure_local():
     ).splitlines()
     if {line for line in lines if line.startswith("n")} != {"n127.0.0.1:11434"}:
         raise ValueError("Ollama must listen on 127.0.0.1 only")
+    cloud = Ollama.request("/api/status").get("cloud")
+    if not isinstance(cloud, dict) or cloud.get("disabled") is not True:
+        raise CloudNotDisabled()
 
 
 def main():
@@ -176,5 +185,7 @@ def main():
 if __name__ == "__main__":
     try:
         main()
+    except CloudNotDisabled:
+        sys.exit("Agent arrêté. Redémarrer Ollama avec OLLAMA_NO_CLOUD=1.")
     except (OSError, ValueError, APIException, KeyError, CryptoError, http.client.HTTPException) as error:
         sys.exit("Connexion impossible. Vérifier la configuration, le réseau et Ollama. " + type(error).__name__)

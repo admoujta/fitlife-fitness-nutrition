@@ -15,7 +15,7 @@ Cette version relie la préparation d’une séance, son exécution et le suivi 
 
 Les fichiers publiés et les QR existants concernent la V3. Aucun binaire de distribution V4 n’accompagne ce brouillon. FitLife Dev dispose d’un identifiant indépendant. Une connexion initiale est nécessaire. Une future rotation de signature peut également imposer une reconnexion.
 
-Le backend utilise [sept migrations et deux commandes de peuplement](reprise-postgresql.md). La restauration V3 a été vérifiée avec les six premières migrations. La septième a été testée sur la base de recette indépendante. Une répétition complète reste prévue avant diffusion.
+Le backend utilise [sept migrations et deux commandes de peuplement](reprise-postgresql.md). Sur une copie restaurée de la V3, les sept migrations ont conservé les lignes d’origine. Le double peuplement et une seconde restauration indépendante ont été vérifiés. Refaire un export après suspension des écritures avant la bascule.
 
 ## Avant diffusion
 
