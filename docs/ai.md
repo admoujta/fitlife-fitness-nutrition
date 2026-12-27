@@ -212,3 +212,31 @@ done
 ```
 
 [Le test](../scripts/check-ai.mjs) intercepte l’origine de test dans Chrome. Le [serveur temporaire](../scripts/ai_web_server.py) crée une base aléatoire, simule le transport HTTPS du fournisseur et détruit sa base en fin de parcours. Le premier état vérifie l’absence de fournisseur. Les suivants contrôlent consentement, délai, reprise, panne, quota, historique et ajout de deux aliments. Le sélecteur reçoit une icône du dépôt ou une photo publique via `FITLIFE_QA_PHOTO`. Seul le mode explicite `--ollama-live` utilise le modèle local réel. Ce scénario ne mesure ni la caméra d’un téléphone ni l’exactitude d’une estimation.
+
+## Activation automatique des nouveaux comptes
+
+La variable serveur `FITLIFE_AI_AUTO_ENABLE=yes` permet
+d'autoriser automatiquement les nouveaux comptes actifs
+lorsque `FITLIFE_AI_PROVIDER=private_mac`.
+
+Les utilisateurs sont ajoutés au groupe Django
+`fitlife-private-mac` sans recevoir de droits administrateur.
+
+Cette configuration étend le pilote initial aux nouvelles
+inscriptions lorsqu'elle est activée.
+
+Les protections existantes sont conservées :
+
+- 20 requêtes par utilisateur sur 24 heures.
+- 100 requêtes globales sur 24 heures.
+- 4 requêtes par minute et par utilisateur.
+- Consentement utilisateur obligatoire.
+- Relais privé chiffré.
+
+Le Mac, Ollama et l'agent FitLife doivent rester disponibles.
+
+La désactivation de cette variable bloque les nouvelles
+autorisations automatiques, mais ne révoque pas les accès
+déjà accordés.
+
+Les comptes existants nécessitent une activation séparée.

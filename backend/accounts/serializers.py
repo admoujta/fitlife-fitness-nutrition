@@ -1,4 +1,7 @@
+import os
+
 from django.contrib.auth import get_user_model
+from django.contrib.auth.models import Group
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import connection, transaction
@@ -93,6 +96,16 @@ class RegisterSerializer(AccountFields, serializers.Serializer):
         )
 
         UserProfile.objects.create(user=user)
+
+        if (
+            os.getenv("FITLIFE_AI_AUTO_ENABLE") == "yes"
+            and os.getenv("FITLIFE_AI_PROVIDER") == "private_mac"
+            and user.is_active
+        ):
+            group, _ = Group.objects.get_or_create(
+                name="fitlife-private-mac"
+            )
+            user.groups.add(group)
 
         return user
 
