@@ -6,7 +6,7 @@ La branche `feature/fitlife-v4` part de `develop` au commit `c6b16cb`. Elle cons
 
 ## Galerie avant et après
 
-Les captures viennent de Chrome sur les exports Expo Web. Les accueils montrent le même compte de démonstration. Les vues Coach et Vision montrent le service désactivé. Les [deux captures Fitness](fitness-v4.md) utilisent une API de test simulée.
+Les captures viennent de Chrome sur les exports Expo Web. Les accueils montrent le même compte de démonstration. Les vues Coach et Vision montrent le service désactivé. Les [captures des mouvements](fitness-v4.md) utilisent le catalogue Django de test.
 
 | Écran | V3 | V4 |
 | --- | --- | --- |
@@ -31,7 +31,7 @@ Le test réel du 22 décembre a renvoyé trois statuts 201. Deux séances propos
 | --- | --- | --- |
 | [Coach](ai.md) | Fils privés, historique paginé, suggestions, programmes, conseils de récupération et comparaison de deux semaines. Le partage des statistiques nécessite un accord distinct. | Le modèle choisit parmi des options contrôlées. Le serveur compose la réponse après validation complète, sans diffusion progressive. Pertinence en conditions réelles à évaluer. |
 | [Nutrition Vision](ai.md) | Appareil photo ou galerie, compression, aperçu et consentement, estimation de plusieurs aliments, correction et substitution par une fiche existante avant confirmation. Scanner conservé. | Test sur une image neutre et réponses simulées. Aucune précision de reconnaissance mesurée. Les fiches de catalogue et les estimations IA ont des provenances distinctes. |
-| [Sport](fitness-v4.md) | Rotation, zoom, déplacement, sélections, face et dos, schéma de secours, guides et favoris reliés aux séances. | Modèle stylisé, quatre démonstrations articulées. Les autres mouvements gardent leurs consignes écrites. |
+| [Sport](fitness-v4.md) | Rotation, zoom, déplacement, sélections, face et dos, schéma de secours, guides et favoris reliés aux séances. | 39 mouvements articulés, lecture par phase et plein écran. Recette physique en attente. |
 | Sommeil | Saisie et correction par date de réveil, historique, statistiques et sélection dans le graphique, résumé sur l’accueil, rappel local facultatif. | Durée calculée entre deux heures déclarées. Aucune phase, mesure physiologique ou synchronisation de capteur. Les suggestions relèvent de [l’hygiène du sommeil](https://www.cdc.gov/sleep/about/index.html). |
 | [Interface](i18n.md) | Palette Midnight Neon, cartes, anneaux interactifs, navigation à six onglets, transitions, indicateurs de chargement, réduction des mouvements et retours haptiques compatibles. Trois langues et trois thèmes. | Les contenus personnels et produits externes conservent leur libellé. Les textes système de permission configurés dans Expo restent en français. Accessibilité et haptique à contrôler sur appareils. |
 
@@ -72,7 +72,7 @@ Les migrations ont été exercées sur base neuve et sur une base V3 reconstruit
 | Expo Doctor | 20 contrôles réussis sur 20. |
 | Chrome et Django local avant Gemini | [27 écrans ou états × 3 langues × 3 thèmes](i18n.md) donnent 243 passages réussis. Trois formats répartis sur les combinaisons, de 360 × 800 à 1 280 × 820. Aucun débordement horizontal détecté dans les zones contrôlées. |
 | Chrome et IA simulée | [Scénario reproductible](ai.md#parcours-de-validation-web-sans-frais) réussi avec consentement, absence de clé, indisponibilité, quota, délai, reprise, historique et confirmation de deux aliments corrigés. |
-| Performance 3D | Sur 360 projections Node après chauffe, médiane de 0,288 ms et 95e centile de 0,493 ms. Le test exclut React et le rendu SVG. [Protocole et limites](fitness-v4.md#validation-et-limites). |
+| Performance 3D | Environ 101 tracés par image sur 360 projections Node du curl après chauffe. Le test exclut React et le rendu SVG. [Protocole et limites](fitness-v4.md#validation-et-limites). |
 | Construction | Exports Expo Web, Android et iOS réussis. Paquets Hermes d’environ 3,6 Mo par plateforme mobile. Construction Pages réussie après installation npm isolée. |
 | Dépendances et secrets | [Revue OWASP](security.md), aucune alerte sur les versions Python analysées, 15 entrées npm transitives ouvertes et [rotation historique à confirmer](secrets.md). |
 

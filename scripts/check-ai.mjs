@@ -23,7 +23,7 @@ const personal = local || process.argv[3] === '--mock-personal';
 const gemini = process.argv[3] === '--gemini';
 const history = process.argv[3] === '--history';
 const language = gemini || history ? process.argv[4] || 'fr' : 'fr';
-const { t } = makeLocale(language, { ...core, ...fitness, ...v4 });
+const { t, number } = makeLocale(language, { ...core, ...fitness, ...v4 });
 const server = spawn(
   'backend/.venv/bin/python',
   ['scripts/ai_web_server.py', ...(history || gemini || personal ? [process.argv[3]] : [])],
@@ -55,6 +55,7 @@ try {
   context = await browser.newContext({
     viewport: { width: 393, height: 852 },
     reducedMotion: 'reduce',
+    hasTouch: history,
     serviceWorkers: 'block',
   });
   page = await context.newPage();
@@ -179,7 +180,63 @@ try {
     await field(t('Rechercher un exercice')).fill('Squat');
     await page.getByText(t('Squat'), { exact: true }).last().click();
     await wait(t('À éviter'));
-    assert.equal(await control(t('Voir le mouvement')).count(), 0);
+    await click(t('Voir le mouvement'));
+    await wait(t('Animations réduites · utilise les phases.'));
+    assert.equal(await control(t('Démonstration')).count(), 0);
+    await click(t('Phase suivante'));
+    await wait(t('Descente'));
+    stage = 'Manipulation anatomique · ' + language;
+    const before = page.url();
+    await click(t('Plein écran'));
+    const canvas = page.getByTestId('anatomy-stage').last();
+    const reading = page.getByText(/° · /).last();
+    const home = await reading.innerText();
+    const touch = await context.newCDPSession(page);
+    async function swipe(dx, dy) {
+      await canvas.scrollIntoViewIfNeeded();
+      const box = await canvas.boundingBox();
+      const x = box.x + box.width / 2 - dx / 2, y = box.y + box.height / 2 - dy / 2;
+      for (let i = 0; i <= 10; i++) {
+        await touch.send('Input.dispatchTouchEvent', {
+          type: i ? 'touchMove' : 'touchStart',
+          touchPoints: [{ x: x + dx * i / 10, y: y + dy * i / 10 }],
+        });
+      }
+      await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    }
+    await swipe(94, 4);
+    assert.notEqual(await reading.innerText(), home);
+    await click(t('Recentrer'));
+    assert.equal(await reading.innerText(), home);
+    await click(t('Vue arrière'));
+    assert.ok((await reading.innerText()).includes(number(180) + '°'));
+    await click(t('Vue avant'));
+    await click(t('Agrandir'));
+    assert.ok((await reading.innerText()).includes(number(1.5, 1) + '×'));
+    const shape = canvas.locator('path').first();
+    const previous = await shape.getAttribute('d');
+    await click(t('Déplacer'));
+    await swipe(0, -65);
+    assert.notEqual(await shape.getAttribute('d'), previous);
+    await click(t('Réduire'));
+    await click(t('Schéma 2D'));
+    await canvas.waitFor({ state: 'hidden' });
+    await click(t('Phase précédente'));
+    await wait(t('Départ'));
+    await click(t('Anatomie 3D'));
+    await click(t('Quitter le plein écran'));
+    await canvas.scrollIntoViewIfNeeded();
+    const front = await reading.innerText();
+    const top = (await canvas.boundingBox()).y;
+    await swipe(1, -75);
+    await page.waitForFunction(
+      (y) => document.querySelector('[data-testid="anatomy-stage"]').getBoundingClientRect().top < y - 12,
+      top,
+    );
+    assert.equal(await reading.innerText(), front);
+    assert.equal(page.url(), before);
+    await touch.detach();
+    await click(t('Masquer la démonstration'));
     const create = control(t('Utiliser dans une nouvelle séance'));
     await create.scrollIntoViewIfNeeded();
     const bounds = await create.boundingBox();
@@ -189,12 +246,39 @@ try {
     await field(t('Rechercher un exercice')).fill('Hammer Curl');
     await page.getByText(t('Curl marteau'), { exact: true }).last().click();
     await click(t('Voir le mouvement'));
+    for (const rate of [0.5, 1, 1.5]) await click(t('Vitesse {rate}×', { rate: number(rate, 1) }));
+    await click(t('Désactiver la répétition'));
     await click(t('Démonstration'));
     await click(t('Pause'));
+    await click(t('Démonstration'));
+    await control(t('Démonstration')).waitFor();
+    await click(t('Activer la répétition'));
     await click(t('Masquer la démonstration'));
     await click(t('Fermer'));
     assert.deepEqual(errors, []);
-    console.log(language, 'fitness OK · squat, défilement et curl');
+    console.log(language, 'fitness OK · squat, gestes, plein écran, 2D, défilement et curl');
+    if (process.env.FITLIFE_QA_ALL_MOTIONS === '1') {
+      const catalogue = await get('workouts/exercises/');
+      assert.equal(catalogue.length, 39);
+      await page.setViewportSize({ width: 393, height: 852 });
+      for (const entry of catalogue) {
+        stage = 'Démonstration · ' + entry.name;
+        await field(t('Rechercher un exercice')).fill(entry.name);
+        await page.getByText(t(entry.display_name_fr || entry.name), { exact: true }).last().click();
+        await click(t('Voir le mouvement'));
+        await click(t('Plein écran'));
+        const count = await canvas.locator('path').count();
+        assert.ok(count > 10, entry.name);
+        const snapshot = () => canvas.locator('svg').innerHTML();
+        const first = await snapshot();
+        await click(t('Phase suivante'));
+        assert.notEqual(await snapshot(), first, entry.name);
+        await click(t('Quitter le plein écran'));
+        await click(t('Fermer'));
+        assert.deepEqual(errors, []);
+        console.log('OK', entry.name);
+      }
+    }
   } else if (personal) {
     stage = local ? 'Ollama · programme' : 'Gemini simulé · consentement et programme';
     await click('Coach', 'tab');

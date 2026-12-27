@@ -83,10 +83,17 @@ export default function ExerciseCatalogScreen() {
   const navigation = useNavigation();
   const params = useLocalSearchParams();
   const selecting = String(params.selectForWorkout) === 'true';
-  const { theme, reducedMotion } = useFitTheme();
+  const { theme } = useFitTheme();
   const { bottom } = useSafeAreaInsets();
   const [anatomy, showAnatomy] = useState(false);
+  const [openedId, setOpenedId] = useState(null);
   const [demo, showDemo] = useState(false);
+  const [dragging, setDragging] = useState(false);
+  // Native back swipes can start before JS receives the first movement.
+  // Reserve the gesture only while the interactive area is present.
+  React.useLayoutEffect(() => {
+    navigation.setOptions({ gestureEnabled: !(anatomy || (demo && openedId != null)) });
+  }, [navigation, anatomy, demo, openedId]);
   const { t, number } = useLocale();
   const { width } = useWindowDimensions();
   const [search, setSearch] = useState('');
@@ -97,7 +104,6 @@ export default function ExerciseCatalogScreen() {
   const [catalogue, setCatalogue] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [openedId, setOpenedId] = useState(null);
   const request = useRef(null);
   const mutation = useMutation();
   const selected = catalogue.find(item => item.id === openedId);
@@ -163,6 +169,7 @@ export default function ExerciseCatalogScreen() {
       <FlatList
         style={{ flex: 1, backgroundColor: theme.background }}
         contentContainerStyle={{ width: '100%', maxWidth: 1080, alignSelf: 'center', padding: width >= 768 ? 28 : 16, paddingBottom: bottom + 28 }}
+        scrollEnabled={!dragging}
         data={items}
         keyExtractor={(item) => String(item.id)}
         onRefresh={mutation.busy ? undefined : load}
@@ -201,7 +208,7 @@ export default function ExerciseCatalogScreen() {
                 label={t(anatomy ? 'Masquer l’anatomie' : 'Anatomie 3D')}
                 onPress={() => showAnatomy(!anatomy)} />
             )}
-            {!selecting && anatomy && <BodyMap muscle={muscle} onSelect={setMuscle} />}
+            {!selecting && anatomy && <BodyMap muscle={muscle} onSelect={setMuscle} onDrag={setDragging} />}
             <SectionHeader title={t('Groupe musculaire')} />
             <Chips
               horizontal
@@ -259,6 +266,7 @@ export default function ExerciseCatalogScreen() {
         }
       />
       <Sheet
+        scrollEnabled={!dragging}
         visible={Boolean(selected)}
         title={selected ? t(exerciseName(selected)) : t('Exercice')}
         onClose={() => setOpenedId(null)}
@@ -283,7 +291,7 @@ export default function ExerciseCatalogScreen() {
               )}
               {!!mutation.error && <ErrorState message={mutation.error} />}
             </Card>
-            {!reducedMotion && poses.includes(selected.guide?.motion) && (
+            {poses.includes(selected.name) && (
               <>
                 <Button
                   secondary
@@ -295,8 +303,9 @@ export default function ExerciseCatalogScreen() {
                   <BodyMap
                     muscle={selected.muscle_group}
                     secondary={selected.guide?.secondary_groups}
-                    motion={selected.guide?.motion}
-                    hammer={selected.name === 'Hammer Curl'}
+                    motion={selected.name}
+                    title={t(exerciseName(selected))}
+                    onDrag={setDragging}
                   />
                 )}
               </>

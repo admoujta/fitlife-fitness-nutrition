@@ -500,7 +500,7 @@ export function ProgressBar({ value, color = 'primary' }) {
   );
 }
 
-export function Sheet({ visible, title, onClose, children }) {
+export function Sheet({ visible, title, onClose, children, scrollEnabled = true }) {
   const { t, direction } = useLocale();
   const { theme, reducedMotion } = useFitTheme();
   return (
@@ -536,6 +536,7 @@ export function Sheet({ visible, title, onClose, children }) {
             </View>
             <ScrollView
               keyboardShouldPersistTaps="handled"
+              scrollEnabled={scrollEnabled}
               style={{ minHeight: 0, flexShrink: 1 }}
               contentContainerStyle={{ gap: 16, paddingBottom: 24 }}
             >
