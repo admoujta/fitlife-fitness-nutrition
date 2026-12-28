@@ -2,398 +2,277 @@
 
 <div align="center">
 
-<img src="assets/brand/logo.png" width="128" alt="Logo FitLife" />
+<img src="assets/brand/logo.png" width="104" alt="Logo FitLife">
 
-# FitLife · Fitness & Nutrition
+# FitLife V4
 
-Entraînements, nutrition et progression sur Android, iOS et Web. Chaque séance terminée et chaque repas confirmé alimentent le bilan du membre.
+**Entraînements, repas et sommeil dans un même journal.**
 
-**EMSI Casablanca · Projet de développement mobile · 2026–2027**
+Explorez un mouvement en 3D, enregistrez vos séries et retrouvez votre bilan sur téléphone ou sur le Web.
 
-[![Version](https://img.shields.io/badge/Release-v3.0.0-8B5CF6?style=flat-square)](https://github.com/admoujta/fitlife-fitness-nutrition/releases/tag/v3.0.0)
-![Expo](https://img.shields.io/badge/Expo-SDK%2058-090B14?style=flat-square&logo=expo)
-![Django](https://img.shields.io/badge/Django-5.2-092E20?style=flat-square&logo=django)
-![PostgreSQL](https://img.shields.io/badge/PostgreSQL-17-4169E1?style=flat-square&logo=postgresql&logoColor=white)
-[![Validation V4](https://img.shields.io/badge/V4-Rapport%20de%20tests-16A34A?style=flat-square)](docs/release-v4.md)
-[![API](https://img.shields.io/badge/API-Health%20check-090B14?style=flat-square&logo=vercel)](https://fitlife-v3-api.vercel.app/api/health/)
+[![Ouvrir FitLife Web](https://img.shields.io/badge/Ouvrir_FitLife-Web_et_iPhone-7045CE?style=for-the-badge&logo=googlechrome&logoColor=white)](https://admoujta.github.io/fitlife-fitness-nutrition/)
+[![Télécharger l’APK Android signé](https://img.shields.io/badge/Android-APK_sign%C3%A9-166534?style=for-the-badge&logo=android&logoColor=white)](https://github.com/admoujta/fitlife-fitness-nutrition/releases/download/v4.0.0/FitLife-v4.0.0.apk)
+[![Version 4.0.0 sur GitHub](https://img.shields.io/badge/GitHub-v4.0.0-171923?style=for-the-badge&logo=github&logoColor=white)](https://github.com/admoujta/fitlife-fitness-nutrition/releases/tag/v4.0.0)
 
-**v4.0.0 en validation** · [Bilan et décision](docs/release-v4.md) · [Notes de version](docs/notes-v4.0.0.md) · [Démo EMSI](docs/soutenance-emsi.md) · [Tester sur téléphone](docs/recette-mobile-v4.md)
+[Découvrir](#decouvrir) · [Installer](#android) · [Comprendre l’IA](#ia) · [Architecture](#architecture) · [Développer](#installation) · [Tests](#tests) · [Équipe](#equipe)
 
-**Téléchargements de la version publiée V3**
+<img src="docs/screenshots/v4/accueil-v4.png" width="23%" alt="Bilan quotidien et raccourcis de l’accueil">
+<img src="docs/screenshots/v4/mouvement-squat.png" width="23%" alt="Guide du squat avec les muscles sollicités">
+<img src="docs/screenshots/v4/sommeil-v4.png" width="23%" alt="Durées de sommeil au fil de la semaine">
+<img src="docs/screenshots/v4/arabe-v4.png" width="22%" alt="Tableau de bord en arabe, de droite à gauche">
 
-[![Ouvrir FitLife Web](https://img.shields.io/badge/WEB-Ouvrir%20FitLife-8B5CF6?style=for-the-badge&logo=googlechrome&logoColor=white)](https://admoujta.github.io/fitlife-fitness-nutrition/)
-[![Android APK](https://img.shields.io/badge/ANDROID-T%C3%A9l%C3%A9charger%20APK-16A34A?style=for-the-badge&logo=android&logoColor=white)](https://github.com/admoujta/fitlife-fitness-nutrition/releases/download/v3.0.0/FitLife-v3.0.0.apk)
-[![iOS IPA](https://img.shields.io/badge/iOS-T%C3%A9l%C3%A9charger%20IPA-21262D?style=for-the-badge&logo=apple&logoColor=white)](https://github.com/admoujta/fitlife-fitness-nutrition/releases/download/v3.0.0/FitLife-v3.0.0-unsigned.ipa)
-
-[Release GitHub](https://github.com/admoujta/fitlife-fitness-nutrition/releases/tag/v3.0.0) · [Installation mobile](#android) · [Fonctionnalités](#parcours-utilisateur-v4) · [Architecture](#architecture) · [Développement](#installation) · [Tests](#vérifications) · [Équipe](#equipe)
-
-<sub>Android : APK signé · iOS : IPA à signer sur ordinateur · Web : accès immédiat</sub>
+<sub>Captures Expo Web en format mobile · Français, anglais et arabe · Thèmes clair, sombre et automatique</sub>
 
 </div>
+
+<a id="decouvrir"></a>
+
+<a id="parcours-utilisateur-v4"></a>
 
 ## Découvrir la V4
 
-| Tableau de bord | Sommeil | Squat en 3D | Arabe |
-| :---: | :---: | :---: | :---: |
-| <img src="docs/screenshots/v4/accueil-v4.png" alt="Accueil V4" width="200"> | <img src="docs/screenshots/v4/sommeil-v4.png" alt="Journal de sommeil" width="200"> | <img src="docs/screenshots/v4/mouvement-squat.png" alt="Squat au point bas" width="200"> | <img src="docs/screenshots/v4/arabe-v4.png" alt="Lecture de droite à gauche" width="200"> |
+Pour un premier essai, créez un compte et ouvrez **Entraînements → Explorer les exercices → Squat → Voir le mouvement**. Faites pivoter le modèle, passez au ralenti, puis revenez à la séance pour enregistrer une série. Terminez la séance et ouvrez le bilan pour voir ce qui a changé.
 
-Captures Web sur données de test. Les 39 exercices disposent d’une démonstration articulée. L’application propose huit rappels locaux, trois langues dont l’arabe RTL, et les thèmes clair, sombre et automatique.
+| Module | À essayer |
+| --- | --- |
+| **Compte et profil** | Choisir la langue, le thème et ses objectifs. Sur mobile compatible, activer le verrouillage biométrique après une première connexion. |
+| **Fitness** | Filtrer **39 exercices animés** par groupe musculaire, enregistrer les répétitions, la charge ou la durée et retrouver la séance dans l’historique. |
+| **Nutrition** | Rechercher un aliment, scanner un code-barres ou faire analyser une photo. Vérifier les portions avant d’ajouter le repas au journal. |
+| **Progression** | Comparer deux périodes, consulter le sommeil, le poids et l’hydratation, ou programmer l’un des **8 rappels** sur mobile. |
+| **Intégration et IA** | Demander au Coach un programme de deux séances. Confirmer les dates, puis ouvrir une séance prévue. Seules les séances terminées comptent dans le bilan d’activité. |
 
-La V3 reste la version publique. La [PR #44](https://github.com/admoujta/fitlife-fitness-nutrition/pull/44) a intégré la V4 à `develop`. Pour la démonstration, Django appelle Ollama sur le Mac avec Qwen3-VL. L’IA distante reste désactivée.
+<details>
+<summary><strong>Voir les guides du squat, du tirage vertical et du rameur</strong></summary>
 
-[Coach et Vision](docs/ai.md) · [Moteur 3D](docs/fitness-v4.md) · [Langues et RTL](docs/i18n.md) · [Sécurité](docs/security.md) · [API](docs/api.md)
+| Squat | Tirage vertical | Rameur |
+| :---: | :---: | :---: |
+| <img src="docs/screenshots/v4/mouvement-squat.png" width="230" alt="Squat en flexion"> | <img src="docs/screenshots/v4/mouvement-tirage.png" width="230" alt="Tirage vertical à la poulie"> | <img src="docs/screenshots/v4/mouvement-rameur.png" width="230" alt="Phase de tirage au rameur"> |
+
+Le **vert** indique les muscles principaux et le **cyan** les muscles secondaires. Glissez horizontalement pour tourner le modèle à 360°. Utilisez les flèches pour examiner une phase ou choisissez une vitesse de 0,5×, 1× ou 1,5×. Le lecteur propose aussi le plein écran, un zoom jusqu’à 3× et une vue 2D.
+
+Ces animations illustrent les mouvements. Leur exactitude biomécanique n’a pas fait l’objet d’une validation indépendante.
+
+[Catalogue et contrôles des 39 mouvements](docs/fitness-v4.md) · [Tests du moteur](tests/fitness3d.test.mjs)
+
+</details>
 
 <a id="android"></a>
 
-## Télécharger la V3
+## Installer FitLife ou l’ouvrir en ligne
+
+| Android | Web et iPhone |
+| :---: | :---: |
+| <a href="https://github.com/admoujta/fitlife-fitness-nutrition/releases/download/v4.0.0/FitLife-v4.0.0.apk"><img src="https://raw.githubusercontent.com/admoujta/fitlife-fitness-nutrition/0066017702855759d783e2a678545afbc9b22236/docs/qrcodes/android-v4.png" width="166" alt="QR code de téléchargement de l’APK Android V4"></a> | <a href="https://admoujta.github.io/fitlife-fitness-nutrition/"><img src="https://raw.githubusercontent.com/admoujta/fitlife-fitness-nutrition/0066017702855759d783e2a678545afbc9b22236/docs/qrcodes/web-v4.png" width="166" alt="QR code de l’application Web FitLife"></a> |
+| [**Télécharger l’APK 4.0.0**](https://github.com/admoujta/fitlife-fitness-nutrition/releases/download/v4.0.0/FitLife-v4.0.0.apk) | [**Ouvrir FitLife**](https://admoujta.github.io/fitlife-fitness-nutrition/) |
+| Build 3 signé · Sans Expo Go | Navigateur · Aucune installation requise |
+
+Sur **iPhone**, ouvrez le site dans Safari et utilisez **Partager → Sur l’écran d’accueil** pour créer un raccourci. Le QR code ouvre le Web. Pour tester Face ID et les notifications natives, utilisez un [client iOS signé avec Xcode](docs/recette-mobile-v4.md). Aucun IPA V4 public n’est proposé ici.
 
 <details>
-<summary>Installation, QR codes et intégrité des fichiers V3</summary>
+<summary><strong>Android · Vérifier le téléchargement et la signature</strong></summary>
 
+Téléchargez le fichier depuis la [publication GitHub v4.0.0](https://github.com/admoujta/fitlife-fitness-nutrition/releases/tag/v4.0.0). Le nom du paquet est `com.admoujta.fitlife`.
 
-**Une seule application, trois plateformes, un compte partagé.** Les fichiers de la version 3.0.0 sont publiés dans [GitHub Releases](https://github.com/admoujta/fitlife-fitness-nutrition/releases/tag/v3.0.0).
+Depuis le répertoire de téléchargement, calculez l’empreinte du **fichier** avec `shasum -a 256 FitLife-v4.0.0.apk` sur macOS ou `sha256sum FitLife-v4.0.0.apk` sur Linux. Comparez-la à la valeur publiée avant installation.
 
-<div align="center">
-
-| Android | iOS (iPhone) | Web |
-| :---: | :---: | :---: |
-| <a href="https://github.com/admoujta/fitlife-fitness-nutrition/releases/download/v3.0.0/FitLife-v3.0.0.apk"><img src="docs/images/fitlife-android.png" width="190" alt="QR téléchargement APK Android v3.0.0" /></a> | <a href="https://github.com/admoujta/fitlife-fitness-nutrition/releases/download/v3.0.0/FitLife-v3.0.0-unsigned.ipa"><img src="docs/images/fitlife-ios.png" width="190" alt="QR téléchargement IPA iOS v3.0.0 non signé" /></a> | <a href="https://admoujta.github.io/fitlife-fitness-nutrition/"><img src="docs/images/fitlife-web.png" width="190" alt="QR accès FitLife Web" /></a> |
-| [Télécharger l’APK](https://github.com/admoujta/fitlife-fitness-nutrition/releases/download/v3.0.0/FitLife-v3.0.0.apk) | [Télécharger l’IPA](https://github.com/admoujta/fitlife-fitness-nutrition/releases/download/v3.0.0/FitLife-v3.0.0-unsigned.ipa) | [Ouvrir FitLife Web](https://admoujta.github.io/fitlife-fitness-nutrition/) |
-| 119 Mo · APK signé | 13,1 Mo · IPA non signé | Sans installation |
-| Test sur téléphone confirmé | Test sur iPhone 14 confirmé | Déployé sur GitHub Pages |
-
-</div>
-
-> [!IMPORTANT]
-> Le fichier iOS téléchargé doit être signé avec un profil Apple valide avant son installation. Le QR iOS donne accès au fichier IPA, pas à une installation directe depuis Safari. Consulte le guide ci-dessous.
-
-### Android — installation directe
-
-1. Scanne le QR Android puis télécharge l’APK depuis GitHub Releases.
-2. Ouvre le fichier et autorise temporairement l’installation depuis la source utilisée si Android le demande.
-3. Lance FitLife et crée un compte ou connecte-toi.
-
-L’APK de production (build 2) est signé et contient l’adresse HTTPS publique. Aucun serveur local ni Expo Go n’est nécessaire.
-
-### iOS — installation de test
-
-Le fichier IPA non signé permet une installation de développement après signature personnelle sur un ordinateur. Le parcours a été confirmé par le responsable du projet sur son iPhone 14.
-
-1. Télécharge l’IPA sur un Mac ou un PC.
-2. Utilise un outil de signature de confiance, par exemple [Sideloadly](https://sideloadly.io/), avec ton propre compte Apple.
-3. Connecte l’iPhone, signe et installe l’application.
-4. Active le mode développeur et approuve le certificat de développement si iOS te le demande.
-5. Ouvre FitLife et connecte-toi.
-
-Une signature personnelle gratuite doit généralement être renouvelée tous les sept jours. Le fichier n’est pas distribué sur l’App Store. Les conditions d’installation sur d’autres appareils restent à vérifier.
-
-**[Guide complet Android et iOS, dépannage et intégrité](docs/installation-mobile.md)**
-
-### Web — accès immédiat
-
-Scanne le QR Web ou [ouvre l’application](https://admoujta.github.io/fitlife-fitness-nutrition/) sur ton navigateur. Les comptes et données de production sont partagés avec les versions mobiles.
-
-<details>
-<summary><strong>Vérifier l’intégrité des téléchargements (SHA-256)</strong></summary>
-
-Les fichiers d’origine de la release peuvent être contrôlés avant installation. Télécharge également [SHA256SUMS.txt](https://github.com/admoujta/fitlife-fitness-nutrition/releases/download/v3.0.0/SHA256SUMS.txt).
-
-| Fichier | Empreinte SHA-256 publiée |
-| --- | --- |
-| `FitLife-v3.0.0.apk` | `c954d3fbf982d0304c9bc0f07008e8f1d7af55083fab20b099385c85b9328c35` |
-| `FitLife-v3.0.0-unsigned.ipa` | `9fcfd0894e1404b87b620e870e5795a1112e283854e61ad16a4965ac822869ba` |
-
-Depuis le dossier contenant les fichiers (macOS ou Linux) :
-
-```bash
-shasum -a 256 -c SHA256SUMS.txt
+```text
+f8fe32ae2f4a1fb00ace1a6dec7c1ddd8e89ed6e1352b7f9dbeaa52995ad31b9
 ```
 
-La signature personnelle de l’IPA modifie ensuite son empreinte.
+Avec les outils du SDK Android, `apksigner verify --print-certs FitLife-v4.0.0.apk` contrôle la signature. Le certificat de la V4 et du build 2 de la V3 a pour empreinte SHA-256 `a3e81e89eddcda1021102b8ff3c84e25aa2f9ece2bbb1bae02cc1b211cb9b316`.
 
 </details>
 
-</details>
+<a id="ia"></a>
 
-## Le projet
+## Coach IA et Nutrition Vision
 
-FitLife réunit le suivi des entraînements, le journal alimentaire et les objectifs personnels dans une interface commune. Le tableau de bord rend les données du quotidien accessibles, tandis que les historiques aident à consulter l’évolution de son activité sur plusieurs périodes.
+**Le Coach** conserve le fil de la discussion. Une question comme « Peux-tu répartir ma séance sur deux jours ? » peut aboutir à une proposition de programme. Le membre choisit ensuite de l’enregistrer.
 
-L’application React Native utilise une API Django REST partagée et une base PostgreSQL distante. Les utilisateurs peuvent accéder à leurs données depuis le navigateur, Android et une installation iOS signée, avec le même compte.
+**Nutrition Vision** propose une liste d’aliments à partir d’une photo. Une même image peut correspondre à plusieurs portions. Le membre corrige les aliments et les quantités, puis confirme le repas. La confirmation met à jour le journal et le tableau de bord.
 
-<div align="center">
+| Environnement | Où s’exécute le modèle ? | Conditions |
+| --- | --- | --- |
+| [Application publiée](https://admoujta.github.io/fitlife-fitness-nutrition/) | Un agent privé sur Mac récupère les tâches depuis Django et utilise Ollama. | Compte autorisé, consentement, quota disponible et agent connecté. [Fonctionnement de l’agent sur main](https://github.com/admoujta/fitlife-fitness-nutrition/blob/main/docs/agent-prive.md) |
+| Copie locale de `develop` | Django appelle Ollama sur la machine de développement. | IA désactivée par défaut. [Configuration locale](#ollama) |
 
-| Tableau de bord | Fitness | Nutrition | Progression |
-| :---: | :---: | :---: | :---: |
-| <img src="docs/screenshots/v2/dashboard-sombre.png" width="190" alt="Tableau de bord et anneaux" /> | <img src="docs/screenshots/v2/workouts-sombre.png" width="190" alt="Entraînements" /> | <img src="docs/screenshots/v3/product-dark.png" width="190" alt="Produit et code-barres" /> | <img src="docs/screenshots/v2/progress-sombre.png" width="190" alt="Statistiques et progression" /> |
+Si l’agent est hors ligne, vous pouvez toujours ajouter un repas manuellement et enregistrer vos séances lorsque l’API est disponible. La [sonde de disponibilité](https://fitlife-v3-api.vercel.app/api/ready/) contrôle la connexion du serveur à PostgreSQL. Elle ne confirme pas que le modèle répond.
 
-<sub>Midnight Neon · Captures Web des versions V2 et V3 · <a href="docs/fitlife-v3.md">Galerie des fonctionnalités mobiles</a></sub>
+> [!IMPORTANT]
+> Le traitement sur le Mac demande un consentement spécifique. Django et le Mac accèdent au contenu pendant le calcul. Pour une démonstration, utilisez un compte fictif et une photo publique sans personne identifiable. [Confidentialité et fournisseurs](docs/ai.md) · [Sécurité](docs/security.md)
 
-</div>
-
-## La V3 en chiffres
-
-| Catalogue d’exercices | Aliments de référence | Rappels configurables | Tests automatisés réussis |
-| :---: | :---: | :---: | :---: |
-| **39** | **67** | **7** | **146** |
-
-## Parcours utilisateur V4
-
-| Écran | Actions disponibles |
-| --- | --- |
-| **Accueil** | Lire les anneaux d’activité, consulter le bilan de la semaine et accéder aux actions rapides. |
-| **Entraînements** | Filtrer 39 exercices, enregistrer les séries, chronométrer la récupération et reprendre une séance. |
-| **Nutrition** | Choisir parmi 67 aliments de référence, scanner un produit, ajuster les grammes et enregistrer un repas. |
-| **Progression** | Comparer 7, 30 ou 90 jours, sélectionner une date et suivre volume, sommeil, poids et hydratation. |
-| **Objectifs** | Ajuster les cibles personnelles et consulter les badges obtenus. |
-| **Profil** | Modifier son compte, choisir la langue et le thème, régler huit types de rappels locaux et activer la biométrie sur appareil compatible. |
-| **Sport** | Manipuler la silhouette, filtrer par muscle, consulter les guides et choisir ses favoris. |
-| **Sommeil** | Depuis l’accueil, saisir une nuit, comparer 7, 30 ou 90 jours et relire ses notes. |
-| **Coach** | Gérer ses fils, demander un plan, confirmer les dates, démarrer une séance puis saisir ses séries réelles. La génération exige un fournisseur autorisé. |
-| **Vision** | Depuis Nutrition, prévisualiser une photo, consentir à l’analyse si disponible, ajuster puis confirmer le repas. |
-
-<details>
-<summary><strong>Démonstration guidée en cinq étapes</strong></summary>
-
-Avec une API disponible et un compte de test, suis ce parcours pour vérifier que les écrans partagent les mêmes données.
-
-1. Crée un compte et définis un objectif de séances par semaine.
-2. Dans **Nutrition**, ajoute un aliment en précisant la portion. Compare le total du journal à celui de l’accueil pour la même date.
-3. Dans **Entraînements**, démarre une séance, ajoute une série et termine la séance. Vérifie son apparition dans l’historique.
-4. Ajoute un verre d’eau puis consulte **Progression** sur sept jours.
-5. Déconnecte-toi puis reconnecte-toi pour vérifier que le journal et les objectifs ont été conservés.
-
-</details>
-
-## Expérience mobile et design
-
-- **Midnight Neon** — Thèmes clair, sombre et automatique, typographie Manrope, animations et prise en compte de la réduction des mouvements.
-- **Scanner alimentaire** — Caméra, lampe torche, saisie manuelle, données Open Food Facts et calcul des valeurs selon la portion.
-- **Rappels locaux** — Hydratation, séances, repas, poids et objectifs, avec des horaires personnalisés et des préférences liées au compte.
-- **Authentification** — Inscription, connexion, profil et renouvellement JWT. Les sessions mobiles utilisent SecureStore pour le jeton de renouvellement.
-
-<div align="center">
-
-| Bienvenue | Rappels | Scanner | Objectifs |
-| :---: | :---: | :---: | :---: |
-| <img src="docs/screenshots/v3/welcome-dark.png" width="190" alt="Bienvenue" /> | <img src="docs/screenshots/v3/reminders-dark.png" width="190" alt="Rappels" /> | <img src="docs/screenshots/v3/scan-dark.png" width="190" alt="Scanner" /> | <img src="docs/screenshots/v2/goals-sombre.png" width="190" alt="Objectifs" /> |
-
-</div>
+<a id="architecture-fitlife"></a>
 
 ## Architecture
 
 ```mermaid
 flowchart LR
-    subgraph hosted["Cible V4 après autorisation"]
-        Web["GitHub Pages"] -->|HTTPS + JWT| API["Django REST · Vercel"]
-        App["Expo · Android et iOS"] -->|HTTPS + JWT| API
-        API -->|Pool TLS| PG[("PostgreSQL 17 · Neon")]
-        API -->|Code-barres| OFF["Open Food Facts"]
-        API --- IA["IA désactivée"]
-        App --- OS["Biométrie, SecureStore, rappels"]
-    end
-    subgraph local["Démonstration EMSI isolée"]
-        Dev["FitLife Dev ou Web local"] --> Django["Django de test"]
-        Django --> DB[("PostgreSQL de test")]
-        Django -->|127.0.0.1| Model["Ollama · Qwen3-VL"]
-    end
-    CI["GitHub Actions · contrôles de PR"] -. "publication depuis main" .-> Web
+    W["Web · GitHub Pages"] -->|HTTPS| D["Django REST · Vercel"]
+    M["Android et iOS · Expo"] -->|HTTPS| D
+    D -->|TLS| P[("PostgreSQL · Neon")]
+    D -->|Code-barres| F["Open Food Facts"]
+    A["Agent privé · Mac"] -->|HTTPS sortant| D
+    A -->|Boucle locale| O["Ollama · Qwen3-VL 4B"]
 ```
 
-| Couche | Technologies / hébergement | Responsabilité |
-| --- | --- | --- |
-| Application | React Native, Expo SDK 58, Expo Router, Axios | Écrans mobiles et Web, navigation et gestion des requêtes |
-| Backend | Python 3.13, Django 5.2, Django REST Framework | Validation et logique métier |
-| Authentification | Simple JWT, SecureStore, LocalAuthentication | Session et contrôle des accès |
-| Base de données | PostgreSQL 17, Neon | Persistance relationnelle et isolation des comptes |
-| Infrastructure | Vercel Hobby, Neon Free, GitHub Pages | API HTTPS, stockage et client Web. Les builds de développement sont locaux. |
-| Développement | Docker Compose, GitHub Actions | Environnements reproductibles et contrôles automatisés |
+Les flèches indiquent qui ouvre la connexion dans **la version publiée**. Le Mac demande du travail au serveur. Aucun port Ollama n’est exposé au public. Django contrôle les droits du membre et conserve les tâches chiffrées dans PostgreSQL. Le client suit leur avancement sans garder une requête ouverte pendant tout le calcul.
 
-Les écrans utilisent un client HTTP partagé. Django limite l’accès aux données au compte authentifié. Les préférences de rappel sont synchronisées avec le serveur. Sur mobile, la planification des rappels est confiée au système selon les autorisations accordées.
+**Exemple de reprise.** Si la connexion se coupe après l’enregistrement d’un repas, l’application réutilise le même identifiant de demande. Le serveur reconnaît l’opération déjà traitée. Le journal ne compte qu’une seule fois les portions confirmées.
 
-### Organisation du dépôt
+<details>
+<summary><strong>Explorer le code et les routes de l’API</strong></summary>
 
-| Couche | Points d’entrée |
+| Dans le dépôt | Responsabilité |
 | --- | --- |
-| Navigation et écrans | [Expo Router](src/app/) · [Écrans](src/screens/) · [Composants](src/components/) |
-| Données et session | [Services](src/services/) · [Contextes](src/context/) |
-| API métier | [Comptes](backend/accounts/) · [Sport](backend/workouts/) · [Nutrition](backend/nutrition/) · [Suivi](backend/progress/) |
-| Exploitation | [Docker Compose](compose.yaml) · [Scripts](scripts/) · [GitHub Actions](.github/workflows/) |
+| [src/screens](src/screens) · [src/components](src/components) | Écrans React Native et composants partagés, dont le [lecteur 3D](src/components/fitness). |
+| [src/services](src/services) · [src/i18n](src/i18n) | Appels HTTP, traduction et mise en forme selon la langue. |
+| [accounts](backend/accounts) · [workouts](backend/workouts) | Profil, préférences, sommeil, exercices et séries. |
+| [nutrition](backend/nutrition) · [progress](backend/progress) | Journal, produits, objectifs et mesures. |
+| [intelligence](backend/intelligence) | Conversations, programmes, analyses de repas et quotas. |
+| [scripts](scripts) · [tests](tests) | Lancement local, compilation et tests du client. |
 
-### Contrat API
-
-Pour la V4, utiliser une API de développement isolée. L’URL de base de la V3 en production est `https://fitlife-v3-api.vercel.app/api/`.
-
-| Méthode | Endpoint | Utilisation |
+| Méthode | Chemin | Usage |
 | --- | --- | --- |
-| GET | `/api/health/` | Disponibilité de Django |
-| GET | `/api/ready/` | Connexion PostgreSQL |
-| GET | `/api/docs/` et `/api/schema/` | Swagger et OpenAPI, personnel administrateur hors développement |
-| GET / POST | `/api/ai/programs/` | Plans confirmés et dates |
-| POST | `/api/ai/sessions/{id}/start/` | Ouvrir une séance planifiée |
-| POST | `/api/auth/register/` | Inscription |
-| POST | `/api/auth/token/` | Connexion JWT |
-| POST | `/api/auth/token/refresh/` | Renouvellement |
-| GET / PATCH | `/api/profile/` | Profil personnel |
-| GET / POST | `/api/workouts/sessions/` | Séances |
-| GET / POST | `/api/nutrition/entries/` | Journal alimentaire |
-| GET / PUT / PATCH | `/api/progress/goals/` | Objectifs personnels |
-| GET / POST | `/api/nutrition/scans/` | Historique et recherche de produits |
-| POST | `/api/auth/logout/` | Révocation du jeton de renouvellement |
-| GET / PATCH | `/api/preferences/` | Langue |
-| GET | `/api/sleep/` | Journal et statistiques |
-| POST | `/api/ai/conversations/{id}/messages/` | Question du Coach avec consentement |
-| POST | `/api/ai/vision/` puis `/api/ai/vision/{id}/confirm/` | Estimation, puis repas confirmé |
-| GET | `/api/ai/status/` | État du fournisseur et quota |
-| GET / PUT | `/api/profile/reminders/` | Préférences de rappel |
+| GET | `/api/health/` · `/api/ready/` | Distinguer la réponse de Django de la disponibilité de la base. |
+| POST | `/api/auth/token/` · `/api/auth/token/refresh/` | Obtenir puis renouveler l’accès. |
+| GET, PATCH | `/api/profile/` | Consulter ou modifier son profil. |
+| GET, POST | `/api/workouts/sessions/` | Lister les séances ou en créer une. |
+| GET, POST | `/api/nutrition/entries/` | Consulter le journal ou enregistrer une entrée. |
+| GET, PUT, PATCH | `/api/progress/goals/` | Lire ou modifier les objectifs du membre. |
 
-Consulte le [contrat API complet](docs/api.md) pour les formats JSON, les permissions, la pagination et les erreurs.
+[Contrat API](docs/api.md) · [Schéma OpenAPI](docs/openapi-v4.yaml) · [Swagger local sur le port par défaut](http://127.0.0.1:8001/api/docs/)
+
+</details>
 
 <a id="getting-started"></a>
 <a id="installation"></a>
 
 ## Démarrage local
 
-### Développer la V4 sur une base isolée
+Les commandes suivantes installent **`develop`** sur macOS ou Linux. La [CI](.github/workflows/deploy-pages.yml) utilise Node.js 26, Python 3.13 et PostgreSQL 17. Prévoyez Git, npm, Bash, `lsof` et Docker avec Compose. Le premier lancement fonctionne sans IA et sans clé d’API externe.
 
-Utilise un nouveau répertoire et une base de test indépendante de V3. Le fichier Compose utilise le nom fixe `fitlife-postgres` et le port `5433`. Si cette instance existe déjà, utilise une instance de test indépendante et adapte le nom, le port et le volume dans une copie locale de la configuration. Vérifie la destination de `DATABASE_URL` avant toute migration. Laisse `FITLIFE_AI_PROVIDER=disabled` et `FITLIFE_AI_KEY` vide.
-
-Sur macOS ou Linux, prépare Git, Node.js et npm compatibles avec Expo SDK 58, Python 3.13 et Docker Compose. Démarre Docker avant de lancer PostgreSQL.
-
-#### 1. Préparer le projet
+### 1. Installer les dépendances
 
 ```bash
-git clone https://github.com/admoujta/fitlife-fitness-nutrition.git
+git clone --branch develop https://github.com/admoujta/fitlife-fitness-nutrition.git
 cd fitlife-fitness-nutrition
-git switch feature/fitlife-v4
 npm ci
-python3 -m venv backend/.venv
+python3.13 -m venv backend/.venv
 source backend/.venv/bin/activate
 python -m pip install -r backend/requirements.txt
 cp -n backend/.env.example backend/.env
 cp -n .env.example .env.local
 ```
 
-#### 2. Configurer les deux environnements
+### 2. Configurer une base locale isolée
 
-| Fichier local | Valeurs à renseigner |
+Dans `backend/.env`, renseignez `DJANGO_SECRET_KEY` et `POSTGRES_PASSWORD` avec deux valeurs différentes. Pour générer une valeur compatible avec une URL, exécutez `python -c "import secrets; print(secrets.token_urlsafe(64))"` séparément pour chaque champ. Reportez le mot de passe PostgreSQL à la place de `YOUR_URL_ENCODED_PASSWORD` dans `DATABASE_URL`.
+
+| Fichier | Valeurs à vérifier |
 | --- | --- |
-| `backend/.env` | Génère une clé `DJANGO_SECRET_KEY` et un mot de passe `POSTGRES_PASSWORD` distincts. Reprends ce mot de passe dans `DATABASE_URL` en respectant l’encodage des URL. |
-| `.env.local` | Pour Expo Web sur le même ordinateur, utilise `EXPO_PUBLIC_API_URL=http://127.0.0.1:8001/api/`. |
+| [backend/.env.example](backend/.env.example) → `backend/.env` | Base `fitlife` sur `127.0.0.1:5433`, `DEBUG=True` et `FITLIFE_AI_PROVIDER=disabled`. |
+| [.env.example](.env.example) → `.env.local` | `EXPO_PUBLIC_API_URL=http://127.0.0.1:8001/api/` pour le navigateur du même ordinateur. |
 
-Génère des secrets indépendants avec ton gestionnaire de secrets. Hors debug, renseigne également `DJANGO_JWT_SIGNING_KEY`, distincte de `DJANGO_SECRET_KEY`. Conserve ces valeurs dans le fichier local du serveur. Les variables `EXPO_PUBLIC_*` sont lisibles dans l’application. Consulte le [guide PostgreSQL](backend/README.md) si un volume existe déjà.
+Les variables `EXPO_PUBLIC_*` sont visibles dans le client. Gardez les secrets côté serveur et hors du dépôt.
 
-#### 3. Initialiser les données et lancer le Web
+### 3. Initialiser les catalogues et démarrer
 
-Depuis la racine du projet, avec l’environnement Python activé, exécute les commandes suivantes.
+Le [fichier Compose](compose.yaml) utilise le conteneur `fitlife-postgres` et le port `5433`. Si une instance existe déjà, vérifiez son volume et la configuration active avant toute migration. Une variable `DATABASE_URL` déjà exportée dans le terminal peut prendre le dessus sur le fichier local.
 
 ```bash
-docker compose --env-file backend/.env up -d --wait db
+docker compose --env-file backend/.env up -d --wait --no-recreate db
+python backend/manage.py shell -c 'from django.conf import settings; d=settings.DATABASES["default"]; print(d["HOST"], d["PORT"], d["NAME"])'
+```
+
+Continuez uniquement si la destination affichée est la base de développement prévue, par défaut `127.0.0.1 5433 fitlife`.
+
+```bash
 python backend/manage.py migrate
 python backend/manage.py seed_reference_foods
 python backend/manage.py seed_exercises
 ./scripts/start-dev.sh
 ```
 
-Ouvre [FitLife Web](http://localhost:8081) et crée ton compte. Vérifie [la santé de l’API](http://127.0.0.1:8001/api/health/) en cas de problème. Si le script sélectionne un autre port, utilise l’adresse affichée dans le terminal.
+Ouvrez [localhost:8081](http://localhost:8081). Le script affiche le port retenu pour Django. Pour les lancements suivants, exécutez `./scripts/start-dev.sh` depuis la racine.
 
-**Pour une soutenance sans coût d’API**, installer le [modèle local](docs/ai.md#ollama-local) et lancer le serveur Ollama avec le cloud désactivé. Démarrer ensuite le script avec `FITLIFE_AI_PROVIDER=ollama ./scripts/start-dev.sh` sur une base locale.
-
-**Pour les démarrages locaux suivants**, lance `./scripts/start-dev.sh` depuis la racine. Après une mise à jour contenant de nouvelles migrations, exécute `backend/.venv/bin/python backend/manage.py migrate` avec PostgreSQL actif.
+<a id="ollama"></a>
 
 <details>
-<summary><strong>Dépannage mobile et déploiement</strong></summary>
+<summary><strong>Activer Ollama en local et tester le Coach</strong></summary>
 
-| Symptôme | Vérification |
-| --- | --- |
-| L’APK s’ouvre mais la connexion échoue | Depuis le téléphone, teste le chemin `/api/health/` du serveur HTTPS. Sur un téléphone physique, `127.0.0.1` désigne le téléphone lui-même. |
-| Le Web fonctionne mais l’APK utilise une ancienne API | Vérifie `EXPO_PUBLIC_API_URL` dans l’environnement EAS `preview`. Après correction, publie une nouvelle version de l’APK et actualise le QR code correspondant. |
-| Compose indique que le mot de passe manque | Vérifie `POSTGRES_PASSWORD` et lance Compose avec `--env-file backend/.env`. |
-| Le scanner ne lit aucun produit | Vérifie la permission caméra, puis essaie la saisie manuelle du code-barres. |
-| Le rappel ne se déclenche pas | Vérifie l’autorisation système, le jour et l’heure du rappel sur le téléphone. |
+Arrêtez le serveur Django précédent avant de changer de fournisseur. Après installation d’[Ollama](https://ollama.com/download), lancez le serveur dans un premier terminal si aucune instance ne tourne déjà.
 
-Le [guide Vercel et Neon](docs/vercel.md) décrit le déploiement de production. GitHub Actions et EAS `preview` utilisent `EXPO_PUBLIC_API_URL=https://fitlife-v3-api.vercel.app/api/`. Les secrets restent côté serveur. Le [guide Render](docs/render.md) reste disponible.
+```bash
+OLLAMA_HOST=127.0.0.1:11434 OLLAMA_NO_CLOUD=1 OLLAMA_NUM_PARALLEL=1 OLLAMA_MAX_QUEUE=2 ollama serve
+```
+
+Dans un second terminal, à la racine du dépôt, téléchargez le modèle lors du premier essai puis lancez FitLife.
+
+```bash
+export OLLAMA_HOST=127.0.0.1:11434 OLLAMA_NO_CLOUD=1
+ollama pull qwen3-vl:4b-instruct
+ollama list
+FITLIFE_AI_PROVIDER=ollama FITLIFE_AI_KEY= FITLIFE_GEMINI_PAID_KEY= ./scripts/start-dev.sh
+```
+
+Vérifiez le fournisseur affiché dans le Coach. Si le modèle est refusé, comparez sa révision avec celle du [guide Ollama](docs/ai.md#ollama-local). Le serveur vérifie son empreinte avant l’envoi.
 
 </details>
+
+<details>
+<summary><strong>Tester FitLife Dev sur téléphone</strong></summary>
+
+Le client de développement utilise `com.admoujta.fitlife.dev`. Installez-le en suivant le [guide iPhone et Android](docs/recette-mobile-v4.md). Pour ce parcours sur Mac, le script mobile vérifie aussi la présence d’Ollama et du modèle local.
+
+Sur un réseau Wi-Fi privé, avec PostgreSQL et Ollama démarrés, utilisez les commandes suivantes.
+
+```bash
+./scripts/start-mobile.sh --check
+./scripts/start-mobile.sh
+```
+
+Le script utilise les ports 8001 et 8082. Sur téléphone, `127.0.0.1` désigne le téléphone lui-même. Le script sélectionne l’adresse locale du Mac. Réservez les échanges HTTP locaux aux données fictives.
+
+</details>
+
+<a id="tests"></a>
 
 ## Vérifications
 
-| Contrôle V4 | Résultat local du 27 décembre 2026 |
-| --- | --- |
-| Django et PostgreSQL 17 | 152 tests réussis, restauration et six migrations vérifiées |
-| JavaScript | 133 tests réussis dont 55 sur le moteur anatomique |
-| Expo | TypeScript, ESLint, Doctor 20/20, exports Web, iOS et Android |
-| API | [OpenAPI 3.0.3](docs/openapi-v4.yaml) validé, 48 chemins et 78 opérations |
-| À valider | [Appareils physiques](docs/recette-mobile-v4.md), rotation de la clé Django, suivi Pillow et purge planifiée |
-
-Le [rapport de validation](docs/release-v4.md) distingue les essais réels, les simulations et les conditions de diffusion. [Préparation Vercel et Neon](docs/vercel.md) · [Historique](CHANGELOG.md)
+Le [bilan V4 sur `main`](https://github.com/admoujta/fitlife-fitness-nutrition/blob/main/README.md) recense **304 tests automatisés réussis** après les évolutions de l’accès IA, dont 168 tests Django et 136 tests JavaScript.
 
 <details>
-<summary>Historique des validations V3</summary>
+<summary><strong>Consulter la campagne de préparation du 27 décembre 2026</strong></summary>
 
-Dernière validation documentée de la livraison V3, 20 décembre 2026. Les résultats automatisés sont documentés dans la [PR de mise en production #38](https://github.com/admoujta/fitlife-fitness-nutrition/pull/38).
+Le [rapport archivé sur cette branche](docs/release-v4.md) précède la publication. Les résultats suivants correspondent à cette étape du projet.
 
-| Contrôle | Résultat |
-| --- | --- |
-| Django et PostgreSQL | 97/97 tests réussis |
-| JavaScript | 49/49 tests réussis |
-| TypeScript, ESLint | Réussis |
-| Expo Doctor | 20/20 contrôles réussis |
-| Exports Web, Android et iOS | Réussis |
-| API publique | Authentification JWT, isolation entre comptes et persistance vérifiées |
-| Android 15 | Installation et connexion vérifiées sur émulateur |
-| Web hébergé | Fonctionnement confirmé par le responsable du projet |
-| Android physique | Installation et accès à l’API publique confirmés par le responsable du projet |
-| Caméra et notifications natives | Validation détaillée sur téléphone à compléter |
-| iOS physique | Installation directe Xcode et installation de l’IPA après signature personnelle confirmées sur iPhone 14 par le responsable du projet |
+| Contrôle | Résultat documenté | Périmètre |
+| --- | ---: | --- |
+| Django | 152 tests réussis | API et persistance sur PostgreSQL 17 |
+| JavaScript | 133 tests réussis | Dont 55 tests du moteur anatomique |
+| Expo Doctor | 20/20 | Configuration du projet |
+| Interface Web | 243 états | Trois langues, trois thèmes et petits écrans |
+| Lecteur anatomique | 39 mouvements | 121 positions contrôlées par mouvement |
 
 </details>
 
-<details>
-<summary><strong>Reproduire les contrôles locaux de V4</strong></summary>
-
-Exécute les commandes depuis la racine avec PostgreSQL local actif et l’environnement Python activé.
+Pour vérifier votre copie, lancez les commandes depuis la racine avec PostgreSQL local actif et un utilisateur autorisé à créer une base de test.
 
 ```bash
-python backend/manage.py check
-python backend/manage.py makemigrations --check --dry-run
-python backend/manage.py migrate --check
-python backend/manage.py spectacular --validate --fail-on-warn --file /tmp/fitlife-openapi.yml
-(cd backend && DEBUG=True python manage.py test --noinput)
+(cd backend && .venv/bin/python manage.py check && .venv/bin/python manage.py test)
 node --experimental-test-module-mocks --test tests/*.test.mjs
 npx tsc --noEmit
-npx expo lint --no-cache
+npm run lint
 npx --yes expo-doctor@1.21.9
-npm audit
-python -m pip check
 ```
 
-Vérification locale du serveur de développement.
-
-```bash
-curl -fsS http://127.0.0.1:8001/api/health/
-curl -fsS http://127.0.0.1:8001/api/ready/
-```
-
-La sonde health confirme que Django répond et ready vérifie la connexion PostgreSQL. Une écriture et sa relecture complètent ce contrôle.
-
-</details>
-
-## Publication et exploitation de la V3
-
-- **Web** — GitHub Actions construit le site avec `EXPO_PUBLIC_API_URL` configurée et publie GitHub Pages depuis `main`.
-- **Backend** — Vercel exécute Django en région Francfort (`fra1`) et utilise la connexion PostgreSQL Neon avec TLS. Les migrations sont exécutées séparément selon le [guide de production](docs/vercel.md).
-- **Android** — Le profil EAS `preview` produit un APK signé. Après changement d’URL ou de configuration native, reconstruire l’APK et publier une nouvelle release avec ses empreintes et QR codes.
-- **iOS** — Compilation native Xcode et IPA non signé pour test après signature personnelle. Le guide d’installation détaille les limites de cette distribution.
-- **Versions** — Les fichiers distribués sont associés à un tag GitHub et accompagnés d’un manifeste SHA-256. Les QR codes pointent vers les fichiers de la version 3.0.0.
-- **Sécurité** — Requêtes HTTPS, JWT, contrôles de propriété, CORS de production et secrets conservés exclusivement côté serveur. Les variables `EXPO_PUBLIC_*` sont publiques.
-- **Limites** — Les offres gratuites peuvent provoquer un délai de démarrage. L’audit du déploiement signale trois alertes npm modérées dans la chaîne SVG. Les essais détaillés de la caméra et des notifications sur appareils physiques ainsi que la validation sur d’autres modèles iOS restent à compléter.
+Les gestes de bord, la biométrie, la caméra et la livraison des notifications application fermée nécessitent des essais sur appareil. [Matrice de recette mobile](docs/recette-mobile-v4.md) · [GitHub Actions](https://github.com/admoujta/fitlife-fitness-nutrition/actions)
 
 <a id="equipe"></a>
 
 ## Équipe et contributions
 
-Projet académique en développement mobile, réalisé par cinq membres à l’EMSI Casablanca. Le tableau reprend les responsabilités historiques. Les travaux transversaux sont détaillés dans le [rapport initial](docs/validation-v4-26-decembre.md) et le [bilan V4](docs/release-v4.md).
+**EMSI Casablanca · Développement mobile · Année universitaire 2026–2027**
 
 | Membre | Contribution principale |
 | --- | --- |
@@ -403,21 +282,21 @@ Projet académique en développement mobile, réalisé par cinq membres à l’E
 | [Aymen Lamloum · @leAymsLamloum](https://github.com/leAymsLamloum) | Dashboard, objectifs et progression |
 | **[Moujtahid Adam · @admoujta](https://github.com/admoujta)** | **Chef de projet — Architecture, backend, coordination, intégration et mise en production** |
 
-[Voir l’historique des contributions](https://github.com/admoujta/fitlife-fitness-nutrition/graphs/contributors)
+Pour contribuer, créez une branche depuis `develop` et ouvrez une pull request vers `develop`. Précisez le scénario vérifié, les tests ajoutés et les migrations éventuelles. Joignez une capture pour tout changement d’interface.
 
-Pour contribuer, crée une branche depuis `develop`, ajoute les tests liés au changement et ouvre une pull request vers `develop`. Indique les migrations éventuelles et joins une capture pour les changements d’interface.
+[Contributeurs](https://github.com/admoujta/fitlife-fitness-nutrition/graphs/contributors) · [Signaler un problème](https://github.com/admoujta/fitlife-fitness-nutrition/issues) · [Scénario de soutenance](docs/soutenance-emsi.md)
 
 ## Documentation et sources
 
-- [Installation mobile Android / iOS](docs/installation-mobile.md) · [Release v3.0.0](https://github.com/admoujta/fitlife-fitness-nutrition/releases/tag/v3.0.0)
-- [Contrat API](docs/api.md) · [Configuration Django](backend/README.md) · [Vercel et Neon](docs/vercel.md) · [Render](docs/render.md)
-- [Identité visuelle et écrans V2](docs/fitlife-v2.md) · [Compte et profil](docs/auth-integration.md) · [Fonctionnalités mobiles V3](docs/fitlife-v3.md)
-- Les aliments de référence proviennent de [USDA FoodData Central](https://fdc.nal.usda.gov/). Les fiches scannées utilisent les données des [contributeurs Open Food Facts](https://world.openfoodfacts.org/terms-of-use) sous ODbL, avec les images sous CC BY-SA.
+- **Application** · [Galerie V3 et V4](docs/fitlife-v4.md) · [Langues et RTL](docs/i18n.md) · [Authentification](docs/auth-integration.md) · [Guide 3D](docs/fitness-v4.md)
+- **Serveur** · [Configuration Django](backend/README.md) · [API](docs/api.md) · [IA locale](docs/ai.md) · [Agent distant sur main](https://github.com/admoujta/fitlife-fitness-nutrition/blob/main/docs/agent-prive.md)
+- **Exploitation** · [Vercel et Neon](docs/vercel.md) · [Secrets](docs/secrets.md) · [Sauvegarde et restauration](docs/reprise-postgresql.md) · [Sécurité](docs/security.md)
+- **Historique** · [Notes préparatoires](docs/notes-v4.0.0.md) · [Publication V4](https://github.com/admoujta/fitlife-fitness-nutrition/releases/tag/v4.0.0) · [Évolutions depuis le tag](https://github.com/admoujta/fitlife-fitness-nutrition/compare/v4.0.0...main)
 
-- [Licence MIT du dépôt (notice Expo)](LICENSE)
+Les aliments de référence proviennent de [USDA FoodData Central](https://fdc.nal.usda.gov/). Les fiches scannées utilisent les données des [contributeurs Open Food Facts](https://world.openfoodfacts.org/terms-of-use) sous ODbL et leurs images sous CC BY-SA. [Licence du dépôt](LICENSE).
 
 <div align="center">
 
-[Retour en haut](#top) · [Contributeurs](https://github.com/admoujta/fitlife-fitness-nutrition/graphs/contributors) · [Signaler un problème](https://github.com/admoujta/fitlife-fitness-nutrition/issues)
+[Retour en haut](#top)
 
 </div>
