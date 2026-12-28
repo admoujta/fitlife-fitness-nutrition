@@ -1,5 +1,6 @@
-import React, { useCallback, useRef, useState } from 'react';
-import { View } from 'react-native';
+import { useIsFocused } from 'expo-router';
+import React, { useEffect, useCallback, useRef, useState } from 'react';
+import { AppState, View } from 'react-native';
 import Svg, { Circle, Ellipse, G } from 'react-native-svg';
 import { Button, Card, ErrorState, Icon, Skeleton, T, row } from '../../components/ui';
 import { Touch } from '../../components/ui/motion';
@@ -59,14 +60,39 @@ export function useSpace(photos) {
   const [issue, warn] = useState('');
   const [busy, wait] = useState(false);
   const lock = useRef(false);
+  const focused = useIsFocused();
+  const pending = useRef(null);
+  const [stage, setStage] = useState('');
+  useEffect(() => {
+    if (!focused) return;
+    const stop = () => pending.current?.abort();
+    const listener = AppState.addEventListener('change', (next) => {
+      if (next !== 'active') stop();
+    });
+    return () => {
+      listener.remove();
+      stop();
+    };
+  }, [focused]);
   async function run(operation, inference = false) {
     if (lock.current) return;
     lock.current = true;
     wait(true);
     warn('');
     try {
-      await operation();
+      if (inference && data?.private_mac) {
+        pending.current = new AbortController();
+        setStage('Envoi sécurisé…');
+        await operation({
+          signal: pending.current.signal,
+          update: (state) => setStage(state === 'queued' ? 'En attente du Mac…' : 'Calcul sur le Mac…'),
+        });
+      } else await operation();
     } catch (e) {
+      if (pending.current?.signal.aborted) {
+        warn(t('Suivi interrompu. Réessaie pour retrouver le résultat.'));
+        return;
+      }
       const labels = {
         400: 'Vérifie les valeurs saisies.',
         409: 'Historique modifié ou limite atteinte. Recharge la liste.',
@@ -86,12 +112,15 @@ export function useSpace(photos) {
       );
       if (!inference && [409, 429, 503].includes(e.status)) refresh();
     } finally {
-      if (inference) refresh();
+      if (inference && !pending.current?.signal.aborted) refresh();
+      pending.current = null;
+      setStage('');
       wait(false);
       lock.current = false;
     }
   }
   return {
+    stage: stage ? t(stage) : null,
     data,
     loading,
     error,
@@ -133,9 +162,11 @@ export function AIStatus({ space, photos = false }) {
         <>
           <T>
             {t(
-              data?.configured
-                ? 'Limite de requêtes atteinte. Réessaie plus tard.'
-                : 'IA indisponible pour ce compte.',
+              data?.private_mac && !data.configured
+                ? 'Mac hors ligne. Réessaie pendant une session ouverte.'
+                : data?.configured
+                  ? 'Limite de requêtes atteinte. Réessaie plus tard.'
+                  : 'IA indisponible pour ce compte.',
             )}
           </T>
           <Button label={t('Actualiser')} secondary onPress={refresh} icon="refresh" />

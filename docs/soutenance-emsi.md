@@ -6,6 +6,8 @@
 
 Préparer une base de démonstration locale, indépendante de la sauvegarde V3. Créer deux comptes fictifs A et B, utiliser le même jour UTC et noter les calories et le nombre de séances de départ. Préparer une photo publique de repas sans personne ni métadonnées privées. Fermer les outils réseau et masquer les consoles qui pourraient afficher des identifiants.
 
+Pour démontrer le [parcours distant protégé](agent-prive.md), utiliser le compte jetable, lancer l’agent et exécuter la recette Web documentée. Montrer la question de suivi, le programme de deux séances, la photo publique et la correction à 123 g. Arrêter l’agent et vérifier l’état hors ligne. Ne pas projeter les clés ni les fichiers de configuration. Le parcours ci-dessous reste disponible en local.
+
 1. Suivre le [démarrage local](../README.md#installation) et préparer [Ollama hors cloud](ai.md#ollama-local). Vérifier le modèle avec `ollama list`. Pour le Web, lancer `FITLIFE_AI_PROVIDER=ollama FITLIFE_AI_KEY= FITLIFE_GEMINI_PAID_KEY= ./scripts/start-dev.sh`.
 2. Vérifier la santé et la disponibilité PostgreSQL. Ouvrir le Coach et lire le fournisseur affiché. Répéter une question et une analyse sur le compte B pour mesurer le temps et garder le quota du compte A.
 3. Choisir le Web local ou le [client de développement](recette-mobile-v4.md) préalablement testé. Précharger les [captures de secours](fitness-v4.md) et le [bilan de recette](release-v4.md). Ne jamais présenter une capture comme une action en direct.

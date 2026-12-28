@@ -12,10 +12,10 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework_simplejwt.authentication import JWTAuthentication
 
-from . import coach, demo, providers, quota, retries, vision
+from . import coach, demo, providers, quota, relay, retries, vision
 from .models import Conversation, MealAnalysis, Message, PlannedSession, Program
 from .serializers import (
-    AnalysisSerializer, Confirmation, ConversationInput, ConversationSerializer, MessageInput,
+    PrivateMessage, PrivatePhoto, AnalysisSerializer, Confirmation, ConversationInput, ConversationSerializer, MessageInput,
     MessageSerializer, PhotoInput, GoogleMessage, GooglePhoto, LocalMessage, LocalPhoto, ProgramSerializer, ScheduleInput, ConfirmStart,
 )
 
@@ -45,12 +45,14 @@ class PrivateView(APIView):
 
 
 @extend_schema_view(
-    get=extend_schema(responses={200: record(configured="boolean", provider="string", demo="boolean", google_paid="boolean", local_inference="boolean", remaining="integer")}),
+    get=extend_schema(responses={200: record(configured="boolean", provider="string", demo="boolean", google_paid="boolean", local_inference="boolean", private_mac="boolean", remaining="integer")}),
 )
 class Status(PrivateView):
     def get(self, request):
         try:
             provider = providers.get_provider(request.user)
+            if isinstance(provider, providers.PrivateMac):
+                return Response(relay.presence(request.user))
         except providers.Unavailable:
             return Response({"configured": False, "provider": None, "remaining": 0})
         status = {"configured": True, "provider": provider.name, "demo": provider.demo,
@@ -109,7 +111,7 @@ class ConversationDetail(PrivateView):
 
 @extend_schema_view(
     get=extend_schema(responses=MessageSerializer(many=True), parameters=[before]),
-    post=extend_schema(request=variants("CoachInput", demo.Question, GoogleMessage, LocalMessage, MessageInput), responses={201: MessageSerializer(many=True)}),
+    post=extend_schema(request=variants("CoachInput", demo.Question, GoogleMessage, LocalMessage, PrivateMessage, MessageInput), responses={201: MessageSerializer(many=True), 202: dict}),
 )
 class Messages(PrivateView):
     def get(self, request, pk):
@@ -120,6 +122,8 @@ class Messages(PrivateView):
     def post(self, request, pk):
         thread = get_object_or_404(Conversation, user=request.user, pk=pk)
         provider = providers.get_provider(request.user)
+        if isinstance(provider, providers.PrivateMac):
+            return relay.submit(request.user, self.validated(PrivateMessage), thread)
         if provider.demo:
             example = self.validated(demo.Question)
             request_id = example.get("request_id")
@@ -154,7 +158,7 @@ class Messages(PrivateView):
 
 @extend_schema_view(
     get=extend_schema(responses=AnalysisSerializer(many=True), parameters=[before]),
-    post=extend_schema(request=variants("VisionInput", demo.Sample, GooglePhoto, LocalPhoto, PhotoInput), responses={201: AnalysisSerializer}),
+    post=extend_schema(request=variants("VisionInput", demo.Sample, GooglePhoto, LocalPhoto, PrivatePhoto, PhotoInput), responses={201: AnalysisSerializer, 202: dict}),
 )
 class Vision(PrivateView):
     def get(self, request):
@@ -163,6 +167,8 @@ class Vision(PrivateView):
 
     def post(self, request):
         provider = providers.get_provider(request.user)
+        if isinstance(provider, providers.PrivateMac):
+            return relay.submit(request.user, self.validated(PrivatePhoto))
         inputs = {"ollama": LocalPhoto, "gemini_paid": GooglePhoto, "openai": PhotoInput, "gemini": demo.Sample}
         values = self.validated(inputs[provider.mode])
         with retries.claim(request.user, values.get("request_id")) as receipt:
@@ -215,7 +221,7 @@ class Programs(PrivateView):
             Message.objects.select_for_update(of=("self",)), conversation__user=request.user,
             pk=values["message"], role="assistant",
         )
-        if (message.recipient not in ("gemini_paid", "ollama", "openai")
+        if (message.recipient not in ("gemini_paid", "ollama", "openai", "private_mac")
                 or len(message.sessions) != len(values["dates"])):
             raise ValidationError({"code": "invalid_schedule"})
         plans = Program.objects.filter(user=request.user)

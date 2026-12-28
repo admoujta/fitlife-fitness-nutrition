@@ -2,14 +2,16 @@
 
 ## Décision de diffusion à 0 DH
 
-**Conserver la génération désactivée sur Vercel.** Ni la V3 ni le candidat V4 ne doivent servir de passerelle vers le Mac de démonstration. Ne configurer aucune clé distante et ne publier aucun tunnel, port ou proxy d’inférence. L’API renvoie `configured=false` quand aucun fournisseur n’est disponible. Les membres peuvent continuer à saisir manuellement des repas et des séances.
+Le [pilote de préproduction](agent-prive.md) met en œuvre une file PostgreSQL chiffrée et un agent sortant. Les trois parcours ont réussi dans Expo Web avec le backend distant. L’[étude initiale](etude-ia-distante.md) conserve les observations du banc local précédent.
+
+**Conserver la génération désactivée sur la production V3 et hors pilote.** Le mode `private_mac` est réservé à un projet isolé, des secrets indépendants et des membres du groupe de recette. Aucun tunnel, port Ollama ou proxy public. Les autres membres peuvent continuer à saisir manuellement des repas et des séances.
 
 | Possibilité | Confidentialité, coût et limites | Décision |
 | --- | --- | --- |
 | Ollama et Qwen3-VL sur le Mac | Utilise du matériel et de l’électricité locaux. Modèle contrôlé par Django et accessible sur la seule boucle locale. La [FAQ Ollama](https://docs.ollama.com/faq) documente `OLLAMA_NO_CLOUD=1`. | Démonstration privée sur données de test. Aucun accès Internet entrant. |
 | API hébergée gratuite | Les [conditions Gemini](https://ai.google.dev/gemini-api/terms) excluent les données sensibles, confidentielles ou personnelles des services gratuits concernés. Un quota offert ne suffit pas à valider le traitement de photos et de profils. | Exclue pour les membres. Aucun appel Google dans cette recette. |
 | Inférence sur le téléphone | [LiteRT-LM](https://github.com/google-ai-edge/LiteRT-LM) prend en charge des entrées visuelles et plusieurs plateformes. L’exécution sur appareil éviterait un serveur d’inférence facturé et permettrait de garder le contenu sur le téléphone. Elle exige un modèle mobile compatible, des tests de licence, mémoire, autonomie, langues, intégrité des téléchargements et absence de transmission par la télémétrie. | Piste à étudier ultérieurement. Aucune intégration dans V4, aucune compatibilité présumée avec le fichier Ollama actuel. |
-| Serveur privé administré | Nécessite du calcul disponible, une exploitation sécurisée, des limites par compte, un serveur de médiation authentifié, du suivi et un budget vérifiable. | Aucune infrastructure de ce type validée à 0 DH. |
+| Agent privé sur Mac | Appels HTTPS sortants, file Neon, calcul local et disponibilité limitée aux sessions ouvertes. | [Pilote de préproduction testé](agent-prive.md). Aucun accès public ni disponibilité permanente. |
 
 La configuration de démonstration et les essais historiques d’autres fournisseurs sont documentés ci-dessous. Ils ne constituent pas une autorisation d’activation.
 
@@ -160,7 +162,7 @@ sequenceDiagram
 
 - **Coach.** Le fournisseur reçoit la demande et jusqu’à six messages récents du même fil. Sans partage sportif, les échanges ayant utilisé ce partage sont exclus. Avec partage, Django ajoute le niveau et l’objectif du profil, la cible hebdomadaire, les nombres de séances terminées sur deux périodes consécutives de sept jours UTC et les durées arrondies et nombres de séries des trois dernières séances terminées. Le calcul part des enregistrements du compte. Les champs identité, notes libres, titres des séances et données de sommeil restent hors de cet extrait. Le contenu tapé par le membre peut lui-même inclure des données sensibles.
 - **Programme.** Le modèle choisit le sujet, les conseils, les exercices et le déroulé de une à quatre séances. Chaque séance comporte jusqu’à cinq mouvements distincts, chacun en une à trois séries. Le serveur produit les statistiques et le texte du Coach en français, anglais ou arabe à partir de ces choix validés. Les sujets médicaux sont orientés vers un professionnel. Ce format limite les sujets et les formulations possibles. Les programmes se modifient en poursuivant la conversation. Ils ne créent aucune séance automatiquement.
-- **Vision.** Le client présente l’aperçu local. Le consentement est requis avant l’envoi. Django accepte uniquement un JPEG Base64 de 1 500 000 octets décodés maximum, 4 096 pixels maximum par côté et 6 mégapixels au total. Pillow décode l’image en mémoire, limite le côté à 1 024 pixels puis réencode les pixels sans métadonnées. L’analyse enregistre seulement les aliments et leurs valeurs. Aucune photo n’est écrite par l’application Django dans la base ou sur disque. Les valeurs restent indicatives, même lorsque la confiance indiquée est élevée. Éviter toute personne, donnée privée ou information sensible dans le cadre.
+- **Vision.** Le client présente l’aperçu avant consentement. Le serveur accepte un JPEG Base64 de 1 500 000 octets décodés au maximum, 4 096 pixels par côté et six mégapixels au total. simplejpeg décode et réencode en mémoire sans métadonnées, avec un grand côté limité à 1 024 pixels. En mode Mac privé, la file stocke temporairement la charge chiffrée jusqu’au retrait ou au nettoyage. L’analyse enregistrée ne contient que les résultats corrigibles. Utiliser des photos de repas sans personne ni donnée sensible.
 - **Conservation.** Le membre peut supprimer une analyse ou une conversation. L’effacement de l’analyse préserve les repas déjà confirmés et les aliments associés. Les requêtes envoyées à OpenAI utilisent `store=false`. Selon les [règles de traitement des données de l’API](https://developers.openai.com/api/docs/guides/your-data), l’entraînement sur le contenu est désactivé par défaut. Les journaux de surveillance des abus peuvent conserver du contenu jusqu’à 30 jours, avec des exceptions notamment juridiques et de sécurité ou d’examen d’images signalées. Supprimer l’historique FitLife n’efface pas les journaux du fournisseur.
 
 ## Contrat HTTP
@@ -210,3 +212,31 @@ done
 ```
 
 [Le test](../scripts/check-ai.mjs) intercepte l’origine de test dans Chrome. Le [serveur temporaire](../scripts/ai_web_server.py) crée une base aléatoire, simule le transport HTTPS du fournisseur et détruit sa base en fin de parcours. Le premier état vérifie l’absence de fournisseur. Les suivants contrôlent consentement, délai, reprise, panne, quota, historique et ajout de deux aliments. Le sélecteur reçoit une icône du dépôt ou une photo publique via `FITLIFE_QA_PHOTO`. Seul le mode explicite `--ollama-live` utilise le modèle local réel. Ce scénario ne mesure ni la caméra d’un téléphone ni l’exactitude d’une estimation.
+
+## Activation automatique des nouveaux comptes
+
+La variable serveur `FITLIFE_AI_AUTO_ENABLE=yes` permet
+d'autoriser automatiquement les nouveaux comptes actifs
+lorsque `FITLIFE_AI_PROVIDER=private_mac`.
+
+Les utilisateurs sont ajoutés au groupe Django
+`fitlife-private-mac` sans recevoir de droits administrateur.
+
+Cette configuration étend le pilote initial aux nouvelles
+inscriptions lorsqu'elle est activée.
+
+Les protections existantes sont conservées :
+
+- 20 requêtes par utilisateur sur 24 heures.
+- 100 requêtes globales sur 24 heures.
+- 4 requêtes par minute et par utilisateur.
+- Consentement utilisateur obligatoire.
+- Relais privé chiffré.
+
+Le Mac, Ollama et l'agent FitLife doivent rester disponibles.
+
+La désactivation de cette variable bloque les nouvelles
+autorisations automatiques, mais ne révoque pas les accès
+déjà accordés.
+
+Les comptes existants nécessitent une activation séparée.

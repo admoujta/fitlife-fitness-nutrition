@@ -1,8 +1,10 @@
 from django.urls import path
 
-from . import views
+from . import views, relay
 
 urlpatterns = [
+    path("jobs/<uuid:request_id>/", relay.Progress.as_view()),
+    path("agent/", relay.Machine.as_view()),
     path("programs/", views.Programs.as_view()),
     path("programs/<int:pk>/", views.ProgramDetail.as_view()),
     path("sessions/<int:pk>/start/", views.StartSession.as_view()),

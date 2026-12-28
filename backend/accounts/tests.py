@@ -1,3 +1,5 @@
+import os
+from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
 
@@ -101,6 +103,58 @@ class RegisterAPITests(APITestCase):
 
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertIn("password", response.data)
+
+
+
+    def check_ai_registration(self, enabled, provider, expected):
+        with patch.dict(os.environ, {
+            "FITLIFE_AI_AUTO_ENABLE": enabled,
+            "FITLIFE_AI_PROVIDER": provider,
+        }):
+            response = self.client.post(
+                self.url,
+                self.valid_payload,
+                format="json",
+            )
+
+        self.assertEqual(response.status_code, 201)
+
+        user = User.objects.get(username="testuser")
+
+        self.assertEqual(
+            user.groups.filter(name="fitlife-private-mac").exists(),
+            expected,
+        )
+
+        self.assertFalse(user.is_staff)
+        self.assertFalse(user.is_superuser)
+
+    def test_register_ai_auto_enabled(self):
+        self.check_ai_registration("yes", "private_mac", True)
+
+    def test_register_ai_auto_disabled(self):
+        self.check_ai_registration("no", "private_mac", False)
+
+    def test_register_ai_other_provider(self):
+        self.check_ai_registration("yes", "gemini", False)
+
+    def test_register_ai_default_disabled(self):
+        with patch.dict(os.environ, {"FITLIFE_AI_PROVIDER": "private_mac"}):
+            os.environ.pop("FITLIFE_AI_AUTO_ENABLE", None)
+
+            response = self.client.post(
+                self.url,
+                self.valid_payload,
+                format="json",
+            )
+
+        self.assertEqual(response.status_code, 201)
+
+        user = User.objects.get(username="testuser")
+
+        self.assertFalse(
+            user.groups.filter(name="fitlife-private-mac").exists()
+        )
 
 
 class ProfileAPITests(APITestCase):

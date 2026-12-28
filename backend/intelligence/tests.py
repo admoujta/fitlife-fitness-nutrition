@@ -2,13 +2,13 @@ import base64
 import json
 import os
 from datetime import timedelta
-from io import BytesIO
 from uuid import uuid4
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
 from django.utils import timezone
-from PIL import Image
+import numpy as np
+import simplejpeg
 from rest_framework.test import APITestCase
 from rest_framework_simplejwt.tokens import RefreshToken
 
@@ -21,9 +21,18 @@ from .models import Conversation, InferenceRequest, MealAnalysis, Message, Reque
 
 
 def photo(fmt="JPEG", size=(40, 40)):
-    image = BytesIO()
-    Image.new("RGB", size, "red").save(image, fmt)
-    return base64.b64encode(image.getvalue() + b"private trailing data").decode()
+    if fmt == "PNG":
+        return "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGNgZGAAAAAHAALpEtlMAAAAAElFTkSuQmCC"
+    if fmt == "TIFF":
+        # Static one-pixel TIFF in signed integer mode, no TIFF decoder required.
+        return ("SUkqAAgAAAAKAAABBAABAAAAAQAAAAEBBAABAAAAAQAAAAIBAwABAAAAIAAAAAMBAwABAAAAAQAAAAYBAwABAAAA"
+                   "AQAAABEBBAABAAAAhgAAABYBBAABAAAAAQAAABcBBAABAAAABAAAABwBAwABAAAAAQAAAFMBAwABAAAAAgAAAAAAAAABAAAA")
+    if fmt != "JPEG":
+        raise ValueError("Unknown fixture format")
+    width, height = size
+    pixels = np.zeros((height, width, 3), dtype=np.uint8)
+    pixels[:, :, 0] = 255
+    return base64.b64encode(simplejpeg.encode_jpeg(pixels) + b"private trailing data").decode()
 
 
 class IntelligenceTests(APITestCase):
@@ -247,18 +256,40 @@ class IntelligenceTests(APITestCase):
             self.assertEqual(self.post(self.vision, self.upload).status_code, 201)
             self.assertEqual(self.client.get(self.status).json()["remaining"], 0)
 
-    def test_integer_tiff_rejected_before_pillow_or_inference(self):
-        # CVE-2026-137940 concerns ImageMath on integer images. Use an ordinary
-        # TIFF here to verify container isolation without invoking ImageMath.
-        stream = BytesIO()
-        Image.new("I", (8, 8), 1).save(stream, "TIFF")
-        encoded = base64.b64encode(stream.getvalue()).decode("ascii")
-        with patch("intelligence.vision.Image.open") as decoder:
+    def test_integer_tiff_rejected_before_decoder_or_inference(self):
+        encoded = photo("TIFF")
+        with patch("intelligence.vision.simplejpeg.decode_jpeg_header") as decoder:
             response = self.post(self.vision, {**self.upload, "image": encoded})
             self.assertEqual(response.status_code, 400)
             decoder.assert_not_called()
         self.connection.assert_not_called()
         self.assertFalse(MealAnalysis.objects.exists())
+
+    def test_jpeg_metadata_removed_and_both_axes_bounded(self):
+        from .vision import sanitize_photo
+        marker = b"Exif\x00\x00private location"
+        app = b"\xff\xe1" + (len(marker) + 2).to_bytes(2, "big") + marker
+        for size in ((1025, 128), (512, 4096), (40, 40)):
+            raw = base64.b64decode(photo(size=size))
+            encoded = base64.b64encode(raw[:2] + app + raw[2:]).decode()
+            clean = base64.b64decode(sanitize_photo(encoded))
+            self.assertNotIn(marker, clean)
+            self.assertNotIn(b"private trailing data", clean)
+            pixels = simplejpeg.decode_jpeg(clean, strict=True)
+            self.assertLessEqual(max(pixels.shape[:2]), 1024)
+            self.assertEqual(pixels.shape[2], 3)
+            self.assertGreater(pixels[0, 0, 0], 240)
+
+    def test_oversize_pixels_and_truncated_jpeg_fail_closed(self):
+        from rest_framework.exceptions import ValidationError
+        from .vision import sanitize_photo
+        with patch("intelligence.vision.simplejpeg.decode_jpeg") as decoder:
+            with self.assertRaises(ValidationError):
+                sanitize_photo(photo(size=(3000, 2001)))
+            decoder.assert_not_called()
+        raw = base64.b64decode(photo()).split(b"private trailing data")[0]
+        with self.assertRaises(ValidationError):
+            sanitize_photo(base64.b64encode(raw[:-8]).decode())
 
     def test_invalid_photos_are_never_transmitted(self):
         for image in ("not-base64", "/9j/", photo("PNG"), photo(size=(4097, 8)), "x" * 2_000_001):

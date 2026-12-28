@@ -1,6 +1,6 @@
 # API FitLife · 4.0.0
 
-[Schéma OpenAPI 3.0.3 validé](openapi-v4.yaml) · 48 chemins et 78 opérations. Le document décrit le candidat V4. La production publique sert toujours V3. Pour reproduire le schéma sur une base de test configurée, exécuter depuis la racine `backend/.venv/bin/python backend/manage.py spectacular --validate --fail-on-warn --file /tmp/fitlife-openapi.yaml`.
+[Schéma OpenAPI 3.0.3 validé](openapi-v4.yaml) · 49 chemins et 79 opérations. Le document décrit le candidat V4. La production publique sert toujours V3. Pour reproduire le schéma sur une base de test configurée, exécuter depuis la racine `backend/.venv/bin/python backend/manage.py spectacular --validate --fail-on-warn --file /tmp/fitlife-openapi.yaml`.
 
 La déconnexion révoque le jeton de renouvellement fourni. Un jeton d’accès déjà émis conserve sa durée de validité. Les données biométriques restent sur l’appareil. La tâche planifiée et les vues de documentation ne font pas partie des 78 opérations métier.
 
@@ -39,6 +39,7 @@ Ces routes sont disponibles après migration du backend V4. Le JWT d’accès es
 | `GET, POST /api/ai/conversations/` | Liste ou création d’un fil. |
 | `DELETE /api/ai/conversations/{id}/` | Suppression du fil et de ses messages. |
 | `GET, POST /api/ai/conversations/{id}/messages/` | Lecture ou envoi avec consentement et contexte sportif optionnel. |
+| `GET /api/ai/jobs/{request_id}/` | JWT du propriétaire. 202 en attente ou en calcul, 200 lorsque le traitement est terminé. Accès étranger 404. |
 | `GET /api/ai/vision/sample/` | JPEG public de démonstration pour Gemini local uniquement. |
 | `GET, POST /api/ai/vision/` | Historique ou analyse d’un JPEG après consentement. |
 | `DELETE /api/ai/vision/{id}/` | Suppression de l’analyse. |
@@ -49,6 +50,8 @@ Ces routes sont disponibles après migration du backend V4. Le JWT d’accès es
 | `POST /api/ai/sessions/{id}/start/` | `{"confirm":true}` avec l’identifiant planifié. Retourne `id` et `status` de l’entraînement créé (201) ou déjà associé (200). |
 
 Chaque date correspond à une séance de la réponse validée, dans l’ordre strict, entre aujourd’hui UTC et J+365 inclus. La création verrouille le message et le compte. La suppression du fil détache le programme enregistré. Le démarrage ne valide aucune série. Les identifiants privés étrangers renvoient 404.
+
+Le [mode privé du Mac](agent-prive.md) exige `request_id` au format UUID, `consent: true` et `private_mac: true` pour les messages et les photos. Le statut du compte pilote contient `private_mac: true`, `configured` et le solde réel. En cas de 202, consulter uniquement la tâche indiquée, avec le même JWT. Les états intermédiaires sont `queued` et `running`. Au terme du traitement, le corps contient les messages, une analyse ou `{"state":"failed","error":504,"request_id":"…"}`. Un nouvel envoi strictement identique pendant la conservation du reçu retrouve la même tâche ou renvoie directement le résultat en 201. Changer la demande sous le même UUID provoque un conflit. Une panne réseau conserve l’identifiant. Une nouvelle tentative après échec terminal reçoit un nouvel identifiant. L’application ne conserve aucune clé machine.
 
 Les opérations IA de création acceptent un `request_id` UUID pour une nouvelle tentative. La confirmation Vision accepte une `date` de journal UTC. Voir le [contrat et le comportement en cas de coupure](ai.md#contrat-http).
 

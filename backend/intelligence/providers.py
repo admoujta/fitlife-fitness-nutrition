@@ -289,10 +289,20 @@ class Ollama:
         return result
 
 
+class PrivateMac:
+    name = "Mac privé FitLife · Qwen3-VL 4B"
+    mode = "private_mac"
+    demo = False
+
+
 def get_provider(user=None):
     """Only the local mode checks the installed model. No billing changes or fallback. Deployment approval is external."""
     key = os.getenv("FITLIFE_AI_KEY", "").strip()
     provider = os.getenv("FITLIFE_AI_PROVIDER")
+    if provider == PrivateMac.mode:
+        if user and user.is_active and user.groups.filter(name="fitlife-private-mac").exists():
+            return PrivateMac()
+        raise Unavailable()
     if provider == Ollama.mode:
         if (settings.VERCEL_EDGE or os.getenv("RENDER_EXTERNAL_HOSTNAME")
                 or settings.DATABASES["default"]["HOST"] not in ("localhost", "127.0.0.1", "::1")):

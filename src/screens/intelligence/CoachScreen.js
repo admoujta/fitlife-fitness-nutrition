@@ -79,7 +79,7 @@ export default function CoachScreen() {
   function send(prompt, approved) {
     if (!ready || busy) return;
     if (data.demo ? !approved || !data.prompts[prompt] : !consent || !text.trim()) return;
-    run(async () => {
+    run(async (track) => {
       const content = data.demo ? data.prompts[prompt][lang] : text.trim();
       const signature = JSON.stringify([content, lang, data.provider, share, preferences]);
       if (attempt.current?.signature !== signature) attempt.current = { signature, id: randomUUID() };
@@ -103,6 +103,7 @@ export default function CoachScreen() {
               preferences,
               data.local_inference,
               id,
+              track,
             );
         // Keep pages loaded above the server's most recent 100 messages.
         setMessages((previous) => [...previous.filter((entry) => entry.id < rows[0]?.id), ...rows]);
@@ -112,6 +113,9 @@ export default function CoachScreen() {
         write('');
         personalize(false);
         allow(false);
+      } catch (error) {
+        if (error.code === 'job_failed') attempt.current = null;
+        throw error;
       } finally {
         setPending('');
       }
@@ -234,12 +238,13 @@ export default function CoachScreen() {
               </T>
               <T selectable>{message.content}</T>
               {!!message.sessions?.length &&
-                ['openai', 'gemini_paid', 'ollama'].includes(message.recipient) &&
+                ['openai', 'gemini_paid', 'ollama', 'private_mac'].includes(message.recipient) &&
                 data && <Schedule message={message} space={space} />}
               {message === messages.at(-1) &&
                 ready &&
                 !pending &&
-                ((data?.google_paid && message.recipient === 'gemini_paid') ||
+                ((data?.private_mac && message.recipient === 'private_mac') ||
+                  (data?.google_paid && message.recipient === 'gemini_paid') ||
                   (data?.local_inference && message.recipient === 'ollama')) &&
                 message.suggestions?.map((item) => (
                   <Button
@@ -277,7 +282,7 @@ export default function CoachScreen() {
                 </View>
                 <View style={row} accessibilityLiveRegion="polite">
                   <ActivityIndicator color={theme.primary} />
-                  <T color="muted">{t('Réponse en cours…')}</T>
+                  <T color="muted">{space.stage || t('Réponse en cours…')}</T>
                 </View>
               </>
             )}
@@ -328,7 +333,7 @@ export default function CoachScreen() {
                   disabled={busy}
                   change={(value) => {
                     personalize(value);
-                    if (data.google_paid || data.local_inference) allow(false);
+                    if (data.private_mac || data.google_paid || data.local_inference) allow(false);
                   }}
                   label={t('Partager mon niveau, mes objectifs et mon activité sportive pour cette réponse')}
                 />
@@ -337,32 +342,40 @@ export default function CoachScreen() {
                   disabled={busy}
                   change={allow}
                   label={
-                    data.local_inference
+                    data.private_mac
                       ? t(
-                          'J’autorise Ollama sur le serveur FitLife à traiter ce message et les six derniers messages autorisés.',
+                          'J’autorise le Mac privé de FitLife à traiter ce message et jusqu’à six messages précédents autorisés.',
                         )
-                      : data.google_paid
+                      : data.local_inference
                         ? t(
-                            'Je suis majeur et j’autorise Google Gemini à traiter ce message et les six derniers messages autorisés.',
+                            'J’autorise Ollama sur le serveur FitLife à traiter ce message et les six derniers messages autorisés.',
                           )
-                        : t(
-                            'Autoriser OpenAI à traiter mes messages et les six derniers échanges de cette conversation',
-                          )
+                        : data.google_paid
+                          ? t(
+                              'Je suis majeur et j’autorise Google Gemini à traiter ce message et les six derniers messages autorisés.',
+                            )
+                          : t(
+                              'Autoriser OpenAI à traiter mes messages et les six derniers échanges de cette conversation',
+                            )
                   }
                 />
                 {(!messages.length || !!text) && (
                   <T kind="small" color="muted">
-                    {data.local_inference
+                    {data.private_mac
                       ? t(
-                          'Calcul local sur le serveur FitLife. Historique enregistré dans FitLife. Aucun avis médical.',
+                          'FitLife et le Mac de l’opérateur traitent la demande. Historique enregistré. Aucun avis médical.',
                         )
-                      : data.google_paid
+                      : data.local_inference
                         ? t(
-                            'Historique enregistré dans FitLife. Google peut conserver les demandes pour prévenir les abus. Évite les données sensibles. Aucun avis médical.',
+                            'Calcul local sur le serveur FitLife. Historique enregistré dans FitLife. Aucun avis médical.',
                           )
-                        : t(
-                            'Historique enregistré dans FitLife. OpenAI peut conserver les données jusqu’à 30 jours, sauf exception. Évite les données sensibles. Aucun diagnostic médical.',
-                          )}
+                        : data.google_paid
+                          ? t(
+                              'Historique enregistré dans FitLife. Google peut conserver les demandes pour prévenir les abus. Évite les données sensibles. Aucun avis médical.',
+                            )
+                          : t(
+                              'Historique enregistré dans FitLife. OpenAI peut conserver les données jusqu’à 30 jours, sauf exception. Évite les données sensibles. Aucun diagnostic médical.',
+                            )}
                   </T>
                 )}
               </View>
@@ -419,7 +432,7 @@ export default function CoachScreen() {
               onChangeText={(value) => {
                 write(value);
                 prepare(null);
-                if (data.google_paid || data.local_inference) allow(false);
+                if (data.private_mac || data.google_paid || data.local_inference) allow(false);
               }}
             />
             <IconButton

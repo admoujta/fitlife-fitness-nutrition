@@ -92,8 +92,15 @@ export default function VisionScreen() {
   }
   function send() {
     if (!consent || !ready || !photo) return;
-    run(async () => {
-      open(await analyze(photo.image, lang, consent, data.google_paid, data.local_inference, photo.id));
+    run(async (track) => {
+      try {
+        open(
+          await analyze(photo.image, lang, consent, data.google_paid, data.local_inference, photo.id, track),
+        );
+      } catch (error) {
+        if (error.code === 'job_failed') preview({ ...photo, id: randomUUID() });
+        throw error;
+      }
     }, true);
   }
   function choose(food) {
@@ -175,26 +182,33 @@ export default function VisionScreen() {
                 change={allow}
                 disabled={busy}
                 label={
-                  data.local_inference
-                    ? t('J’autorise Ollama sur le serveur FitLife à analyser cette photo.')
-                    : data.google_paid
-                      ? t('Je suis majeur et j’autorise Google Gemini à analyser cette photo.')
-                      : t('J’autorise l’envoi de cette photo à FitLife et OpenAI pour analyse.')
+                  data.private_mac
+                    ? t('J’autorise le Mac privé de FitLife à analyser cette photo.')
+                    : data.local_inference
+                      ? t('J’autorise Ollama sur le serveur FitLife à analyser cette photo.')
+                      : data.google_paid
+                        ? t('Je suis majeur et j’autorise Google Gemini à analyser cette photo.')
+                        : t('J’autorise l’envoi de cette photo à FitLife et OpenAI pour analyse.')
                 }
               />
               <T kind="small" color="muted">
-                {data.local_inference
-                  ? t('La photo est traitée sur le serveur FitLife. Seul le résultat est enregistré.')
-                  : data.google_paid
-                    ? t(
-                        'FitLife conserve le résultat sans la photo. Google traite la demande et peut la conserver pour prévenir les abus.',
-                      )
-                    : t(
-                        'FitLife garde les résultats sans la photo. OpenAI peut conserver la demande jusqu’à 30 jours, sauf exception.',
-                      )}
+                {data.private_mac
+                  ? t(
+                      'FitLife et le Mac de l’opérateur voient la photo. Transit chiffré temporaire, résultat enregistré.',
+                    )
+                  : data.local_inference
+                    ? t('La photo est traitée sur le serveur FitLife. Seul le résultat est enregistré.')
+                    : data.google_paid
+                      ? t(
+                          'FitLife conserve le résultat sans la photo. Google traite la demande et peut la conserver pour prévenir les abus.',
+                        )
+                      : t(
+                          'FitLife garde les résultats sans la photo. OpenAI peut conserver la demande jusqu’à 30 jours, sauf exception.',
+                        )}
               </T>
             </>
           )}
+          {!!space.stage && <T accessibilityLiveRegion="polite">{space.stage}</T>}
           <Button
             label={t('Analyser')}
             icon="sparkles"

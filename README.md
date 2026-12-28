@@ -14,7 +14,13 @@ Explorez un mouvement en 3D, enregistrez vos séries et retrouvez votre bilan su
 [![Télécharger l’APK Android signé](https://img.shields.io/badge/Android-APK_sign%C3%A9-166534?style=for-the-badge&logo=android&logoColor=white)](https://github.com/admoujta/fitlife-fitness-nutrition/releases/download/v4.0.0/FitLife-v4.0.0.apk)
 [![Version 4.0.0 sur GitHub](https://img.shields.io/badge/GitHub-v4.0.0-171923?style=for-the-badge&logo=github&logoColor=white)](https://github.com/admoujta/fitlife-fitness-nutrition/releases/tag/v4.0.0)
 
-[Découvrir](#decouvrir) · [Installer](#android) · [Comprendre l’IA](#ia) · [Architecture](#architecture) · [Développer](#installation) · [Tests](#tests) · [Équipe](#equipe)
+[![React Native 0.88](https://img.shields.io/badge/React_Native-0.88-15172C?style=flat-square&logo=react&logoColor=61DAFB)](#stack)
+[![Expo SDK 58](https://img.shields.io/badge/Expo-SDK_58-15172C?style=flat-square&logo=expo&logoColor=white)](#stack)
+[![Django 5.2](https://img.shields.io/badge/Django-5.2-15172C?style=flat-square&logo=django&logoColor=65DBA9)](#stack)
+[![PostgreSQL 17](https://img.shields.io/badge/PostgreSQL-17-15172C?style=flat-square&logo=postgresql&logoColor=86BEFF)](#stack)
+[![Ollama Qwen3-VL 4B](https://img.shields.io/badge/Ollama-Qwen3--VL_4B-15172C?style=flat-square&logo=ollama&logoColor=C2FF53)](#stack)
+
+[Découvrir](#decouvrir) · [Installer](#android) · [Comprendre l’IA](#ia) · [Stack](#stack) · [Architecture](#architecture) · [Développer](#installation) · [Tests](#tests) · [Équipe](#equipe)
 
 <img src="docs/screenshots/v4/accueil-v4.png" width="23%" alt="Bilan quotidien et raccourcis de l’accueil">
 <img src="docs/screenshots/v4/mouvement-squat.png" width="23%" alt="Guide du squat avec les muscles sollicités">
@@ -62,7 +68,7 @@ Ces animations illustrent les mouvements. Leur exactitude biomécanique n’a pa
 
 | Android | Web et iPhone |
 | :---: | :---: |
-| <a href="https://github.com/admoujta/fitlife-fitness-nutrition/releases/download/v4.0.0/FitLife-v4.0.0.apk"><img src="https://raw.githubusercontent.com/admoujta/fitlife-fitness-nutrition/0066017702855759d783e2a678545afbc9b22236/docs/qrcodes/android-v4.png" width="166" alt="QR code de téléchargement de l’APK Android V4"></a> | <a href="https://admoujta.github.io/fitlife-fitness-nutrition/"><img src="https://raw.githubusercontent.com/admoujta/fitlife-fitness-nutrition/0066017702855759d783e2a678545afbc9b22236/docs/qrcodes/web-v4.png" width="166" alt="QR code de l’application Web FitLife"></a> |
+| <a href="https://github.com/admoujta/fitlife-fitness-nutrition/releases/download/v4.0.0/FitLife-v4.0.0.apk"><img src="docs/qrcodes/android-v4.png" width="166" alt="QR code de téléchargement de l’APK Android V4"></a> | <a href="https://admoujta.github.io/fitlife-fitness-nutrition/"><img src="docs/qrcodes/web-v4.png" width="166" alt="QR code de l’application Web FitLife"></a> |
 | [**Télécharger l’APK 4.0.0**](https://github.com/admoujta/fitlife-fitness-nutrition/releases/download/v4.0.0/FitLife-v4.0.0.apk) | [**Ouvrir FitLife**](https://admoujta.github.io/fitlife-fitness-nutrition/) |
 | Build 3 signé · Sans Expo Go | Navigateur · Aucune installation requise |
 
@@ -93,13 +99,32 @@ Avec les outils du SDK Android, `apksigner verify --print-certs FitLife-v4.0.0.a
 
 | Environnement | Où s’exécute le modèle ? | Conditions |
 | --- | --- | --- |
-| [Application publiée](https://admoujta.github.io/fitlife-fitness-nutrition/) | Un agent privé sur Mac récupère les tâches depuis Django et utilise Ollama. | Compte autorisé, consentement, quota disponible et agent connecté. [Fonctionnement de l’agent sur main](https://github.com/admoujta/fitlife-fitness-nutrition/blob/main/docs/agent-prive.md) |
+| [Application publiée](https://admoujta.github.io/fitlife-fitness-nutrition/) | Un agent privé sur Mac récupère les tâches depuis Django et utilise Ollama. | Compte autorisé, consentement, quota disponible et agent connecté. [Fonctionnement de l’agent](docs/agent-prive.md) |
 | Copie locale de `develop` | Django appelle Ollama sur la machine de développement. | IA désactivée par défaut. [Configuration locale](#ollama) |
+
+**Accès des membres.** Avec `FITLIFE_AI_PROVIDER=private_mac` et `FITLIFE_AI_AUTO_ENABLE=yes`, Django ajoute les nouveaux comptes actifs au groupe `fitlife-private-mac` à l’inscription. Les comptes existants conservent leurs droits. L’autorisation ne remplace pas le consentement. Le [guide de l’agent](docs/agent-prive.md) décrit la configuration du relais.
 
 Si l’agent est hors ligne, vous pouvez toujours ajouter un repas manuellement et enregistrer vos séances lorsque l’API est disponible. La [sonde de disponibilité](https://fitlife-v3-api.vercel.app/api/ready/) contrôle la connexion du serveur à PostgreSQL. Elle ne confirme pas que le modèle répond.
 
 > [!IMPORTANT]
 > Le traitement sur le Mac demande un consentement spécifique. Django et le Mac accèdent au contenu pendant le calcul. Pour une démonstration, utilisez un compte fictif et une photo publique sans personne identifiable. [Confidentialité et fournisseurs](docs/ai.md) · [Sécurité](docs/security.md)
+
+<a id="stack"></a>
+
+## Stack technique
+
+| Couche | Technologies | Rôle dans FitLife |
+| --- | --- | --- |
+| **Application** | React 19.3 · React Native 0.88.2 · Expo SDK 58 · Expo Router · React Native Web | Partager les écrans et la navigation entre Android, iOS et le Web. |
+| **Mouvements** | JavaScript · React Native SVG 15.16 | Calculer la position des articulations et projeter le squelette à l’écran selon l’angle choisi. |
+| **Fonctions natives** | Expo Camera · Image Picker · Notifications · Local Authentication · SecureStore | Scanner un produit, choisir une photo, programmer les rappels et protéger la session mobile. |
+| **API** | Python 3.13 · Django 5.2.20 · Django REST Framework 3.18.3 · Axios | Valider les saisies et synchroniser les journaux du membre. |
+| **Accès et contrat** | Simple JWT · drf-spectacular · OpenAPI · Swagger UI | Renouveler les jetons et documenter les requêtes et les réponses. |
+| **Données** | PostgreSQL 17 · Psycopg 3 · Docker Compose · Neon | Utiliser une base isolée en local et enregistrer les repas confirmés en transaction sur le serveur. |
+| **IA et images** | Ollama · Qwen3-VL 4B Instruct · PyNaCl · simplejpeg · NumPy | Préparer les JPEG, chiffrer les échanges avec l’agent et générer les propositions du Coach et de Vision. |
+| **Qualité et livraison** | Node.js 26 · TypeScript · ESLint · GitHub Actions · GitHub Pages · Vercel | Vérifier le client et le serveur, publier le Web sur Pages et héberger Django sur Vercel. |
+
+[Paquets du client](package.json) · [Dépendances Python](backend/requirements.txt) · [Profils EAS](eas.json) · [Workflow GitHub Actions](.github/workflows/deploy-pages.yml)
 
 <a id="architecture-fitlife"></a>
 
@@ -139,6 +164,9 @@ Les flèches indiquent qui ouvre la connexion dans **la version publiée**. Le M
 | GET, POST | `/api/workouts/sessions/` | Lister les séances ou en créer une. |
 | GET, POST | `/api/nutrition/entries/` | Consulter le journal ou enregistrer une entrée. |
 | GET, PUT, PATCH | `/api/progress/goals/` | Lire ou modifier les objectifs du membre. |
+| GET | `/api/ai/status/` | Vérifier la disponibilité de l’IA et le quota du compte. |
+| POST | `/api/ai/conversations/{id}/messages/` | Envoyer une question au Coach. |
+| POST | `/api/ai/vision/` puis `/api/ai/vision/{id}/confirm/` | Analyser la photo puis confirmer les aliments corrigés. |
 
 [Contrat API](docs/api.md) · [Schéma OpenAPI](docs/openapi-v4.yaml) · [Swagger local sur le port par défaut](http://127.0.0.1:8001/api/docs/)
 
@@ -239,17 +267,17 @@ Le script utilise les ports 8001 et 8082. Sur téléphone, `127.0.0.1` désigne 
 
 ## Vérifications
 
-Le [bilan V4 sur `main`](https://github.com/admoujta/fitlife-fitness-nutrition/blob/main/README.md) recense **304 tests automatisés réussis** après les évolutions de l’accès IA, dont 168 tests Django et 136 tests JavaScript.
+La [publication V4](docs/release-v4.md) comptait 164 tests Django et 136 tests JavaScript. Les [quatre tests d’inscription](backend/accounts/tests.py) ajoutés après la publication portent le bilan à **304 tests réussis**.
 
 <details>
-<summary><strong>Consulter la campagne de préparation du 27 décembre 2026</strong></summary>
+<summary><strong>Voir le détail des contrôles V4</strong></summary>
 
-Le [rapport archivé sur cette branche](docs/release-v4.md) précède la publication. Les résultats suivants correspondent à cette étape du projet.
+Les tests du moteur font partie de la suite JavaScript. Les vérifications visuelles sont comptées séparément.
 
 | Contrôle | Résultat documenté | Périmètre |
 | --- | ---: | --- |
-| Django | 152 tests réussis | API et persistance sur PostgreSQL 17 |
-| JavaScript | 133 tests réussis | Dont 55 tests du moteur anatomique |
+| Django | 168 tests réussis | API et persistance sur PostgreSQL 17 |
+| JavaScript | 136 tests réussis | Dont 55 tests du moteur anatomique |
 | Expo Doctor | 20/20 | Configuration du projet |
 | Interface Web | 243 états | Trois langues, trois thèmes et petits écrans |
 | Lecteur anatomique | 39 mouvements | 121 positions contrôlées par mouvement |
@@ -289,7 +317,7 @@ Pour contribuer, créez une branche depuis `develop` et ouvrez une pull request 
 ## Documentation et sources
 
 - **Application** · [Galerie V3 et V4](docs/fitlife-v4.md) · [Langues et RTL](docs/i18n.md) · [Authentification](docs/auth-integration.md) · [Guide 3D](docs/fitness-v4.md)
-- **Serveur** · [Configuration Django](backend/README.md) · [API](docs/api.md) · [IA locale](docs/ai.md) · [Agent distant sur main](https://github.com/admoujta/fitlife-fitness-nutrition/blob/main/docs/agent-prive.md)
+- **Serveur** · [Configuration Django](backend/README.md) · [API](docs/api.md) · [IA locale](docs/ai.md) · [Agent distant](docs/agent-prive.md)
 - **Exploitation** · [Vercel et Neon](docs/vercel.md) · [Secrets](docs/secrets.md) · [Sauvegarde et restauration](docs/reprise-postgresql.md) · [Sécurité](docs/security.md)
 - **Historique** · [Notes préparatoires](docs/notes-v4.0.0.md) · [Publication V4](https://github.com/admoujta/fitlife-fitness-nutrition/releases/tag/v4.0.0) · [Évolutions depuis le tag](https://github.com/admoujta/fitlife-fitness-nutrition/compare/v4.0.0...main)
 

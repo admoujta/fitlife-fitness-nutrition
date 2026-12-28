@@ -4,8 +4,9 @@
 
 Candidat vérifié le 27 décembre 2026. [Notes de version](docs/notes-v4.0.0.md) · [Contrôles et limites](docs/release-v4.md) · [Reprise PostgreSQL](docs/reprise-postgresql.md).
 
+- [Agent Mac en préproduction](docs/agent-prive.md), consentement dédié, suivi asynchrone, chiffrement, reprises et arrêt sur inactivité. Les trois parcours ont été vérifiés avec Expo Web, Vercel, Neon et Ollama.
 - 39 démonstrations articulées, gestes de rotation distincts du défilement, mise en évidence musculaire, lecture par phases, vitesses, plein écran et solution 2D.
-- Contrôle de la signature JPEG avant ouverture par Pillow. Test de refus d’un TIFF entier avant décodage ou transmission. Le suivi de CVE-2026-137940 reste ouvert.
+- Suppression de Pillow et de l’exposition à CVE-2026-137940. Décodage JPEG strict, contrôle des dimensions et réencodage sans métadonnées avec simplejpeg.
 - Schéma OpenAPI et répétition de la restauration, des six migrations et du retour à l’état V3 sur PostgreSQL isolé.
 
 - [FitLife Dev](docs/recette-mobile-v4.md) utilise un identifiant distinct, détecte les méthodes biométriques et préserve le verrou en cas d’annulation.

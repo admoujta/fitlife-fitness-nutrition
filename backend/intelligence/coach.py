@@ -165,14 +165,14 @@ def plain_text(value, limit):
     return value.strip()
 
 
-def reply(provider, conversation, content, language, share_context, plan=None):
+def prepare(provider, conversation, content, language, share_context, plan=None):
     # Apply the six-message window before removing turns that contain personal facts.
     messages = list(conversation.messages.order_by("-pk")[:6])
     if provider.demo and (share_context or content not in demo.APPROVED):
         raise InvalidResponse()
     facts = context(conversation.user) if share_context else {}
     movements = catalog(facts, plan)
-    conversational = isinstance(provider, (PaidGemini, Ollama))
+    conversational = provider.mode == "private_mac" or isinstance(provider, (PaidGemini, Ollama))
     history = demo.history(messages) if provider.demo else [
         {"role": msg.role, "content": msg.content} for msg in reversed(messages)
         if (share_context or not msg.shared_context)
@@ -185,7 +185,7 @@ def reply(provider, conversation, content, language, share_context, plan=None):
     if conversational:
         instructions += CONVERSATION
     contract = schema(movements, conversational)
-    result = provider.generate(
+    return dict(
         instructions=instructions,
         schema=contract, data={
             "language": language, "last_question": content,
@@ -195,14 +195,26 @@ def reply(provider, conversation, content, language, share_context, plan=None):
             "catalog": list(movements) if provider.demo else {name: ex.equipment for name, ex in movements.items()},
         },
     )
-    if result.keys() != contract["properties"].keys():
+
+
+def reply(provider, conversation, content, language, share_context, plan=None):
+    task = prepare(provider, conversation, content, language, share_context, plan)
+    result = provider.generate(**task)
+    return render(task["data"], result, provider.demo, "reply" in task["schema"]["properties"])
+
+
+def render(data, result, demo_mode=False, conversational=True):
+    language, facts, plan = data["language"], data["training"], data.get("plan")
+    movements = catalog(facts, plan)
+    contract = schema(movements, conversational)
+    if not isinstance(result, dict) or result.keys() != contract["properties"].keys():
         raise InvalidResponse()
     topic, tips, question = result["topic"], result["tips"], result["follow_up"]
     if (topic not in TOPICS or question not in QUESTIONS or not isinstance(tips, list)
             or len(tips) > 3 or any(tip not in TIPS for tip in tips)):
         raise InvalidResponse()
 
-    if provider.demo and topic in ("history", "history_program"):
+    if demo_mode and topic in ("history", "history_program"):
         raise InvalidResponse()
     if topic not in ("program", "history_program") and result["sessions"] != []:
         raise InvalidResponse()
